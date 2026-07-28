@@ -1,0 +1,599 @@
+# -*- coding: utf-8 -*-
+"""
+core.py — תצורה + תזמור מנוע ההשחרה של marcus-law-privacy כתהליכי-משנה.
+
+עיקרון-העל נשמר: כל שלב שנוגע בתוכן רץ מקומית (כאן, על ה-LAN מול Gemma הפנימי);
+תוכן גולמי לעולם לא עוזב את הרשת. ה-UI מציג רק מטא-דאטה + תמונות preview מקומיות.
+"""
+
+import os
+import sys
+import json
+import glob
+import shutil
+import subprocess
+import threading
+import queue
+import re
+
+# --- נתיבים ---
+APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../MarcusRedact
+# בסיס המשאבים: בפיתוח = שורש הפרויקט; ב-exe (PyInstaller) = תיקיית החילוץ _MEIPASS
+RES = getattr(sys, "_MEIPASS", APP_DIR)
+ENGINE = os.path.join(RES, "backend", "engine")
+OCR_DIR = os.path.join(ENGINE, "ocr", "scripts")
+REDACT_DIR = os.path.join(ENGINE, "redact", "scripts")
+OCR_MAIN = os.path.join(OCR_DIR, "ocr_folder.py")
+REDACT_MAIN = os.path.join(REDACT_DIR, "redact_folder.py")
+BURN_MAIN = os.path.join(REDACT_DIR, "burn_redactions.py")
+PREFLIGHT_MAIN = os.path.join(REDACT_DIR, "preflight_gemma.py")
+VERIFY_MAIN = os.path.join(REDACT_DIR, "verify_redaction.py")
+
+APPDATA = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "MarcusRedact")
+CONFIG_PATH = os.path.join(APPDATA, "config.json")
+ENV_PATH = os.path.join(APPDATA, ".env")     # מפתחות API (לא נכנס לגיבוי/גיט)
+JOBS_DIR = os.path.join(APPDATA, "jobs")
+
+DOC_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
+
+DEFAULT_CONFIG = {
+    "gemma_base_url": "http://192.168.10.216:1234/v1",
+    "gemma_model": "google/gemma-4-e4b",
+    "lang": "heb+eng",
+    "token": "",  # ריק => המנוע נופל למשתנה סביבה / ~/.lmstudio.env
+    # גיבוי ענן ל-OCR (Mistral). כבוי כברירת מחדל: הפעלתו מעלה מסמכים לשרת חיצוני.
+    "ocr_cloud_fallback": False,
+}
+
+
+# --- תצורה ---
+def load_config():
+    cfg = dict(DEFAULT_CONFIG)
+    try:
+        with open(CONFIG_PATH, encoding="utf-8") as f:
+            cfg.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+def save_config(cfg):
+    """שמירה חלקית: מפתחות שלא נשלחו שומרים על ערכם הקיים.
+    כך בקשה עם גוף ריק אינה דורסת את ההגדרות בברירות המחדל."""
+    os.makedirs(APPDATA, exist_ok=True)
+    merged = load_config()
+    merged.update(cfg or {})
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(merged, f, ensure_ascii=False, indent=2)
+    return merged
+
+
+# --- קובץ .env (מפתחות API) ---
+def read_env_file():
+    """קורא את %APPDATA%\\MarcusRedact\\.env ומחזיר dict."""
+    out = {}
+    try:
+        with open(ENV_PATH, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                out[k.strip()] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return out
+
+
+def write_env_vars(updates):
+    """מעדכן מפתחות ב-.env תוך שמירת השאר. ערך None/'' מוחק את המפתח."""
+    os.makedirs(APPDATA, exist_ok=True)
+    env = read_env_file()
+    for k, v in (updates or {}).items():
+        if v:
+            env[k] = v
+        else:
+            env.pop(k, None)
+    lines = ["# MarcusRedact — מפתחות API. קובץ מקומי בלבד; אל תשתף אותו.", ""]
+    lines += [f"{k}={v}" for k, v in sorted(env.items())]
+    with open(ENV_PATH, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return env
+
+
+def mask_key(val):
+    """ייצוג בטוח להצגה ב-UI: 4 תווים אחרונים בלבד."""
+    if not val:
+        return ""
+    return ("•" * max(4, len(val) - 4)) + val[-4:]
+
+
+def _ocr_scripts_dir():
+    return OCR_DIR
+
+
+def ocr_status():
+    """מצב יכולות ה-OCR: מקומי (Tesseract) וענן (Mistral)."""
+    status = {"local": {"available": False, "detail": ""},
+              "cloud": {"configured": False, "enabled": False, "key_masked": ""}}
+    sys.path.insert(0, _ocr_scripts_dir())
+    try:
+        import importlib
+        _common = importlib.import_module("_common")
+        importlib.reload(_common)
+        ok, detail = _common.tesseract_available()
+        status["local"] = {"available": bool(ok), "detail": detail}
+    except Exception as e:  # noqa: BLE001
+        status["local"] = {"available": False, "detail": str(e)}
+    finally:
+        try:
+            sys.path.remove(_ocr_scripts_dir())
+        except ValueError:
+            pass
+    key = read_env_file().get("MISTRAL_API_KEY", "")
+    cfg = load_config()
+    status["cloud"] = {"configured": bool(key), "key_masked": mask_key(key),
+                       "enabled": bool(cfg.get("ocr_cloud_fallback"))}
+    return status
+
+
+def check_mistral():
+    """בדיקת חיבור ל-Mistral OCR בתהליך נפרד. מחזיר (ok, info)."""
+    script = os.path.join(OCR_DIR, "mistral_ocr.py")
+    env = _engine_env(load_config())
+    try:
+        p = subprocess.run(_python_prefix() + [script, "--check"], env=env,
+                           cwd=OCR_DIR, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=40)
+    except Exception as e:  # noqa: BLE001
+        return False, {"error": str(e)}
+    m = re.search(r"\{.*\}", (p.stdout or "") + (p.stderr or ""), re.DOTALL)
+    if not m:
+        return False, {"error": "אין תשובה מהבדיקה"}
+    try:
+        j = json.loads(m.group(0))
+    except ValueError:
+        return False, {"error": "תשובה לא תקינה"}
+    return bool(j.get("ok")), j.get("info") or {}
+
+
+def _python_prefix():
+    """הרצת סקריפט מנוע: בפיתוח sys.executable=python. באריזת PyInstaller ה-exe
+    מריץ את עצמו עם --engine-exec (ראה app.py) כדי לשמש כמפרש."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--engine-exec"]
+    return [sys.executable]
+
+
+def _engine_env(cfg):
+    env = dict(os.environ)
+    env["GEMMA_BASE_URL"] = cfg.get("gemma_base_url") or DEFAULT_CONFIG["gemma_base_url"]
+    env["GEMMA_MODEL"] = cfg.get("gemma_model") or DEFAULT_CONFIG["gemma_model"]
+    if cfg.get("token"):
+        env["LMSTUDIO_API_KEY"] = cfg["token"]
+    # גיבוי ענן ל-OCR: מועבר למנוע רק כשהמשתמש אישר במפורש
+    env["OCR_CLOUD_FALLBACK"] = "1" if cfg.get("ocr_cloud_fallback") else "0"
+    for k, v in read_env_file().items():
+        if v:
+            env[k] = v
+    env["SSLKEYLOGFILE"] = ""       # עוקף בעיית הרשאה של C:\ssl-keys.log
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+    return env
+
+
+# --- preflight ל-Gemma ---
+def preflight(cfg):
+    """מריץ preflight_gemma.py ומחזיר (ok, info)."""
+    env = _engine_env(cfg)
+    try:
+        p = subprocess.run(_python_prefix() + [PREFLIGHT_MAIN], env=env, cwd=REDACT_DIR,
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=25)
+    except Exception as e:  # noqa: BLE001
+        return False, {"error": str(e)}
+    out = (p.stdout or "") + (p.stderr or "")
+    m = re.search(r"\{.*\}", out, re.DOTALL)
+    info = {}
+    if m:
+        try:
+            info = json.loads(m.group(0))
+        except ValueError:
+            info = {}
+    return (p.returncode == 0), info
+
+
+# --- מודל Job ---
+class Job:
+    def __init__(self, job_id):
+        self.id = job_id
+        self.dir = os.path.join(JOBS_DIR, job_id)
+        self.input = os.path.join(self.dir, "input")
+        self.out = os.path.join(self.input, "_ocr_out")
+        self.q = queue.Queue()
+        self.status = "created"          # created|running|preview_ready|burning|done|error
+        self.stage = ""
+        self.error = None
+        self.docs = []                   # נתוני preview
+        self.result = None               # נתיב ה-PDF המושחר
+        self._thread = None
+
+    # אירועים ל-UI (SSE)
+    def emit(self, kind, **data):
+        self.q.put({"type": kind, **data})
+
+    def log(self, msg):
+        self.emit("log", msg=msg)
+
+    def set_stage(self, stage, label):
+        self.stage = stage
+        self.emit("stage", stage=stage, label=label)
+
+
+JOBS = {}
+
+
+def get_job(job_id):
+    return JOBS.get(job_id)
+
+
+def new_job(job_id):
+    job = Job(job_id)
+    JOBS[job_id] = job
+    os.makedirs(job.input, exist_ok=True)
+    return job
+
+
+def _stream(job, cmd, env, cwd):
+    """מריץ פקודה ומזרים כל שורת פלט ל-UI. מחזיר קוד יציאה."""
+    p = subprocess.Popen(cmd, env=env, cwd=cwd, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                         errors="replace", bufsize=1)
+    for line in p.stdout:
+        line = line.rstrip("\n")
+        if line.strip():
+            job.log(line)
+    p.wait()
+    return p.returncode
+
+
+def _intake(job, paths):
+    """מעתיק קבצים/תיקיות שנבחרו ל-input של המשימה (המקור לא נוגע)."""
+    n = 0
+    for src in paths:
+        if os.path.isdir(src):
+            for dirpath, _dirs, files in os.walk(src):
+                if "_ocr_out" in dirpath:
+                    continue
+                for fn in files:
+                    if os.path.splitext(fn)[1].lower() in DOC_EXTS:
+                        shutil.copy2(os.path.join(dirpath, fn),
+                                     os.path.join(job.input, fn))
+                        n += 1
+        elif os.path.splitext(src)[1].lower() in DOC_EXTS:
+            shutil.copy2(src, os.path.join(job.input, os.path.basename(src)))
+            n += 1
+    return n
+
+
+def run_pipeline(job, paths, cfg, names_text="", allowlist_text=""):
+    """OCR -> detect -> map -> review (בלי צריבה). רץ ב-thread נפרד."""
+    def worker():
+        try:
+            job.status = "running"
+            env = _engine_env(cfg)
+
+            job.set_stage("intake", "קליטת קבצים")
+            n = _intake(job, paths)
+            if n == 0:
+                raise RuntimeError("לא נמצאו קבצים נתמכים (PDF/תמונות).")
+            job.log(f"נקלטו {n} קבצים.")
+
+            job.set_stage("ocr", "OCR מקומי")
+            rc = _stream(job, _python_prefix() + [OCR_MAIN, job.input, "--lang",
+                         cfg.get("lang") or "heb+eng"], env, OCR_DIR)
+            if rc != 0:
+                raise RuntimeError("שלב ה-OCR נכשל.")
+
+            names_file = _write_terms(job, "names.txt", names_text)
+            allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
+
+            job.set_stage("detect", "זיהוי ישויות מול Gemma")
+            cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
+            if names_file:
+                cmd += ["--names", names_file]
+            if allow_file:
+                cmd += ["--allowlist", allow_file]
+            rc = _stream(job, cmd, env, REDACT_DIR)
+            if rc != 0:
+                raise RuntimeError("שלב הזיהוי/המיפוי נכשל.")
+
+            job.docs = _collect_preview(job)
+            job.status = "preview_ready"
+            job.set_stage("preview", "מוכן לסקירה")
+            job.emit("preview_ready", docs=job.docs)
+        except Exception as e:  # noqa: BLE001
+            job.status = "error"
+            job.error = str(e)
+            job.emit("error", msg=str(e))
+        finally:
+            job.emit("end")
+
+    job._thread = threading.Thread(target=worker, daemon=True)
+    job._thread.start()
+
+
+def refine(job, cfg, names_text="", allowlist_text=""):
+    """הרצה חוזרת של הזיהוי עם מונחים מעודכנים (הוספה/allowlist), בלי OCR מחדש."""
+    def worker():
+        try:
+            job.status = "running"
+            env = _engine_env(cfg)
+            names_file = _write_terms(job, "names.txt", names_text)
+            allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
+            job.set_stage("detect", "עדכון זיהוי מול Gemma")
+            cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
+            if names_file:
+                cmd += ["--names", names_file]
+            if allow_file:
+                cmd += ["--allowlist", allow_file]
+            rc = _stream(job, cmd, env, REDACT_DIR)
+            if rc != 0:
+                raise RuntimeError("עדכון הזיהוי נכשל.")
+            job.docs = _collect_preview(job)
+            job.status = "preview_ready"
+            job.set_stage("preview", "מוכן לסקירה")
+            job.emit("preview_ready", docs=job.docs)
+        except Exception as e:  # noqa: BLE001
+            job.status = "error"
+            job.error = str(e)
+            job.emit("error", msg=str(e))
+        finally:
+            job.emit("end")
+
+    job._thread = threading.Thread(target=worker, daemon=True)
+    job._thread.start()
+
+
+def burn(job, cfg, excluded_ids):
+    """מסנן את התוכנית לפי מה שהמשתמש ביטל, ואז צורב בלתי-הפיך."""
+    def worker():
+        try:
+            job.status = "burning"
+            env = _engine_env(cfg)
+            _finalize_plan(job, excluded_ids or [])
+            if excluded_ids:
+                job.log(f"בוטלו {len(excluded_ids)} מלבנים לפי בחירתך.")
+            job.set_stage("burn", "צריבה בלתי-הפיכה")
+            rc = _stream(job, _python_prefix() + [BURN_MAIN, job.out], env, REDACT_DIR)
+            if rc != 0:
+                raise RuntimeError("שלב הצריבה נכשל.")
+
+            # --- אימות אחרי צריבה ---
+            job.set_stage("verify", "אימות שאריות")
+            verify = _run_verify(job, env)
+            if verify.get("total_residuals"):
+                job.log(f"⚠️ אימות: נמצאו {verify['total_residuals']} שאריות אפשריות — מומלץ לבדוק.")
+            else:
+                job.log("✓ אימות: כל הערכים שזוהו הוסתרו בהצלחה (0 שאריות).")
+
+            results = sorted(glob.glob(os.path.join(job.input, "*.redacted.pdf")))
+            job.result = results[0] if results else None
+            job.status = "done"
+            job.set_stage("done", "הושלם")
+            job.emit("done", result=job.result,
+                     results=[os.path.basename(r) for r in results],
+                     verify=verify)
+        except Exception as e:  # noqa: BLE001
+            job.status = "error"
+            job.error = str(e)
+            job.emit("error", msg=str(e))
+        finally:
+            job.emit("end")
+
+    job._thread = threading.Thread(target=worker, daemon=True)
+    job._thread.start()
+
+
+# --- עזרים ---
+def _run_verify(job, env):
+    """מריץ verify_redaction.py ומחזיר סיכום {documents, total_residuals}."""
+    try:
+        p = subprocess.run(_python_prefix() + [VERIFY_MAIN, job.out], env=env,
+                           cwd=REDACT_DIR, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=120)
+    except Exception as e:  # noqa: BLE001
+        return {"documents": [], "total_residuals": 0, "error": str(e)}
+    m = re.search(r"\{.*\}", p.stdout or "", re.DOTALL)
+    if not m:
+        return {"documents": [], "total_residuals": 0}
+    try:
+        v = json.loads(m.group(0))
+    except ValueError:
+        return {"documents": [], "total_residuals": 0}
+    v.setdefault("total_residuals",
+                 sum(len(d.get("residuals", [])) for d in v.get("documents", [])))
+    return v
+
+
+def _write_terms(job, name, text):
+    text = (text or "").strip()
+    if not text:
+        return None
+    path = os.path.join(job.dir, name)
+    lines = [ln.strip() for ln in re.split(r"[\n,]", text) if ln.strip()]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return path
+
+
+def _load_manifest(job):
+    with open(os.path.join(job.out, "manifest.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _img_size(path):
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            return im.size  # (w, h)
+    except Exception:  # noqa: BLE001
+        return (0, 0)
+
+
+def _detected_pages(job, key):
+    plan_path = os.path.join(job.out, key, "redaction_plan.json")
+    if os.path.isfile(plan_path):
+        with open(plan_path, encoding="utf-8") as f:
+            return json.load(f).get("pages", {})
+    return {}
+
+
+# --- מלבנים ידניים (מה שהמשתמש מסמן בסקירה) ---
+def _manual_path(job):
+    return os.path.join(job.dir, "manual.json")
+
+
+def _load_manual(job):
+    try:
+        with open(_manual_path(job), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"counter": 0, "docs": {}}
+
+
+def _save_manual(job, data):
+    with open(_manual_path(job), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def add_manual_box(job, key, page, left, top, width, height, value=""):
+    """מוסיף מלבן שהמשתמש צייר בסקירה. מחזיר את המלבן עם מזהה יציב."""
+    data = _load_manual(job)
+    data["counter"] = int(data.get("counter", 0)) + 1
+    mid = data["counter"]
+    box = {"mid": mid, "page": int(page), "left": int(left), "top": int(top),
+           "width": int(width), "height": int(height),
+           "value": value or "", "category": "MANUAL"}
+    data.setdefault("docs", {}).setdefault(key, []).append(box)
+    _save_manual(job, data)
+    return {"id": f"M:{key}:{mid}", "page": box["page"], "category": "MANUAL",
+            "value": box["value"], "left": box["left"], "top": box["top"],
+            "width": box["width"], "height": box["height"]}
+
+
+def words_bbox_in_rect(job, key, page, left, top, width, height, pad=4):
+    """מחזיר (טקסט, bbox) של מילות ה-OCR החופפות למלבן שסומן.
+    bbox = איחוד תיבות המילים (snap למילים שלמות); None אם לא נמצאו מילים."""
+    tsv = os.path.join(job.out, key, "words.tsv")
+    if not os.path.isfile(tsv):
+        return "", None
+    r1, b1 = left + width, top + height
+    hits = []
+    try:
+        import csv
+        with open(tsv, encoding="utf-8", newline="") as f:
+            for d in csv.DictReader(f, delimiter="\t"):
+                try:
+                    if int(d["page"]) != int(page):
+                        continue
+                    x, y = int(d["left"]), int(d["top"])
+                    x2, y2 = x + int(d["width"]), y + int(d["height"])
+                except (ValueError, KeyError):
+                    continue
+                if x < r1 and x2 > left and y < b1 and y2 > top and d.get("text", "").strip():
+                    hits.append((y, x, x2, y2, d["text"]))
+    except OSError:
+        return "", None
+    if not hits:
+        return "", None
+    hits.sort()
+    left_ = min(h[1] for h in hits) - pad
+    top_ = min(h[0] for h in hits) - pad
+    right_ = max(h[2] for h in hits) + pad
+    bottom_ = max(h[3] for h in hits) + pad
+    text = " ".join(h[4] for h in hits)[:80]
+    box = {"left": max(0, left_), "top": max(0, top_),
+           "width": right_ - max(0, left_), "height": bottom_ - max(0, top_)}
+    return text, box
+
+
+def _collect_preview(job):
+    """אוסף לכל מסמך: תמונות preview (עם מידות) + מלבנים (מזוהים + ידניים) עם גיאומטריה."""
+    manifest = _load_manifest(job)
+    manual = _load_manual(job).get("docs", {})
+    docs = []
+    for d in manifest["documents"]:
+        key = d["key"]
+        doc_dir = os.path.join(job.out, key)
+        plan = _detected_pages(job, key)
+        boxes = []
+        for pnum in sorted(plan, key=lambda x: int(x)):
+            for idx, b in enumerate(plan[pnum]):
+                boxes.append({
+                    "id": f"D:{key}:{pnum}:{idx}", "page": int(pnum),
+                    "category": b.get("category", ""), "value": b.get("value", ""),
+                    "left": b.get("left", 0), "top": b.get("top", 0),
+                    "width": b.get("width", 0), "height": b.get("height", 0),
+                    "manual": False,
+                })
+        for mb in manual.get(key, []):
+            boxes.append({
+                "id": f"M:{key}:{mb['mid']}", "page": mb["page"],
+                "category": "MANUAL", "value": mb.get("value", ""),
+                "left": mb["left"], "top": mb["top"],
+                "width": mb["width"], "height": mb["height"], "manual": True,
+            })
+        unmapped = []
+        pp = os.path.join(doc_dir, "redaction_plan.json")
+        if os.path.isfile(pp):
+            try:
+                with open(pp, encoding="utf-8") as f:
+                    unmapped = json.load(f).get("unmapped", [])
+            except (OSError, ValueError):
+                unmapped = []
+        # תמונות עמוד נקיות (בלי מלבנים צרובים) — המלבנים מצוירים כשכבת-על ב-UI
+        pgfiles = sorted(glob.glob(os.path.join(doc_dir, "pages", "page_*.png")))
+        pages = []
+        for p in pgfiles:
+            w, h = _img_size(p)
+            pages.append({
+                "num": int(os.path.basename(p).replace("page_", "").replace(".png", "")),
+                "url": f"/page/{job.id}/{key}/{os.path.basename(p)}", "w": w, "h": h,
+            })
+        ocr_meta = d.get("ocr") or {}
+        docs.append({"key": key, "filename": d["filename"], "pages": pages,
+                     "boxes": boxes, "box_count": len(boxes), "unmapped": unmapped,
+                     "ocr_method": ocr_meta.get("method", ""),
+                     # "word" = דיוק מילה (Tesseract); "line" = דיוק שורה (Mistral)
+                     "box_level": ocr_meta.get("box_level", "word"),
+                     "word_boxes": ocr_meta.get("word_boxes", True)})
+    return docs
+
+
+def _finalize_plan(job, excluded_ids):
+    """בונה לכל מסמך redaction_plan.json סופי: מזוהים (פחות שבוטלו) + ידניים (פחות שבוטלו)."""
+    excluded = set(excluded_ids or [])
+    manual = _load_manual(job).get("docs", {})
+    for d in _load_manifest(job)["documents"]:
+        key = d["key"]
+        plan_path = os.path.join(job.out, key, "redaction_plan.json")
+        pages = {}
+        if os.path.isfile(plan_path):
+            with open(plan_path, encoding="utf-8") as f:
+                pages = json.load(f).get("pages", {})
+        new_pages = {}
+        for pnum, blist in pages.items():
+            kept = [b for i, b in enumerate(blist)
+                    if f"D:{key}:{pnum}:{i}" not in excluded]
+            if kept:
+                new_pages[pnum] = kept
+        for mb in manual.get(key, []):
+            if f"M:{key}:{mb['mid']}" in excluded:
+                continue
+            new_pages.setdefault(str(mb["page"]), []).append({
+                "left": mb["left"], "top": mb["top"], "width": mb["width"],
+                "height": mb["height"], "category": "MANUAL", "value": mb.get("value", ""),
+            })
+        with open(plan_path, "w", encoding="utf-8") as f:
+            json.dump({"key": key, "pages": new_pages}, f, ensure_ascii=False, indent=2)

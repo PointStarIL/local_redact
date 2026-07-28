@@ -1,0 +1,198 @@
+# -*- coding: utf-8 -*-
+"""
+server.py — שרת Flask מקומי (127.0.0.1) המחבר בין ה-UI למנוע.
+מגיש את ה-UI, מקבל בקשות, מזרים התקדמות ב-SSE, ומגיש תמונות preview מקומיות.
+"""
+
+import os
+import json
+import time
+import queue
+
+from flask import (Flask, request, jsonify, send_from_directory,
+                   Response, abort)
+
+from . import core
+
+WEB = os.path.join(core.RES, "web")
+
+app = Flask(__name__, static_folder=WEB, static_url_path="")
+
+
+@app.route("/")
+def index():
+    return send_from_directory(WEB, "index.html")
+
+
+@app.route("/api/config", methods=["GET"])
+def get_config():
+    return jsonify(core.load_config())
+
+
+@app.route("/api/config", methods=["POST"])
+def set_config():
+    return jsonify(core.save_config(request.get_json(force=True) or {}))
+
+
+@app.route("/api/ocr_status", methods=["GET"])
+def ocr_status():
+    """מצב יכולות ה-OCR: Tesseract מקומי + הגדרת גיבוי הענן."""
+    return jsonify(core.ocr_status())
+
+
+@app.route("/api/ocr_key", methods=["POST"])
+def set_ocr_key():
+    """שומר את מפתח ה-API של Mistral בקובץ .env המקומי.
+    המפתח לעולם אינו מוחזר ל-UI במלואו — רק ממוסך."""
+    data = request.get_json(force=True) or {}
+    key = (data.get("mistral_api_key") or "").strip()
+    if key.startswith("•"):          # המסכה חזרה כמות שהיא => אין שינוי
+        return jsonify(core.ocr_status())
+    core.write_env_vars({"MISTRAL_API_KEY": key})
+    return jsonify(core.ocr_status())
+
+
+@app.route("/api/ocr_check", methods=["POST"])
+def check_ocr_cloud():
+    """בדיקת חיבור ל-Mistral OCR."""
+    ok, info = core.check_mistral()
+    return jsonify({"ok": ok, "info": info})
+
+
+@app.route("/api/preflight", methods=["POST"])
+def preflight():
+    cfg = core.load_config()
+    cfg.update(request.get_json(silent=True) or {})
+    ok, info = core.preflight(cfg)
+    return jsonify({"ok": ok, "info": info})
+
+
+@app.route("/api/job", methods=["POST"])
+def start_job():
+    data = request.get_json(force=True) or {}
+    paths = data.get("paths") or []
+    if not paths:
+        return jsonify({"error": "לא נבחרו קבצים"}), 400
+    cfg = core.load_config()
+    job_id = str(int(time.time() * 1000))
+    job = core.new_job(job_id)
+    core.run_pipeline(job, paths, cfg,
+                      names_text=data.get("names", ""),
+                      allowlist_text=data.get("allowlist", ""))
+    return jsonify({"job_id": job_id})
+
+
+@app.route("/api/refine", methods=["POST"])
+def refine_job():
+    data = request.get_json(force=True) or {}
+    job = core.get_job(data.get("job_id"))
+    if not job:
+        return jsonify({"error": "job not found"}), 404
+    cfg = core.load_config()
+    core.refine(job, cfg, names_text=data.get("names", ""),
+                allowlist_text=data.get("allowlist", ""))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/burn", methods=["POST"])
+def burn_job():
+    data = request.get_json(force=True) or {}
+    job = core.get_job(data.get("job_id"))
+    if not job:
+        return jsonify({"error": "job not found"}), 404
+    cfg = core.load_config()
+    core.burn(job, cfg, data.get("excluded") or [])
+    return jsonify({"ok": True})
+
+
+@app.route("/api/add_box", methods=["POST"])
+def add_box():
+    data = request.get_json(force=True) or {}
+    job = core.get_job(data.get("job_id"))
+    if not job:
+        return jsonify({"error": "job not found"}), 404
+    try:
+        key = data["key"]
+        page = int(data["page"])
+        left, top = int(data["left"]), int(data["top"])
+        width, height = int(data["width"]), int(data["height"])
+    except (KeyError, ValueError, TypeError):
+        return jsonify({"error": "bad box"}), 400
+    if width < 3 or height < 3:
+        return jsonify({"error": "too small"}), 400
+    value, snap = core.words_bbox_in_rect(job, key, page, left, top, width, height)
+    if snap:  # snap למילים שלמות
+        left, top, width, height = snap["left"], snap["top"], snap["width"], snap["height"]
+    box = core.add_manual_box(job, key, page, left, top, width, height, value)
+    return jsonify(box)
+
+
+@app.route("/api/events/<job_id>")
+def events(job_id):
+    job = core.get_job(job_id)
+    if not job:
+        abort(404)
+
+    def stream():
+        # שולח מיד מצב נוכחי
+        yield f"data: {json.dumps({'type':'hello','status':job.status})}\n\n"
+        while True:
+            try:
+                msg = job.q.get(timeout=15)
+            except queue.Empty:
+                yield ": keepalive\n\n"
+                continue
+            yield f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
+            if msg.get("type") == "end":
+                break
+
+    return Response(stream(), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _safe_png(fname):
+    return not (os.path.sep in fname or "/" in fname or ".." in fname) and fname.endswith(".png")
+
+
+@app.route("/preview/<job_id>/<key>/<fname>")
+def preview_image(job_id, key, fname):
+    job = core.get_job(job_id)
+    if not job or not _safe_png(fname):
+        abort(400)
+    return send_from_directory(os.path.join(job.out, key, "_preview"), fname)
+
+
+@app.route("/page/<job_id>/<key>/<fname>")
+def page_image(job_id, key, fname):
+    job = core.get_job(job_id)
+    if not job or not _safe_png(fname):
+        abort(400)
+    return send_from_directory(os.path.join(job.out, key, "pages"), fname)
+
+
+@app.route("/api/open", methods=["POST"])
+def open_path():
+    """פותח קובץ או את התיקייה המכילה אותו במעטפת של Windows."""
+    data = request.get_json(force=True) or {}
+    path = data.get("path")
+    reveal = data.get("reveal", False)
+    if not path or not os.path.exists(path):
+        return jsonify({"error": "not found"}), 404
+    try:
+        if reveal:
+            os.startfile(os.path.dirname(path))  # noqa: S606 (Windows only)
+        else:
+            os.startfile(path)  # noqa: S606
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+def run(host="127.0.0.1", port=8765):
+    # ביטול באנר הפתיחה של שרת הפיתוח — אין קונסולה, והוא רק מלכלך את הלוג
+    try:
+        from flask import cli
+        cli.show_server_banner = lambda *a, **k: None
+    except Exception:  # noqa: BLE001
+        pass
+    app.run(host=host, port=port, threaded=True, debug=False, use_reloader=False)

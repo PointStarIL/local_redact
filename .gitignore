@@ -1,0 +1,41 @@
+# --- תוצרי בנייה (נוצרים מחדש; מופצים דרך Releases) ---
+dist/
+build/
+*.spec.bak
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# --- סודות ומפתחות: לעולם לא נכנסים לריפו ---
+.env
+*.env
+!.env.example
+*.key
+*.pem
+*.pfx
+secrets.*
+
+# --- נתוני עבודה / מסמכי לקוחות ---
+# תיקיות פלט של המנוע — עלולות להכיל תוכן מסמכים
+_ocr_out/
+_ocr_work/
+_burned/
+jobs/
+*.redacted.pdf
+words.tsv
+entities.json
+redaction_plan.json
+
+# --- מערכת הפעלה ועורכים ---
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.log
