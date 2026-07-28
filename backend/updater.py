@@ -1,0 +1,237 @@
+# -*- coding: utf-8 -*-
+"""
+updater.py — בדיקת ריליס חדש בשרת ה-Gitea ועדכון האפליקציה.
+
+שני מצבי התקנה נתמכים:
+  1. עותק עבודה של git (הרצה מהמקור) — עדכון ב-`git pull --ff-only`.
+     זהו המסלול המומלץ, והוא היחיד שמעדכן גם את קוד המנוע.
+  2. exe ארוז — הורדת נכס הריליס (zip) והחלפת התיקייה דרך סקריפט חיצוני,
+     כי חלונות אינו מרשה לדרוס קובץ exe שרץ כרגע.
+
+הטוקן ל-Gitea (לריפו פרטי) נלקח מ-%APPDATA%\\MarcusRedact\\.env תחת GITEA_TOKEN.
+"""
+
+import os
+import re
+import io
+import sys
+import json
+import shutil
+import zipfile
+import subprocess
+import urllib.error
+import urllib.request
+
+APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RES = getattr(sys, "_MEIPASS", APP_DIR)
+
+DEFAULT_BASE = "https://gitea.marcus-law.co.il"
+DEFAULT_REPO = "infra/MarcusRedact"
+
+TIMEOUT = 20
+
+
+# ---------- גרסה נוכחית ----------
+def _read_version_file():
+    for base in (RES, APP_DIR):
+        p = os.path.join(base, "VERSION")
+        try:
+            with open(p, encoding="utf-8") as f:
+                v = f.read().strip()
+                if v:
+                    return v
+        except OSError:
+            continue
+    return "0.0.0"
+
+
+CURRENT_VERSION = _read_version_file()
+
+
+def parse_version(s):
+    """'v1.2.3-beta' -> (1,2,3). חלקים חסרים = 0."""
+    m = re.search(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?", str(s or ""))
+    if not m:
+        return (0, 0, 0)
+    return tuple(int(g) if g else 0 for g in m.groups())
+
+
+def is_newer(latest, current):
+    return parse_version(latest) > parse_version(current)
+
+
+# ---------- תצורה ----------
+def _cfg():
+    from . import core
+    c = core.load_config()
+    env = core.read_env_file()
+    return {
+        "base": (c.get("gitea_base_url") or DEFAULT_BASE).rstrip("/"),
+        "repo": (c.get("gitea_repo") or DEFAULT_REPO).strip("/"),
+        "token": (env.get("GITEA_TOKEN") or os.environ.get("GITEA_TOKEN") or "").strip(),
+    }
+
+
+def _api(url, token, binary=False):
+    # ראה app.py: נתיב לא כתיב ב-SSLKEYLOGFILE מפיל כל חיבור HTTPS
+    os.environ.pop("SSLKEYLOGFILE", None)
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    if token:
+        req.add_header("Authorization", f"token {token}")
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        data = r.read()
+    return data if binary else json.loads(data.decode("utf-8"))
+
+
+# ---------- זיהוי סוג ההתקנה ----------
+def is_frozen():
+    return bool(getattr(sys, "frozen", False))
+
+
+def git_root():
+    """מחזיר את שורש עותק העבודה של git, או None."""
+    if is_frozen():
+        return None
+    if not os.path.isdir(os.path.join(APP_DIR, ".git")):
+        return None
+    return APP_DIR
+
+
+def install_kind():
+    return "git" if git_root() else ("exe" if is_frozen() else "source")
+
+
+# ---------- בדיקת עדכון ----------
+def check_for_update():
+    """מחזיר dict עם מצב העדכון. לעולם לא זורק."""
+    info = {"current": CURRENT_VERSION, "latest": None, "available": False,
+            "kind": install_kind(), "error": None, "url": None, "notes": ""}
+    cfg = _cfg()
+    url = f"{cfg['base']}/api/v1/repos/{cfg['repo']}/releases/latest"
+    try:
+        rel = _api(url, cfg["token"])
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            info["error"] = ("לא נמצא ריליס (או שהריפו פרטי וחסר טוקן). "
+                             "הגדר GITEA_TOKEN בהגדרות.")
+        elif e.code in (401, 403):
+            info["error"] = "אין הרשאה ל-Gitea — בדוק את הטוקן."
+        else:
+            info["error"] = f"שגיאת שרת {e.code}"
+        return info
+    except Exception as e:  # noqa: BLE001
+        info["error"] = f"אין תקשורת לשרת העדכונים ({e})"
+        return info
+
+    tag = rel.get("tag_name") or rel.get("name") or ""
+    info["latest"] = tag
+    info["url"] = rel.get("html_url")
+    info["notes"] = (rel.get("body") or "").strip()[:2000]
+    info["available"] = is_newer(tag, CURRENT_VERSION)
+    assets = [a for a in (rel.get("assets") or [])
+              if str(a.get("name", "")).lower().endswith(".zip")]
+    info["asset"] = ({"name": assets[0].get("name"),
+                      "url": assets[0].get("browser_download_url"),
+                      "size": assets[0].get("size")} if assets else None)
+    return info
+
+
+# ---------- ביצוע העדכון ----------
+def _run_git(args, cwd):
+    p = subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=120)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def update_via_git(log=None):
+    """מושך את הגרסה החדשה. מסרב אם יש שינויים מקומיים לא שמורים."""
+    def say(m):
+        if log:
+            log(m)
+
+    root = git_root()
+    if not root:
+        return False, "ההתקנה אינה עותק עבודה של git"
+
+    rc, out = _run_git(["status", "--porcelain"], root)
+    if rc != 0:
+        return False, f"git לא זמין: {out.strip()[:200]}"
+    if out.strip():
+        return False, ("יש שינויים מקומיים שלא נשמרו — העדכון בוטל כדי לא לדרוס אותם.\n"
+                       + out.strip()[:400])
+
+    say("מוריד עדכונים מהשרת…")
+    rc, out = _run_git(["fetch", "--tags", "--prune"], root)
+    if rc != 0:
+        return False, f"fetch נכשל: {out.strip()[:300]}"
+
+    say("מחיל עדכון…")
+    rc, out = _run_git(["pull", "--ff-only"], root)
+    if rc != 0:
+        return False, f"pull נכשל: {out.strip()[:300]}"
+
+    say(out.strip()[:300] or "עודכן.")
+    global CURRENT_VERSION
+    CURRENT_VERSION = _read_version_file()
+    return True, f"עודכן בהצלחה לגרסה {CURRENT_VERSION}. הפעל מחדש את התוכנה."
+
+
+def update_via_asset(asset_url, log=None):
+    """מוריד zip של ריליס ומחליף את תיקיית ההתקנה דרך סקריפט חיצוני."""
+    def say(m):
+        if log:
+            log(m)
+
+    if not asset_url:
+        return False, "אין קובץ להורדה בריליס"
+    cfg = _cfg()
+    say("מוריד את הגרסה החדשה…")
+    try:
+        blob = _api(asset_url, cfg["token"], binary=True)
+    except Exception as e:  # noqa: BLE001
+        return False, f"ההורדה נכשלה: {e}"
+
+    install_dir = os.path.dirname(sys.executable)
+    staging = os.path.join(os.environ.get("TEMP") or install_dir, "MarcusRedact_update")
+    shutil.rmtree(staging, ignore_errors=True)
+    os.makedirs(staging, exist_ok=True)
+    try:
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            z.extractall(staging)
+    except zipfile.BadZipFile:
+        return False, "הקובץ שהתקבל אינו zip תקין"
+
+    # אם ה-zip עוטף תיקייה אחת — משתמשים בתוכן שלה
+    entries = os.listdir(staging)
+    if len(entries) == 1 and os.path.isdir(os.path.join(staging, entries[0])):
+        staging = os.path.join(staging, entries[0])
+
+    bat = os.path.join(os.environ.get("TEMP") or install_dir, "marcusredact_update.bat")
+    exe = sys.executable
+    with open(bat, "w", encoding="utf-8") as f:
+        f.write(
+            "@echo off\r\n"
+            "rem ממתין לסגירת התוכנה, מחליף קבצים ומפעיל מחדש\r\n"
+            ":wait\r\n"
+            f'tasklist /fi "imagename eq {os.path.basename(exe)}" | find /i '
+            f'"{os.path.basename(exe)}" >nul && (timeout /t 1 >nul & goto wait)\r\n'
+            f'robocopy "{staging}" "{install_dir}" /E /IS /NFL /NDL /NJH /NJS >nul\r\n'
+            f'start "" "{exe}"\r\n'
+            f'rmdir /s /q "{staging}" 2>nul\r\n'
+        )
+    say("מפעיל מחדש להשלמת העדכון…")
+    subprocess.Popen(["cmd", "/c", bat], creationflags=0x00000008)  # DETACHED_PROCESS
+    return True, "העדכון יושלם בהפעלה מחדש (התוכנה תיסגר ותיפתח אוטומטית)."
+
+
+def apply_update(info=None, log=None):
+    """מבצע את העדכון במסלול המתאים להתקנה."""
+    info = info or check_for_update()
+    if info.get("error"):
+        return False, info["error"]
+    if not info.get("available"):
+        return False, f"אין עדכון — הגרסה {CURRENT_VERSION} היא העדכנית."
+    if install_kind() == "git":
+        return update_via_git(log=log)
+    asset = info.get("asset") or {}
+    return update_via_asset(asset.get("url"), log=log)

@@ -135,6 +135,22 @@
           <input id="cfg-mistral" type="password" dir="ltr" placeholder="לא הוגדר"></label>
         <div class="ocr-envpath">הקובץ: <code id="env-path">%APPDATA%\MarcusRedact\.env</code></div>
       </div>
+
+      <hr class="modal-sep">
+      <div class="ocr-section">
+        <div class="ocr-head">עדכוני גרסה</div>
+        <div id="upd-status" class="ocr-status">בודק…</div>
+        <label class="chk">
+          <input id="cfg-updcheck" type="checkbox">
+          <span>בדוק אוטומטית אם יש ריליס חדש בעת הפעלה</span>
+        </label>
+        <label class="field"><span>טוקן Gitea (לריפו פרטי, נשמר ב-.env)</span>
+          <input id="cfg-gitea" type="password" dir="ltr" placeholder="לא הוגדר"></label>
+        <div class="modal-actions" style="margin-top:8px">
+          <button id="btn-upd-check" class="btn btn-outline">בדוק עכשיו</button>
+          <button id="btn-upd-apply" class="btn btn-gold" disabled>עדכן</button>
+        </div>
+      </div>
       </div><!-- /modal-body -->
 
       <div class="modal-actions">

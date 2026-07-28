@@ -59,6 +59,36 @@ def check_ocr_cloud():
     return jsonify({"ok": ok, "info": info})
 
 
+@app.route("/api/update/check", methods=["GET"])
+def update_check():
+    """בודק אם יש ריליס חדש בשרת ה-Gitea."""
+    from . import updater
+    info = updater.check_for_update()
+    info["token_masked"] = core.mask_key(core.read_env_file().get("GITEA_TOKEN", ""))
+    return jsonify(info)
+
+
+@app.route("/api/update/token", methods=["POST"])
+def update_token():
+    """שומר טוקן Gitea בקובץ .env המקומי (לריפו פרטי)."""
+    data = request.get_json(force=True) or {}
+    tok = (data.get("gitea_token") or "").strip()
+    if tok.startswith("•"):
+        return jsonify({"ok": True})
+    core.write_env_vars({"GITEA_TOKEN": tok})
+    return jsonify({"ok": True})
+
+
+@app.route("/api/update/apply", methods=["POST"])
+def update_apply():
+    """מבצע את העדכון (git pull או החלפת קבצים לפי סוג ההתקנה)."""
+    from . import updater
+    logs = []
+    ok, msg = updater.apply_update(log=logs.append)
+    return jsonify({"ok": ok, "msg": msg, "log": logs,
+                    "kind": updater.install_kind()})
+
+
 @app.route("/api/preflight", methods=["POST"])
 def preflight():
     cfg = core.load_config()

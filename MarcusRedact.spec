@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
 
-datas = [('web', 'web'), ('backend/engine', 'backend/engine')]
+datas = [('web', 'web'), ('backend/engine', 'backend/engine'), ('VERSION', '.')]
 binaries = []
 hiddenimports = ['numpy', 'PIL', 'PIL.Image', 'PIL.ImageDraw', 'pytesseract']
 tmp_ret = collect_all('cv2')

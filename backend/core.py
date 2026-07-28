@@ -43,6 +43,10 @@ DEFAULT_CONFIG = {
     "token": "",  # ריק => המנוע נופל למשתנה סביבה / ~/.lmstudio.env
     # גיבוי ענן ל-OCR (Mistral). כבוי כברירת מחדל: הפעלתו מעלה מסמכים לשרת חיצוני.
     "ocr_cloud_fallback": False,
+    # עדכונים מ-Gitea
+    "gitea_base_url": "https://gitea.marcus-law.co.il",
+    "gitea_repo": "infra/MarcusRedact",
+    "update_check_on_start": True,
 }
 
 

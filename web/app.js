@@ -358,7 +358,9 @@ async function loadConfig() {
   $("#cfg-token").value = c.token || "";
   $("#cfg-lang").value = c.lang || "";
   $("#cfg-cloud").checked = !!c.ocr_cloud_fallback;
+  $("#cfg-updcheck").checked = c.update_check_on_start !== false;
   loadOcrStatus();
+  checkUpdate(false);
 }
 async function loadOcrStatus() {
   const el = $("#ocr-local-status");
@@ -389,11 +391,16 @@ async function saveConfig() {
       token: $("#cfg-token").value,
       lang: $("#cfg-lang").value.trim() || "heb+eng",
       ocr_cloud_fallback: $("#cfg-cloud").checked,
+      update_check_on_start: $("#cfg-updcheck").checked,
     }),
   });
   await fetch("/api/ocr_key", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mistral_api_key: $("#cfg-mistral").value.trim() }),
+  });
+  await fetch("/api/update/token", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gitea_token: $("#cfg-gitea").value.trim() }),
   });
   $("#settings-modal").classList.add("hidden");
   toast("ההגדרות נשמרו", "ok");
@@ -434,6 +441,75 @@ async function testConn() {
   }
 }
 
+// ---------- עדכוני גרסה ----------
+let UPDATE_INFO = null;
+async function checkUpdate(verbose) {
+  const el = $("#upd-status");
+  if (el) { el.className = "ocr-status"; el.textContent = "בודק…"; }
+  let u;
+  try {
+    u = await (await fetch("/api/update/check")).json();
+  } catch (e) {
+    if (el) { el.className = "ocr-status bad"; el.textContent = "בדיקת העדכון נכשלה"; }
+    return null;
+  }
+  UPDATE_INFO = u;
+  const kind = { git: "מקור (git)", exe: "גרסה ארוזה", source: "מקור" }[u.kind] || u.kind;
+  if (el) {
+    if (u.error) {
+      el.className = "ocr-status bad";
+      el.textContent = `גרסה ${u.current} · ${u.error}`;
+    } else if (u.available) {
+      el.className = "ocr-status ok";
+      el.textContent = `יש ריליס חדש: ${u.latest} (מותקן: ${u.current}, ${kind})`;
+    } else {
+      el.className = "ocr-status";
+      el.textContent = `הגרסה ${u.current} עדכנית (${kind})`;
+    }
+  }
+  const btn = $("#btn-upd-apply");
+  if (btn) btn.disabled = !u.available;
+  if (u.token_masked !== undefined && $("#cfg-gitea") && !$("#cfg-gitea").value) {
+    $("#cfg-gitea").value = u.token_masked || "";
+  }
+  if (u.available) showUpdateBanner(u);
+  else if (verbose && !u.error) toast("אין עדכון — הגרסה שלך עדכנית", "ok");
+  return u;
+}
+function showUpdateBanner(u) {
+  let b = $("#update-banner");
+  if (!b) {
+    b = document.createElement("div");
+    b.id = "update-banner";
+    b.className = "update-banner";
+    document.body.appendChild(b);
+  }
+  b.innerHTML = `⬆️ <b>גרסה חדשה זמינה: ${escapeHtml(u.latest)}</b>
+    <span class="ub-cur">(מותקן: ${escapeHtml(u.current)})</span>
+    <button id="ub-go" class="btn btn-gold btn-sm">עדכן</button>
+    <button id="ub-x" class="icon-btn">✕</button>`;
+  $("#ub-go").onclick = applyUpdate;
+  $("#ub-x").onclick = () => b.remove();
+}
+async function applyUpdate() {
+  if (jobInProgress()) { toast("יש עיבוד פעיל — סיים אותו לפני עדכון", "err"); return; }
+  const st = $("#upd-status");
+  if (st) { st.className = "ocr-status"; st.textContent = "מעדכן…"; }
+  toast("מבצע עדכון…");
+  let r;
+  try {
+    r = await api("/api/update/apply", {});
+  } catch (e) { toast("העדכון נכשל", "err"); return; }
+  if (r.ok) {
+    toast(r.msg, "ok");
+    if (st) { st.className = "ocr-status ok"; st.textContent = r.msg; }
+    const b = $("#update-banner"); if (b) b.remove();
+  } else {
+    toast("העדכון נכשל", "err");
+    if (st) { st.className = "ocr-status bad"; st.textContent = r.msg || "העדכון נכשל"; }
+  }
+}
+
 // ---------- סגירת התוכנה ----------
 let QUIT_ARMED = false;
 function jobInProgress() {
@@ -471,6 +547,12 @@ function init() {
   $("#btn-save-settings").onclick = saveConfig;
   $("#btn-test-ocr").onclick = testOcrCloud;
   $("#btn-quit").onclick = quitApp;
+  $("#btn-upd-check").onclick = () => checkUpdate(true);
+  $("#btn-upd-apply").onclick = applyUpdate;
+  // בדיקת עדכון ברקע בעת הפעלה (אם מופעל בהגדרות)
+  fetch("/api/config").then((r) => r.json()).then((c) => {
+    if (c.update_check_on_start !== false) setTimeout(() => checkUpdate(false), 1500);
+  }).catch(() => {});
   $("#btn-test").onclick = testConn;
   wireResize();
   checkGemma();

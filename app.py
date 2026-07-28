@@ -21,6 +21,10 @@ if sys.stdout is None or sys.stderr is None:
     if sys.stderr is None:
         sys.stderr = _devnull
 
+# SSLKEYLOGFILE שמצביע לנתיב ללא הרשאת כתיבה (למשל C:\ssl-keys.log) מפיל כל
+# חיבור HTTPS בתהליך. מנטרלים אותו כאן בלבד — הגדרות המערכת לא משתנות.
+os.environ.pop("SSLKEYLOGFILE", None)
+
 # --- מצב מפרש-מנוע (לאריזת PyInstaller) ---
 if len(sys.argv) >= 3 and sys.argv[1] == "--engine-exec":
     _script = sys.argv[2]

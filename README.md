@@ -54,6 +54,32 @@ pyinstaller --noconfirm --windowed --name "MarcusRedact" ^
 ```
 > ה-exe מריץ סקריפטי מנוע דרך `--engine-exec` (ראה `app.py`), כך שאין צורך ב-Python חיצוני. Tesseract עדיין נדרש כהתקנה נפרדת.
 
+## עדכוני גרסה (Gitea)
+הגרסה המותקנת נשמרת בקובץ `VERSION` בשורש הפרויקט. האפליקציה בודקת מול
+`https://gitea.marcus-law.co.il/api/v1/repos/infra/MarcusRedact/releases/latest`
+ומשווה לגרסה המקומית.
+
+- **בדיקה אוטומטית בהפעלה** — ניתנת לכיבוי בהגדרות. כשיש ריליס חדש מוצג באנר עם כפתור "עדכן".
+- **ריפו פרטי** — יש להזין טוקן Gitea בהגדרות; הוא נשמר ב-`%APPDATA%\MarcusRedact\.env` תחת `GITEA_TOKEN`.
+
+**איך העדכון מתבצע** — לפי סוג ההתקנה:
+
+| התקנה | מנגנון |
+|---|---|
+| עותק git (הרצה מהמקור) | `git fetch` + `git pull --ff-only`. **מסרב לעדכן אם יש שינויים מקומיים שלא נשמרו**, כדי לא לדרוס אותם. |
+| exe ארוז | הורדת נכס ה-zip מהריליס, ואז סקריפט חיצוני שממתין לסגירת התוכנה, מחליף את הקבצים ומפעיל מחדש (חלונות אינו מרשה לדרוס exe שרץ). |
+
+### הוצאת ריליס חדש
+```
+1. עדכן את VERSION (למשל 1.1.0)
+2. git commit + git push
+3. git tag v1.1.0 && git push --tags
+4. ב-Gitea: Releases -> New Release על התג
+   (לגרסה ארוזה: pyinstaller --noconfirm MarcusRedact.spec, ואז
+    צרף את dist/MarcusRedact כ-zip לריליס)
+```
+מספר הגרסה מושווה מספרית (`1.10.0 > 1.9.0`), ותחיליות `v` נסבלות.
+
 ## מבנה
 ```
 app.py                     # משגר: Flask ברקע + חלון pywebview + מפרש-מנוע
