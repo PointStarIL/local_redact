@@ -56,7 +56,7 @@ pyinstaller --noconfirm --windowed --name "MarcusRedact" ^
 
 ## עדכוני גרסה (Gitea)
 הגרסה המותקנת נשמרת בקובץ `VERSION` בשורש הפרויקט. האפליקציה בודקת מול
-`https://gitea.marcus-law.co.il/api/v1/repos/infra/MarcusRedact/releases/latest`
+`https://gitea.marcus-law.co.il/api/v1/repos/infra/marcus-redact/releases/latest`
 ומשווה לגרסה המקומית.
 
 - **בדיקה אוטומטית בהפעלה** — ניתנת לכיבוי בהגדרות. כשיש ריליס חדש מוצג באנר עם כפתור "עדכן".

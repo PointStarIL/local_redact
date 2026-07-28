@@ -26,7 +26,7 @@ APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = getattr(sys, "_MEIPASS", APP_DIR)
 
 DEFAULT_BASE = "https://gitea.marcus-law.co.il"
-DEFAULT_REPO = "infra/MarcusRedact"
+DEFAULT_REPO = "infra/marcus-redact"
 
 TIMEOUT = 20
 

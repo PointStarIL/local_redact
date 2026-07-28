@@ -45,7 +45,7 @@ DEFAULT_CONFIG = {
     "ocr_cloud_fallback": False,
     # עדכונים מ-Gitea
     "gitea_base_url": "https://gitea.marcus-law.co.il",
-    "gitea_repo": "infra/MarcusRedact",
+    "gitea_repo": "infra/marcus-redact",
     "update_check_on_start": True,
 }
 
