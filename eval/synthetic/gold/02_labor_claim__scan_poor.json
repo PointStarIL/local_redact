@@ -1,0 +1,266 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "02_labor_claim",
+ "title": "כתב תביעה בדיני עבודה",
+ "quality": "scan_poor",
+ "quality_desc": "סריקה גרועה: 150dpi, הטיה 2°, טשטוש, ניגודיות נמוכה, תאורה לא אחידה, JPEG דחוס",
+ "tests": "IBAN, שם משפחה כפול, שם פרטי עם אות שימוש (למיכל), סכומים שאסור להשחיר",
+ "client_names": [
+  "מיכל אברהמי-כץ"
+ ],
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "12345-06-25",
+   "type": "case",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.45083,
+      0.10386,
+      0.5452,
+      0.11524
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "מיכל אברהמי-כץ",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.7254,
+      0.14299,
+      0.85494,
+      0.1576
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "204563183",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.60706,
+      0.13977,
+      0.68813,
+      0.15079
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "שד' הנשיא 88 דירה 4, חיפה",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.72345,
+      0.16433,
+      0.92429,
+      0.18059
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "054-5550912",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.75748,
+      0.18607,
+      0.85467,
+      0.19753
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "מאפיית לחם הבית הדמיונית בע\"מ",
+   "type": "employer",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.59309,
+      0.22383,
+      0.85036,
+      0.24191
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "515550123",
+   "type": "company_id",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.4671,
+      0.22041,
+      0.54857,
+      0.23144
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "1.9.2019",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.49297,
+      0.27931,
+      0.56112,
+      0.28969
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "30.4.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.26531,
+      0.27284,
+      0.34718,
+      0.28388
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "IL91 0109 1200 0034 5678 912",
+   "type": "iban",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.16108,
+      0.31223,
+      0.39284,
+      0.32734
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "יוסי ברקוביץ",
+   "type": "name",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.67072,
+      0.34861,
+      0.77158,
+      0.36102
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "למיכל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.57294,
+      0.34452,
+      0.61774,
+      0.35456
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "אברהמי-כץ",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.72921,
+      0.37131,
+      0.81314,
+      0.38326
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "value": "אסף בירנבאום",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.13686,
+      0.40828,
+      0.24818,
+      0.42069
+     ]
+    }
+   ]
+  }
+ ]
+}
