@@ -17,7 +17,7 @@ import json
 import argparse
 
 from _common import (
-    read_tsv, rows_by_page, group_lines, find_entity_boxes, find_entity_spans,
+    read_tsv, rows_by_page, group_lines, find_entity_boxes, find_entity_spans, trim_gap_edges,
     _bbox, eprint, normalize_heb, similar,
 )
 
@@ -78,7 +78,11 @@ def _line_string(line):
 
 
 def _rows_in_span(line, spans, a, b):
-    return [line[i] for i, (s, e) in enumerate(spans) if s < b and e > a]
+    idx = [i for i, (s, e) in enumerate(spans) if s < b and e > a]
+    if not idx:
+        return []
+    i, j = trim_gap_edges(line, idx[0], idx[-1])
+    return [line[k] for k in idx if i <= k <= j]
 
 
 def regex_boxes(lines, enable_dates=False, with_ctx=False):
