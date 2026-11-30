@@ -107,6 +107,25 @@
     <div class="modal-box">
       <div class="modal-head"><h3>הגדרות</h3><button id="btn-close-settings" class="icon-btn">✕</button></div>
       <div class="modal-body">
+      <label class="field"><span>מצב זיהוי</span>
+        <select id="cfg-mode">
+          <option value="local">מקומי — LM Studio ברשת הפנימית</option>
+          <option value="remote">שרת מרוחק — מודל חזק (RunPod)</option>
+        </select></label>
+      <div id="remote-section" class="ocr-section hidden">
+        <div class="ocr-warn">
+          ⚠️ <b>מצב שרת מרוחק — הטקסט יוצא מהמחשב.</b>
+          לפני השליחה הוא עובר חיטוי מקומי: מספרי זהות, טלפונים, דוא"ל, חשבונות
+          ושמות שהזנת ידנית מוחלפים בתגיות. אין שליחה של תמונות או PDF, רק טקסט.
+          ההשחרה בפועל נעשית תמיד מקומית.
+        </div>
+        <label class="field"><span>כתובת השרת (https בלבד)</span>
+          <input id="cfg-rurl" type="text" dir="ltr" placeholder="https://api.runpod.ai/v2/&lt;ENDPOINT_ID&gt;/openai/v1"></label>
+        <label class="field"><span>מודל</span>
+          <input id="cfg-rmodel" type="text" dir="ltr" placeholder="שם המודל כפי שהשרת מציג"></label>
+        <label class="field"><span>מפתח API (נשמר בקובץ .env מקומי)</span>
+          <input id="cfg-rkey" type="password" dir="ltr" placeholder="לא הוגדר"></label>
+      </div>
       <label class="field"><span>כתובת שרת Gemma (LAN)</span>
         <input id="cfg-url" type="text" dir="ltr" placeholder="http://192.168.10.216:1234/v1"></label>
       <label class="field"><span>מודל</span>

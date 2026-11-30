@@ -52,6 +52,22 @@ def set_ocr_key():
     return jsonify(core.ocr_status())
 
 
+@app.route("/api/remote_status", methods=["GET"])
+def remote_status():
+    return jsonify(core.remote_status())
+
+
+@app.route("/api/remote_key", methods=["POST"])
+def set_remote_key():
+    """שומר את מפתח ה-API של שרת הזיהוי המרוחק ב-.env המקומי (ממוסך בחזרה)."""
+    data = request.get_json(force=True) or {}
+    key = (data.get("remote_api_key") or "").strip()
+    if key.startswith("•"):
+        return jsonify(core.remote_status())
+    core.write_env_vars({"REMOTE_LLM_API_KEY": key})
+    return jsonify(core.remote_status())
+
+
 @app.route("/api/ocr_check", methods=["POST"])
 def check_ocr_cloud():
     """בדיקת חיבור ל-Mistral OCR."""

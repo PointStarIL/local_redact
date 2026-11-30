@@ -281,13 +281,28 @@ def chat_completion(system_prompt, user_content, json_mode=True, schema=None):
     elif json_mode:
         body["response_format"] = {"type": "text"}
     data = json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST", headers={
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {cfg.get_api_key()}",
-    })
-    with urllib.request.urlopen(req, timeout=cfg.REQUEST_TIMEOUT) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
-    return payload["choices"][0]["message"]["content"]
+    import time
+    import urllib.error
+    last = None
+    for attempt in range(max(1, cfg.MAX_RETRIES)):
+        req = urllib.request.Request(url, data=data, method="POST", headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {cfg.get_api_key()}",
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=cfg.REQUEST_TIMEOUT) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            return payload["choices"][0]["message"]["content"]
+        except urllib.error.HTTPError as e:
+            # 429/5xx = עומס או cold start בשרת מרוחק; 4xx אחר (401/400) לא יתוקן בניסיון חוזר.
+            if e.code not in (408, 425, 429, 500, 502, 503, 504):
+                raise
+            last = e
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            last = e
+        if attempt < cfg.MAX_RETRIES - 1:
+            time.sleep(cfg.RETRY_BACKOFF * (2 ** attempt))
+    raise last
 
 
 def extract_json(text):

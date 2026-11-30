@@ -158,11 +158,19 @@ def map_document(out_dir, doc, engine="both", names=None, allowlist=None,
     use_regex = engine in ("regex", "both")
 
     entities = {}
+    profile_terms = []
     if use_gemma:
         ent_path = os.path.join(doc_dir, "entities.json")
         if os.path.isfile(ent_path):
             with open(ent_path, "r", encoding="utf-8") as f:
-                entities = json.load(f).get("pages", {})
+                ent_json = json.load(f)
+            entities = ent_json.get("pages", {})
+            # פרופיל מהמעבר ההקשרי (מצב מרוחק): כל צורות הכתיבה של הלקוח ובני משפחתו
+            for party in ent_json.get("profile", []) or []:
+                cat = "EMPLOYER" if party.get("role") == "employer" else "NAME"
+                for form in party.get("forms", []):
+                    if len(normalize_heb(form)) >= 3:
+                        profile_terms.append((form, cat))
         else:
             eprint(f"  [אזהרה] אין entities.json ל-{doc['filename']} — דילוג על Gemma")
 
@@ -193,7 +201,7 @@ def map_document(out_dir, doc, engine="both", names=None, allowlist=None,
                     items.append({**box, "category": ent.get("type", "other").upper(),
                                   "value": ent["text"]})
             # החלת הזהות הגלובלית על עמוד זה (dedupe בהמשך מונע כפילות)
-            for term, cat in propagated:
+            for term, cat in propagated + profile_terms:
                 for box in find_entity_boxes(term, lines, threshold):
                     items.append({**box, "category": cat, "value": term})
 

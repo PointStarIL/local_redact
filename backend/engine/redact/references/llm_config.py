@@ -19,6 +19,16 @@ MODEL = os.environ.get("GEMMA_MODEL", "google/gemma-4-e4b")
 # timeout לשנייה לכל בקשה (מודל מקומי — לתת מרווח)
 REQUEST_TIMEOUT = int(os.environ.get("GEMMA_TIMEOUT", "120"))
 
+# --- שרת מרוחק (RunPod Serverless וכד') ---
+# REDACT_REMOTE=1 => הטקסט יוצא מהמחשב. לפני השליחה הוא עובר חיטוי מקומי
+# (sanitize.py: מזהים וודאיים + שמות שהמשתמש הזין מוחלפים בתגיות).
+REMOTE = os.environ.get("REDACT_REMOTE", "0") == "1"
+# מודל גדול על שרת מרוחק מתעורר לאט (cold start) ומחזיר 429/5xx בזמן עומס — לכן ניסיונות חוזרים.
+MAX_RETRIES = int(os.environ.get("REDACT_HTTP_RETRIES", "5" if REMOTE else "1"))
+RETRY_BACKOFF = float(os.environ.get("REDACT_HTTP_BACKOFF", "4"))
+if REMOTE and "GEMMA_TIMEOUT" not in os.environ:
+    REQUEST_TIMEOUT = 300
+
 
 def _load_dotenv():
     """טוען .env מקומי אם קיים (תיקיית העבודה או תיקיית הפרויקט), בלי תלות חיצונית.

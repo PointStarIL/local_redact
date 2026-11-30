@@ -356,11 +356,32 @@ async function loadConfig() {
   $("#cfg-url").value = c.gemma_base_url || "";
   $("#cfg-model").value = c.gemma_model || "";
   $("#cfg-token").value = c.token || "";
+  $("#cfg-mode").value = c.detect_mode || "local";
+  $("#cfg-rurl").value = c.remote_base_url || "";
+  $("#cfg-rmodel").value = c.remote_model || "";
+  toggleRemote();
+  loadRemoteStatus();
   $("#cfg-lang").value = c.lang || "";
   $("#cfg-cloud").checked = !!c.ocr_cloud_fallback;
   $("#cfg-updcheck").checked = c.update_check_on_start !== false;
   loadOcrStatus();
   checkUpdate(false);
+}
+function toggleRemote() {
+  $("#remote-section").classList.toggle("hidden", $("#cfg-mode").value !== "remote");
+}
+async function loadRemoteStatus() {
+  try {
+    const s = await (await fetch("/api/remote_status")).json();
+    $("#cfg-rkey").value = s.key_masked || "";
+    $("#cfg-rkey").placeholder = s.configured ? "מוגדר — הקלד ערך חדש כדי להחליף" : "לא הוגדר";
+  } catch (e) { /* ללא מפתח מוצג */ }
+}
+async function saveRemoteKey() {
+  await fetch("/api/remote_key", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ remote_api_key: $("#cfg-rkey").value.trim() }),
+  });
 }
 async function loadOcrStatus() {
   const el = $("#ocr-local-status");
@@ -389,11 +410,15 @@ async function saveConfig() {
       gemma_base_url: $("#cfg-url").value.trim(),
       gemma_model: $("#cfg-model").value.trim(),
       token: $("#cfg-token").value,
+      detect_mode: $("#cfg-mode").value,
+      remote_base_url: $("#cfg-rurl").value.trim(),
+      remote_model: $("#cfg-rmodel").value.trim(),
       lang: $("#cfg-lang").value.trim() || "heb+eng",
       ocr_cloud_fallback: $("#cfg-cloud").checked,
       update_check_on_start: $("#cfg-updcheck").checked,
     }),
   });
+  await saveRemoteKey();
   await fetch("/api/ocr_key", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mistral_api_key: $("#cfg-mistral").value.trim() }),
@@ -427,10 +452,14 @@ async function testOcrCloud() {
 async function testConn() {
   const st = $("#settings-status");
   st.textContent = "בודק…"; st.style.color = "var(--muted)";
+  await saveRemoteKey();
   const res = await api("/api/preflight", {
     gemma_base_url: $("#cfg-url").value.trim(),
     gemma_model: $("#cfg-model").value.trim(),
     token: $("#cfg-token").value,
+    detect_mode: $("#cfg-mode").value,
+    remote_base_url: $("#cfg-rurl").value.trim(),
+    remote_model: $("#cfg-rmodel").value.trim(),
   });
   if (res.ok) {
     const models = (res.info && res.info.models || []).join(", ");
@@ -542,6 +571,7 @@ function init() {
   $("#btn-open-pdf").onclick = () => RESULT_PDF && api("/api/open", { path: RESULT_PDF });
   $("#btn-open-folder").onclick = () => RESULT_PDF && api("/api/open", { path: RESULT_PDF, reveal: true });
   $("#gemma-badge").onclick = checkGemma;
+  $("#cfg-mode").onchange = toggleRemote;
   $("#btn-settings").onclick = () => { loadConfig(); $("#settings-status").textContent = ""; $("#settings-modal").classList.remove("hidden"); };
   $("#btn-close-settings").onclick = () => $("#settings-modal").classList.add("hidden");
   $("#btn-save-settings").onclick = saveConfig;

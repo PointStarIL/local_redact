@@ -41,6 +41,11 @@ DEFAULT_CONFIG = {
     "gemma_model": "google/gemma-4-e4b",
     "lang": "heb+eng",
     "token": "",  # ריק => המנוע נופל למשתנה סביבה / ~/.lmstudio.env
+    # מצב זיהוי: "local" (LM Studio ברשת הפנימית) או "remote" (שרת GPU מרוחק, למשל RunPod).
+    # במצב remote הטקסט יוצא מהמחשב אחרי חיטוי מקומי. מפתח השרת נשמר ב-.env (REMOTE_LLM_API_KEY).
+    "detect_mode": "local",
+    "remote_base_url": "",   # למשל https://api.runpod.ai/v2/<ENDPOINT_ID>/openai/v1
+    "remote_model": "",
     # גיבוי ענן ל-OCR (Mistral). כבוי כברירת מחדל: הפעלתו מעלה מסמכים לשרת חיצוני.
     "ocr_cloud_fallback": False,
     # עדכונים מ-Gitea
@@ -103,6 +108,11 @@ def write_env_vars(updates):
     with open(ENV_PATH, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     return env
+
+
+def remote_status():
+    key = read_env_file().get("REMOTE_LLM_API_KEY", "")
+    return {"configured": bool(key), "key_masked": mask_key(key)}
 
 
 def mask_key(val):
@@ -169,12 +179,37 @@ def _python_prefix():
     return [sys.executable]
 
 
+def is_remote(cfg):
+    return (cfg.get("detect_mode") or "local") == "remote"
+
+
+def remote_problem(cfg):
+    """None אם מצב הזיהוי תקין; אחרת הודעת שגיאה. מצב remote דורש https + מפתח."""
+    if not is_remote(cfg):
+        return None
+    url = (cfg.get("remote_base_url") or "").strip()
+    if not url:
+        return "מצב שרת מרוחק נבחר, אך לא הוגדרה כתובת."
+    if not url.lower().startswith("https://"):
+        return "כתובת השרת המרוחק חייבת להתחיל ב-https:// (אין לשלוח טקסט ללא הצפנה)."
+    if not read_env_file().get("REMOTE_LLM_API_KEY"):
+        return "לא הוגדר מפתח API לשרת המרוחק."
+    return None
+
+
 def _engine_env(cfg):
     env = dict(os.environ)
-    env["GEMMA_BASE_URL"] = cfg.get("gemma_base_url") or DEFAULT_CONFIG["gemma_base_url"]
-    env["GEMMA_MODEL"] = cfg.get("gemma_model") or DEFAULT_CONFIG["gemma_model"]
-    if cfg.get("token"):
-        env["LMSTUDIO_API_KEY"] = cfg["token"]
+    if is_remote(cfg):
+        env["REDACT_REMOTE"] = "1"
+        env["GEMMA_BASE_URL"] = (cfg.get("remote_base_url") or "").strip()
+        env["GEMMA_MODEL"] = (cfg.get("remote_model") or "").strip()
+        env["LMSTUDIO_API_KEY"] = read_env_file().get("REMOTE_LLM_API_KEY", "")
+    else:
+        env["REDACT_REMOTE"] = "0"
+        env["GEMMA_BASE_URL"] = cfg.get("gemma_base_url") or DEFAULT_CONFIG["gemma_base_url"]
+        env["GEMMA_MODEL"] = cfg.get("gemma_model") or DEFAULT_CONFIG["gemma_model"]
+        if cfg.get("token"):
+            env["LMSTUDIO_API_KEY"] = cfg["token"]
     # גיבוי ענן ל-OCR: מועבר למנוע רק כשהמשתמש אישר במפורש
     env["OCR_CLOUD_FALLBACK"] = "1" if cfg.get("ocr_cloud_fallback") else "0"
     for k, v in read_env_file().items():
@@ -189,6 +224,9 @@ def _engine_env(cfg):
 # --- preflight ל-Gemma ---
 def preflight(cfg):
     """מריץ preflight_gemma.py ומחזיר (ok, info)."""
+    prob = remote_problem(cfg)
+    if prob:
+        return False, {"error": prob}
     env = _engine_env(cfg)
     try:
         p = subprocess.run(_python_prefix() + [PREFLIGHT_MAIN], env=env, cwd=REDACT_DIR,
@@ -285,6 +323,9 @@ def run_pipeline(job, paths, cfg, names_text="", allowlist_text=""):
     def worker():
         try:
             job.status = "running"
+            prob = remote_problem(cfg)
+            if prob:
+                raise RuntimeError(prob)
             env = _engine_env(cfg)
 
             job.set_stage("intake", "קליטת קבצים")
@@ -302,7 +343,7 @@ def run_pipeline(job, paths, cfg, names_text="", allowlist_text=""):
             names_file = _write_terms(job, "names.txt", names_text)
             allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
 
-            job.set_stage("detect", "זיהוי ישויות מול Gemma")
+            job.set_stage("detect", "זיהוי ישויות בשרת מרוחק" if is_remote(cfg) else "זיהוי ישויות מול Gemma")
             cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
             if names_file:
                 cmd += ["--names", names_file]
@@ -332,10 +373,13 @@ def refine(job, cfg, names_text="", allowlist_text=""):
     def worker():
         try:
             job.status = "running"
+            prob = remote_problem(cfg)
+            if prob:
+                raise RuntimeError(prob)
             env = _engine_env(cfg)
             names_file = _write_terms(job, "names.txt", names_text)
             allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
-            job.set_stage("detect", "עדכון זיהוי מול Gemma")
+            job.set_stage("detect", "עדכון זיהוי בשרת מרוחק" if is_remote(cfg) else "עדכון זיהוי מול Gemma")
             cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
             if names_file:
                 cmd += ["--names", names_file]

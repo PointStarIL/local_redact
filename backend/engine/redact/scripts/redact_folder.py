@@ -77,7 +77,7 @@ def main():
         eprint("== שלב 2: זיהוי ישויות מול Gemma ==")
         for d in docs:
             try:
-                m = detect_mod.detect_document(out_dir, d)
+                m = detect_mod.detect_document(out_dir, d, names=names)
                 eprint(f"  [OK] {d['filename']} — {m['total']} ישויות")
             except Exception as e:  # noqa: BLE001
                 eprint(f"  [שגיאה] detect {d['filename']}: {e}")
