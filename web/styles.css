@@ -208,3 +208,13 @@ textarea:focus,input:focus{outline:none;border-color:var(--gold)}
   padding:11px 18px;border-radius:999px;font-size:13.5px;box-shadow:var(--shadow);z-index:30}
 .toast.err{border-color:#4a2b25;color:#e79a8c}
 .toast.ok{border-color:#2f4a38;color:#8fce9e}
+
+/* ---------- כרטיס לקוח ---------- */
+.client-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px}
+.client-pick{display:flex;align-items:center;gap:8px;font-weight:600}
+.client-pick select{min-width:260px}
+.client-summary{flex-basis:100%}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field input,.client-pick select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border2);
+  border-radius:var(--radius-sm);padding:8px 10px;font:inherit}

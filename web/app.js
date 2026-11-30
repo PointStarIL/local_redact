@@ -122,6 +122,7 @@ async function runJob() {
   $("#log").innerHTML = ""; resetStepper(); show("view-progress");
   const res = await api("/api/job", {
     paths: PICKED, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(),
+    client_id: CLIENT_ID || undefined,
   });
   if (res.error) { toast(res.error, "err"); show("view-intake"); return; }
   JOB = res.job_id;
@@ -558,6 +559,95 @@ async function quitApp() {
   window.close();
 }
 
+
+// ---------- כרטיסי לקוח ----------
+let CLIENT_ID = "";
+let EDITING_CLIENT = null;
+const CC_LIST = ["aliases", "addresses", "phones", "emails", "accounts", "case_numbers"];
+const CC_TEXT = ["full_name", "id_number", "birth_date"];
+
+async function apiGet(path) { return (await fetch(path)).json(); }
+async function apiDelete(path) { return (await fetch(path, { method: "DELETE" })).json(); }
+
+async function loadClients(selectId) {
+  const res = await apiGet("/api/clients");
+  const sel = $("#client-select");
+  sel.innerHTML = '<option value="">ללא לקוח (הזנה חד-פעמית)</option>';
+  (res.clients || []).forEach((c) => {
+    const o = document.createElement("option");
+    o.value = c.id;
+    o.textContent = c.full_name + (c.case_numbers.length ? ` · ${c.case_numbers[0]}` : "") +
+      (c.documents ? ` · ${c.documents} מסמכים` : "");
+    sel.appendChild(o);
+  });
+  sel.value = selectId || "";
+  onClientChange();
+}
+async function onClientChange() {
+  CLIENT_ID = $("#client-select").value;
+  $("#btn-client-edit").classList.toggle("hidden", !CLIENT_ID);
+  const sum = $("#client-summary");
+  if (!CLIENT_ID) { sum.textContent = ""; return; }
+  const rec = await apiGet(`/api/clients/${CLIENT_ID}`);
+  const t = rec.terms || { certain: [], ambiguous: [] };
+  sum.textContent = `${t.certain.length + t.ambiguous.length} פרטים מהכרטיס יושחרו בכל המסמכים של הלקוח.`;
+}
+function openClientModal(rec) {
+  EDITING_CLIENT = rec ? rec.id : null;
+  const card = rec ? rec.card : {};
+  CC_TEXT.forEach((k) => { $("#cc-" + k).value = card[k] || ""; });
+  CC_LIST.forEach((k) => { $("#cc-" + k).value = (card[k] || []).join("\n"); });
+  $("#cc-family").value = (card.family || []).map((m) => m.relation ? `${m.name}, ${m.relation}` : m.name).join("\n");
+  $("#client-modal-title").textContent = rec ? "עריכת כרטיס לקוח" : "לקוח חדש";
+  $("#btn-client-delete").classList.toggle("hidden", !rec);
+  const docs = (rec && rec.documents) || [];
+  $("#client-docs").textContent = docs.length ? `${docs.length} מסמכים משויכים ללקוח.` : "";
+  $("#client-modal").classList.remove("hidden");
+  $("#cc-full_name").focus();
+}
+function readClientForm() {
+  const card = {};
+  CC_TEXT.forEach((k) => { card[k] = $("#cc-" + k).value.trim(); });
+  CC_LIST.forEach((k) => { card[k] = $("#cc-" + k).value.split("\n").map((x) => x.trim()).filter(Boolean); });
+  card.family = $("#cc-family").value.split("\n").map((x) => x.trim()).filter(Boolean).map((line) => {
+    const i = line.lastIndexOf(",");
+    return i > 0 ? { name: line.slice(0, i).trim(), relation: line.slice(i + 1).trim() } : { name: line };
+  });
+  return card;
+}
+async function saveClient() {
+  const card = readClientForm();
+  if (!card.full_name) { toast("חסר שם הלקוח", "err"); return; }
+  const res = await api("/api/clients", { id: EDITING_CLIENT, card });
+  if (res.error) { toast(res.error, "err"); return; }
+  $("#client-modal").classList.add("hidden");
+  toast("הכרטיס נשמר", "ok");
+  loadClients(res.id);
+}
+async function deleteClient() {
+  if (!EDITING_CLIENT) return;
+  if ($("#btn-client-delete").dataset.armed !== "1") {
+    $("#btn-client-delete").dataset.armed = "1";
+    $("#btn-client-delete").textContent = "לחץ שוב למחיקה סופית";
+    return;
+  }
+  await apiDelete(`/api/clients/${EDITING_CLIENT}`);
+  $("#btn-client-delete").dataset.armed = "";
+  $("#btn-client-delete").textContent = "מחק לקוח";
+  $("#client-modal").classList.add("hidden");
+  toast("הלקוח נמחק");
+  loadClients("");
+}
+function wireClients() {
+  $("#client-select").onchange = onClientChange;
+  $("#btn-client-new").onclick = () => openClientModal(null);
+  $("#btn-client-edit").onclick = async () => openClientModal(await apiGet(`/api/clients/${CLIENT_ID}`));
+  $("#btn-close-client").onclick = $("#btn-client-cancel").onclick = () => $("#client-modal").classList.add("hidden");
+  $("#btn-client-save").onclick = saveClient;
+  $("#btn-client-delete").onclick = deleteClient;
+  loadClients("");
+}
+
 // ---------- wire ----------
 function init() {
   $("#btn-pick-files").onclick = () => pick("files");
@@ -585,6 +675,7 @@ function init() {
   }).catch(() => {});
   $("#btn-test").onclick = testConn;
   wireResize();
+  wireClients();
   checkGemma();
 }
 window.addEventListener("DOMContentLoaded", init);

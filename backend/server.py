@@ -13,6 +13,7 @@ from flask import (Flask, request, jsonify, send_from_directory,
                    Response, abort)
 
 from . import core
+from . import clients as clients_mod
 
 WEB = os.path.join(core.RES, "web")
 
@@ -122,10 +123,67 @@ def start_job():
     cfg = core.load_config()
     job_id = str(int(time.time() * 1000))
     job = core.new_job(job_id)
+    client_id = data.get("client_id") or None
+    names_text = data.get("names", "")
+    if client_id:
+        rec = _store().get(client_id)
+        if not rec:
+            return jsonify({"error": "הלקוח לא נמצא"}), 404
+        names_text = _with_client_terms(rec, names_text)
+        _store().add_documents(client_id, paths, job_id)
+    job.client_id = client_id
     core.run_pipeline(job, paths, cfg,
-                      names_text=data.get("names", ""),
+                      names_text=names_text,
                       allowlist_text=data.get("allowlist", ""))
     return jsonify({"job_id": job_id})
+
+
+# ---------- כרטיסי לקוח ----------
+_STORE = None
+
+
+def _store():
+    global _STORE
+    if _STORE is None:
+        _STORE = clients_mod.ClientStore(core.APPDATA)
+    return _STORE
+
+
+def _with_client_terms(rec, names_text):
+    terms = clients_mod.terms_text(rec["card"])
+    return (terms + "\n" + (names_text or "")).strip()
+
+
+@app.route("/api/clients", methods=["GET"])
+def list_clients():
+    return jsonify({"clients": _store().list()})
+
+
+@app.route("/api/clients", methods=["POST"])
+def save_client():
+    data = request.get_json(force=True) or {}
+    try:
+        cid = _store().save(data.get("card") or {}, data.get("id") or None)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except KeyError:
+        return jsonify({"error": "הלקוח לא נמצא"}), 404
+    return jsonify({"id": cid})
+
+
+@app.route("/api/clients/<client_id>", methods=["GET"])
+def get_client(client_id):
+    rec = _store().get(client_id)
+    if not rec:
+        return jsonify({"error": "הלקוח לא נמצא"}), 404
+    rec["documents"] = _store().documents(client_id)
+    rec["terms"] = clients_mod.client_terms(rec["card"])
+    return jsonify(rec)
+
+
+@app.route("/api/clients/<client_id>", methods=["DELETE"])
+def delete_client(client_id):
+    return jsonify({"ok": _store().delete(client_id)})
 
 
 @app.route("/api/refine", methods=["POST"])
@@ -135,7 +193,11 @@ def refine_job():
     if not job:
         return jsonify({"error": "job not found"}), 404
     cfg = core.load_config()
-    core.refine(job, cfg, names_text=data.get("names", ""),
+    names_text = data.get("names", "")
+    rec = _store().get(job.client_id) if getattr(job, "client_id", None) else None
+    if rec:
+        names_text = _with_client_terms(rec, names_text)
+    core.refine(job, cfg, names_text=names_text,
                 allowlist_text=data.get("allowlist", ""))
     return jsonify({"ok": True})
 
