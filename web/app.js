@@ -59,14 +59,73 @@ function show(view) {
   else if (view === "view-review") setFlow("review");
   else if (view === "view-done") setFlow("done");
 }
+// ---------- ניווט בין שלבים ----------
+const FLOW = ["intake", "process", "review", "burn", "done"];
+let FLOW_MAX = 0;          // השלב הרחוק ביותר שהגענו אליו בעבודה הנוכחית
+let FLOW_CUR = "intake";
+let BURNED = false;        // אחרי צריבה אין חזרה לסקירה (התוכנית כבר נצרבה)
+let PROCESS_LOG = "";      // יומן שלב העיבוד, נשמר כשהצריבה מתחילה
+let BURN_LOG = "";         // יומן הצריבה, נשמר בסיום
 function setFlow(step) {
-  const order = ["intake", "process", "review", "burn", "done"];
-  const i = order.indexOf(step);
+  const i = FLOW.indexOf(step);
+  FLOW_CUR = step;
+  FLOW_MAX = Math.max(FLOW_MAX, i);
   $$("#flow li").forEach((li) => {
-    const j = order.indexOf(li.dataset.step);
-    li.classList.toggle("done", j < i || step === "done");
+    const j = FLOW.indexOf(li.dataset.step);
+    const done = step === "done" ? true : (j <= FLOW_MAX && j !== i);
+    li.classList.toggle("done", done);
     li.classList.toggle("active", j === i && step !== "done");
+    const nav = j !== i && canGo(li.dataset.step);
+    li.classList.toggle("nav", nav);
+    li.title = nav ? "לחץ כדי לחזור לשלב הזה" : "";
   });
+  renderResume();
+}
+function canGo(step) {
+  if (BUSY) return false;
+  const j = FLOW.indexOf(step);
+  if (j > FLOW_MAX) return false;
+  if (step === "intake") return true;
+  if (step === "process") return FLOW_MAX >= 2;   // העיבוד הסתיים (הגענו לסקירה)
+  if (step === "review") return DOCS.length > 0 && !BURNED;
+  return BURNED;   // burn / done
+}
+function goStep(step) {
+  if (!canGo(step) || step === FLOW_CUR) return;
+  if (step === "intake") show("view-intake");
+  else if (step === "review") enterReview();
+  else if (step === "done") show("view-done");
+  else showProgressReadonly(step);
+}
+// מסך העיבוד במצב צפייה: מה רץ, מה היה ביומן, וכפתור חזרה
+function showProgressReadonly(step) {
+  const burnView = step === "burn";
+  if (burnView) $("#log").innerHTML = BURN_LOG;
+  else if (BURNED) $("#log").innerHTML = PROCESS_LOG;
+  $("#prog-spinner").classList.add("hidden");
+  $("#prog-title").textContent = burnView ? "הצריבה הסתיימה" : "העיבוד הסתיים";
+  $("#prog-sub").textContent = "זה תיעוד של מה שרץ. אפשר לחזור לשלב הנוכחי בכפתור למטה או בסרגל השלבים.";
+  $$("#stepper li").forEach((s) => {
+    const k = STAGES.indexOf(s.dataset.stage);
+    const last = burnView ? STAGES.length : STAGES.indexOf("burn");
+    s.classList.toggle("done", k < last);
+    s.classList.remove("active");
+  });
+  const back = $("#prog-back");
+  back.classList.remove("hidden");
+  back.textContent = BURNED ? "חזרה לסיום" : "חזרה לסקירה";
+  back.onclick = () => (BURNED ? show("view-done") : enterReview());
+  $(".tech-log").open = true;
+  $$(".view").forEach((v) => v.classList.remove("active"));
+  $("#view-progress").classList.add("active");
+  document.body.classList.remove("wide");
+  setFlow(step);
+}
+function renderResume() {
+  const el = $("#resume-banner");
+  if (!el) return;
+  const open = FLOW_CUR === "intake" && DOCS.length > 0 && !BURNED && !BUSY;
+  el.classList.toggle("hidden", !open);
 }
 
 let BUSY = false;   // האם רץ כרגע עיבוד (משמש את כפתור הסגירה)
@@ -76,7 +135,7 @@ function listen(jobId, on) {
   es.onmessage = (e) => {
     const m = JSON.parse(e.data);
     (on[m.type] || (() => {}))(m);
-    if (m.type === "end") { BUSY = false; es.close(); (on.end || (() => {}))(m); }
+    if (m.type === "end") { BUSY = false; es.close(); (on.end || (() => {}))(m); setFlow(FLOW_CUR); }
   };
   es.onerror = () => {};
   return es;
@@ -179,6 +238,8 @@ function wireDrop() {
 // ---------- עיבוד ----------
 function resetProgress(title) {
   $("#log").innerHTML = "";
+  $("#prog-back").classList.add("hidden");
+  $("#prog-sub").textContent = "אפשר להמשיך לעבוד במחשב, החלון יעבור לבד לשלב הבא.";
   ENGINE_INFO = { used: "", requested: "", errors: [] };
   $("#prog-title").textContent = title || "מתחיל…";
   $("#prog-error").classList.add("hidden");
@@ -230,8 +291,17 @@ function progressHandlers(onPreview) {
     done: (m) => onDone(m),
   };
 }
+let RUN_ARMED = false;
 async function runJob() {
   if (!PICKED.length) return;
+  if (DOCS.length && !BURNED && !RUN_ARMED) {
+    RUN_ARMED = true;
+    toast("יש סקירה פתוחה שעוד לא נצרבה. לחץ שוב כדי להתחיל עיבוד חדש במקומה.", "err");
+    setTimeout(() => { RUN_ARMED = false; }, 5000);
+    return;
+  }
+  RUN_ARMED = false;
+  FLOW_MAX = 0; BURNED = false; PROCESS_LOG = ""; DOCS = [];
   NAMES_ACCUM = $("#names").value.trim();
   RETURN_VIEW = "view-intake";
   resetProgress();
@@ -650,6 +720,7 @@ function openConfirm() {
 async function burn() {
   $("#confirm-modal").classList.add("hidden");
   RETURN_VIEW = "view-review";
+  PROCESS_LOG = $("#log").innerHTML;
   resetProgress("צורב את ההשחרה…");
   setFlow("burn");
   await api("/api/burn", { job_id: JOB, excluded: Array.from(EXCLUDED) });
@@ -668,6 +739,8 @@ async function copyLog() {
 // ---------- סיום ----------
 function onDone(m) {
   markStage("done");
+  BURNED = true;
+  BURN_LOG = $("#log").innerHTML;
   const paths = m.result_paths || (m.result ? [m.result] : []);
   const names = m.results || paths.map(baseName);
   $("#done-files").innerHTML = names.length
@@ -953,8 +1026,11 @@ function init() {
   $("#btn-burn-go").onclick = burn;
   $$("[data-close]").forEach((b) => b.onclick = () => $("#" + b.dataset.close).classList.add("hidden"));
 
+  $$("#flow li").forEach((li) => li.onclick = () => goStep(li.dataset.step));
+  $("#btn-resume").onclick = () => goStep("review");
   $("#btn-new").onclick = () => {
     PICKED = []; DOCS = []; EXCLUDED = new Set(); REVIEWED = new Set();
+    FLOW_MAX = 0; BURNED = false; PROCESS_LOG = "";
     renderPicked(); show("view-intake");
   };
 

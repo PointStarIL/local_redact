@@ -38,6 +38,10 @@
   <main id="main">
     <!-- שלב 1: קליטה -->
     <section id="view-intake" class="view active">
+      <div id="resume-banner" class="resume-banner hidden">
+        <span>יש סקירה פתוחה שעוד לא נצרבה.</span>
+        <button id="btn-resume" class="btn btn-gold btn-sm">חזרה לסקירה</button>
+      </div>
       <div class="intake-grid">
         <div class="intake-main">
           <div id="dropzone" class="dropzone">
@@ -103,6 +107,7 @@
             <button id="btn-err-settings" class="btn btn-ghost">פתח הגדרות</button>
           </div>
         </div>
+        <button id="prog-back" class="btn btn-gold hidden"></button>
         <details class="tech-log">
           <summary>פרטים טכניים</summary>
           <div class="log" id="log"></div>

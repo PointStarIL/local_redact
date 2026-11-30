@@ -345,3 +345,9 @@ body.wide .update-banner{bottom:calc(var(--gate-h) + 12px)}
 .log-full{height:auto;min-height:100%;margin:0}
 .info-note{font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;line-height:1.7}
 .chip-soft{border-color:var(--border2);background:var(--bg2)}
+
+/* חזרה לשלבים שבוצעו */
+.flow li.nav{cursor:pointer}
+.flow li.nav:hover{background:var(--elev);color:var(--text)}
+.resume-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:10px 14px;border-radius:var(--radius-sm);background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn);font-size:14px}
+#prog-back{margin-top:10px}
