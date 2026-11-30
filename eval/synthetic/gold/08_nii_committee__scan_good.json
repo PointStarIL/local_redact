@@ -1,0 +1,366 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "08_nii_committee",
+ "title": "פרוטוקול ועדה רפואית",
+ "quality": "scan_good",
+ "quality_desc": "סריקה טובה: 200dpi, הטיה קלה, רעש קל",
+ "tests": "שם לקוח שכל חלקיו נפוצים (אור/כהן), רופאה עם אותו שם משפחה, אשה בשם שמחה לצד 'בשמחה', טלפון של בת הלקוח שאינו בכרטיס, טלפון וכתובת של הסניף",
+ "client_names": [
+  "אור כהן"
+ ],
+ "client_card": {
+  "full_name": "אור כהן",
+  "id_number": "246813570",
+  "phones": [
+   "052-5553904"
+  ],
+  "addresses": [
+   "הגפן 12, נתניה"
+  ]
+ },
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "נתניה",
+   "type": "place",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.35586,
+      0.07913,
+      0.39791,
+      0.0877
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "אור כהן",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.7598,
+      0.12569,
+      0.80913,
+      0.13546
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "246813570",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.63478,
+      0.12463,
+      0.72039,
+      0.1341
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "רחוב הגפן 12, נתניה",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.71208,
+      0.14308,
+      0.84732,
+      0.15519
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "052-5553904",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.55886,
+      0.14447,
+      0.65979,
+      0.15405
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "יעל כהן",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.72904,
+      0.17239,
+      0.77719,
+      0.18415
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "עמוס דגן",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.59561,
+      0.17528,
+      0.65623,
+      0.18513
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "שמחה",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.65113,
+      0.19437,
+      0.69561,
+      0.20354
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "נועה",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.57936,
+      0.195,
+      0.61054,
+      0.20407
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "054-5557716",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.33016,
+      0.19463,
+      0.43068,
+      0.2042
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "כהן",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.81472,
+      0.21269,
+      0.84026,
+      0.22228
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "אור",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.49417,
+      0.21509,
+      0.51605,
+      0.22238
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "כהן",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.83557,
+      0.23195,
+      0.85748,
+      0.24151
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "value": "בשמחה",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.73505,
+      0.25186,
+      0.78596,
+      0.25936
+     ]
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "value": "אבי גפן",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.30403,
+      0.25506,
+      0.35457,
+      0.26483
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "value": "אור",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.86316,
+      0.27051,
+      0.88503,
+      0.2778
+     ]
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "value": "ים",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.63051,
+      0.27227,
+      0.64757,
+      0.28123
+     ]
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "value": "09-8600000",
+   "type": "phone",
+   "label": "keep",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.65712,
+      0.29887,
+      0.75163,
+      0.31011
+     ]
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "value": "הרצל 15, נתניה",
+   "type": "address",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.50672,
+      0.29961,
+      0.61292,
+      0.31123
+     ]
+    }
+   ]
+  }
+ ]
+}

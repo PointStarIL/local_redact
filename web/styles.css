@@ -200,6 +200,8 @@ textarea::placeholder,input::placeholder{color:var(--faint)}
 .ov.off{background:transparent;border:1.5px dashed rgba(125,117,101,.9)}
 .ov.flash{animation:flash 1.1s ease 2}
 @keyframes flash{50%{outline:4px solid var(--gold-hi);outline-offset:4px}}
+.ov.det.st-review{background:rgba(222,150,40,.30);border:1.5px dashed rgba(232,160,48,.98)}
+.ov.det.st-suggested{background:rgba(140,140,140,.18);border:1.5px dashed rgba(150,150,150,.9)}
 .sel-rect{position:absolute;border:1.5px dashed var(--gold-hi);
   background:rgba(180,140,59,.22);pointer-events:none}
 
@@ -352,3 +354,19 @@ body.wide .update-banner{bottom:calc(var(--gate-h) + 12px)}
 .resume-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:10px 14px;border-radius:var(--radius-sm);background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn);font-size:14px}
 #prog-back{margin-top:10px}
 .app-version{font-family:"Consolas","Courier New",monospace;font-size:11px;color:var(--muted)}
+
+/* ---------- כרטיס לקוח ---------- */
+.client-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px}
+.client-pick{display:flex;align-items:center;gap:8px;font-weight:600}
+.client-pick select{min-width:260px}
+.client-summary{flex-basis:100%}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field input,.client-pick select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border2);
+  border-radius:var(--radius-sm);padding:8px 10px;font:inherit}
+
+/* ---------- מצב הזיהוי ברשימת הסקירה ---------- */
+.st-badge{flex:0 0 auto;font-size:10.5px;font-weight:700;border-radius:999px;padding:0 7px;border:1px solid var(--border2)}
+.st-badge.st-certain{color:#e79a8c;border-color:rgba(196,64,58,.7)}
+.st-badge.st-review{color:rgb(232,170,70);border-color:rgba(232,160,48,.7);border-style:dashed}
+.st-badge.st-suggested{color:var(--muted);border-style:dashed}

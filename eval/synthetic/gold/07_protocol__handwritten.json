@@ -8,6 +8,15 @@
  "client_names": [
   "דוד אורן"
  ],
+ "client_card": {
+  "full_name": "דוד אורן",
+  "phones": [
+   "053-5550288"
+  ],
+  "addresses": [
+   "העצמאות 40 דירה 12, אשדוד"
+  ]
+ },
  "pages": 1,
  "entities": [
   {

@@ -9,6 +9,18 @@
   "דניאל רוזנפלד",
   "Daniel Rosenfeld"
  ],
+ "client_card": {
+  "full_name": "דניאל רוזנפלד",
+  "aliases": [
+   "Daniel Rosenfeld"
+  ],
+  "phones": [
+   "+972-58-5550331"
+  ],
+  "emails": [
+   "daniel.rosenfeld@example.com"
+  ]
+ },
  "pages": 1,
  "entities": [
   {

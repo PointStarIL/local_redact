@@ -8,6 +8,13 @@
  "client_names": [
   "רונית שמש"
  ],
+ "client_card": {
+  "full_name": "רונית שמש",
+  "id_number": "058732165",
+  "addresses": [
+   "הרימון 9, באר שבע"
+  ]
+ },
  "pages": 1,
  "entities": [
   {

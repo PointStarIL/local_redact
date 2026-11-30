@@ -14,6 +14,11 @@ r"""מדידת ההשחרה מקצה לקצה על מסמכי הדמה, לפי �
   names      regex + שם הלקוח כפי שמשתמש היה מקליד באפליקציה
   llm        regex + מודל שפה (Gemma ב-LM Studio, או השרת המרוחק כש-REDACT_REMOTE=1)
   llm+names  שניהם יחד — המצב המלא באפליקציה
+  card       regex + כרטיס הלקוח (client_card בתבניות: מה שכרטיס התיק במשרד מכיל), בלי מודל
+  llm+card   מודל + כרטיס לקוח — המצב המלא אחרי שנבחר לקוח באפליקציה
+
+"הצעה" (status=suggested) אינה נצרבת אלא אם המשתמש סימן אותה, ולכן לא נספרת כהשחרה.
+העמודה "לבדיקה" = ממוצע מלבנים למסמך שסומנו "לבדיקה" (עבודת הסקירה שנשארת למשתמש).
 
 המדדים (לכל איכות × מנוע):
   recall      אחוז הפרטים שחובה להשחיר שכוסו במלואם (≥85% משטחם). פספוס = דליפה.
@@ -106,6 +111,8 @@ def plan_mask(plan_boxes, size):
     w, h = size
     m = np.zeros((h, w), dtype=bool)
     for b in plan_boxes:
+        if b.get("status") == "suggested":
+            continue
         x0, y0 = max(0, b["left"] - PAD), max(0, b["top"] - PAD)
         x1, y1 = min(w, b["left"] + b["width"] + PAD), min(h, b["top"] + b["height"] + PAD)
         m[y0:y1, x0:x1] = True
@@ -166,12 +173,18 @@ def run_engine(engine, out_dir, docs, golds):
     for d in docs:
         g = golds[d["key"]]
         names = g["client_names"] if engine in ("names", "llm+names") else []
+        client = None
+        if engine.endswith("card"):
+            sys.path.insert(0, ROOT)
+            from backend import clients as cl
+            client = cl.engine_payload(g.get("client_card") or {"full_name": g["client_names"][0]})
         if use_llm:
             # names משמש גם לחיטוי לפני שליחה במצב מרוחק — כמו באפליקציה
-            de.detect_document(out_dir, d, names=names)
+            de.detect_document(out_dir, d, names=names, client=client)
             shutil.copyfile(os.path.join(out_dir, d["key"], "entities.json"),
                             os.path.join(out_dir, d["key"], f"entities.{llm_label()}.{engine}.json"))
-        mb.map_document(out_dir, d, engine="both" if use_llm else "regex", names=names)
+        mb.map_document(out_dir, d, engine="both" if use_llm else "regex", names=names,
+                        client=client if client else {"entries": []})
         shutil.copyfile(os.path.join(out_dir, d["key"], "redaction_plan.json"),
                         os.path.join(out_dir, d["key"], f"redaction_plan.{engine}.json"))
     return True
@@ -215,6 +228,8 @@ def score(engine, out_dir, docs, golds):
         for p, bs in plan["pages"].items():
             p = int(p)
             for b in bs:
+                if b.get("status") == "suggested":
+                    continue
                 boxes_total += 1
                 m = plan_mask([b], sizes[p])
                 if (m & gold_masks[p]).sum() >= 0.5 * m.sum():
@@ -222,6 +237,7 @@ def score(engine, out_dir, docs, golds):
         per_doc.append({"key": d["key"], "doc": g["doc"], "quality": g["quality"],
                         "method": (d.get("ocr") or {}).get("method"),
                         "boxes": boxes_total, "boxes_on_target": boxes_ok,
+                        "statuses": plan.get("statuses") or {},
                         "unmapped": len(plan.get("unmapped") or []), "entities": ents})
     return per_doc
 
@@ -241,6 +257,7 @@ def summarize(per_doc):
              "ocr": sum(e["ocr_ok"] for e in must) / max(1, len(must)),
              "over": sum(e["max_cov"] >= KEEP_HIT for e in keep) / max(1, len(keep)),
              "keep": len(keep),
+             "review": sum((x.get("statuses") or {}).get("review", 0) for x in docs) / max(1, len(docs)),
              "precision": sum(x["boxes_on_target"] for x in docs) / max(1, sum(x["boxes"] for x in docs))}
         for df in DIFFS:
             sub = [e for e in must if e["difficulty"] == df]
@@ -254,13 +271,13 @@ def pct(v):
 
 
 def table(engine, rows):
-    head = ("| איכות | recall | חלקי | pattern | context | ambig | OCR קרא נכון | השחרת-יתר | precision |\n"
-            "|---|---|---|---|---|---|---|---|---|")
+    head = ("| איכות | recall | חלקי | pattern | context | ambig | OCR קרא נכון | השחרת-יתר | precision | לבדיקה |\n"
+            "|---|---|---|---|---|---|---|---|---|---|")
     out = [f"### מנוע: {engine}", "", head]
     for q, r in rows.items():
         out.append(f"| {QUALITY_HE.get(q, q)} | {pct(r['recall'])} | {r['partial']} | {pct(r['pattern'])} | "
                    f"{pct(r['context'])} | {pct(r['ambig'])} | {pct(r['ocr'])} | {pct(r['over'])} | "
-                   f"{pct(r['precision'])} |")
+                   f"{pct(r['precision'])} | {r.get('review', 0):.1f} |")
     return "\n".join(out)
 
 
@@ -300,7 +317,7 @@ def main():
     ap.add_argument("--work", default=os.path.join(EVAL, "_work"))
     ap.add_argument("--results", default=os.path.join(EVAL, "results"))
     ap.add_argument("--engines", nargs="+", default=["regex", "names"],
-                    choices=["regex", "names", "llm", "llm+names"])
+                    choices=["regex", "names", "llm", "llm+names", "card", "llm+card"])
     ap.add_argument("--quality", nargs="*", choices=QUALITY_ORDER)
     ap.add_argument("--only", nargs="*", help="מזהי מסמכים, למשל 03_affidavit")
     ap.add_argument("--reocr", action="store_true", help="הרץ OCR מחדש גם אם יש תוצאות")

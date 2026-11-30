@@ -296,7 +296,7 @@ table.docs .fn{unicode-bidi:plaintext;font-weight:600;max-width:340px;overflow:h
 <div class="app" id="app">
   <header class="topbar">
     <button class="icon-btn" id="railToggle" title="לקוחות (Ctrl+B)" aria-label="הצג או הסתר את רשימת הלקוחות">☰</button>
-    <div class="brand"><canvas id="brandIcon" width="56" height="56" aria-hidden="true"></canvas><span>MarcusRedact</span><small id="verLabel">v0.0.3</small></div>
+    <div class="brand"><canvas id="brandIcon" width="56" height="56" aria-hidden="true"></canvas><span>MarcusRedact</span><small id="verLabel">v0.0.5</small></div>
     <nav class="crumbs" id="crumbs" aria-label="מיקום"></nav>
     <div class="spacer"></div>
     <button class="pill" id="enginePill" aria-haspopup="dialog"><span class="glyph">○</span><span class="lbl">מנוע לא מחובר</span><span class="tag">LOCAL</span></button>
@@ -328,7 +328,7 @@ table.docs .fn{unicode-bidi:plaintext;font-weight:600;max-width:340px;overflow:h
    דרך backend/bridge.py, בשורות JSON על stdin/stdout. אין שום שליחה של
    תוכן מסמך ל-Claude: הדף לא מצהיר על sample ואינו קורא למודל.
    ===================================================================== */
-const APP_VERSION = "0.0.3";
+const APP_VERSION = "0.0.5";
 const BRIDGE_SRC = JSON.parse(document.getElementById("bridge-source").textContent);
 const $ = (s, r = document) => r.querySelector(s);
 

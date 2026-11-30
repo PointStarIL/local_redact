@@ -42,7 +42,10 @@ def burn_document(out_dir, doc, root, pad=2):
 
     with open(plan_path, "r", encoding="utf-8") as f:
         plan = json.load(f)
-    plan_pages = plan.get("pages", {})
+    # "הצעה" (status=suggested) לא נצרבת אלא אם המשתמש סימן אותה בחלון האישור
+    # (אז _finalize_plan מסיר את ה-status).
+    plan_pages = {p: [b for b in bs if b.get("status") != "suggested"]
+                  for p, bs in plan.get("pages", {}).items()}
 
     burned_dir = os.path.join(doc_dir, "_burned")
     os.makedirs(burned_dir, exist_ok=True)

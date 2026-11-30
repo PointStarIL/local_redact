@@ -34,6 +34,7 @@ def main():
     ap.add_argument("--engine", choices=["gemma", "regex", "both"], default="both")
     ap.add_argument("--names", default=None)
     ap.add_argument("--allowlist", default=None)
+    ap.add_argument("--client", default=None, help="client.json: כרטיס הלקוח וזיכרון התיקונים")
     ap.add_argument("--enable-dates", action="store_true")
     ap.add_argument("--burn", action="store_true", help="בצע צריבה בלתי-הפיכה (אחרי סקירה)")
     ap.add_argument("--pad", type=int, default=2)
@@ -49,6 +50,10 @@ def main():
     docs = manifest["documents"]
     names = map_mod.read_terms(args.names)
     allowlist = map_mod.read_terms(args.allowlist)
+    client = None
+    if args.client and os.path.isfile(args.client):
+        with open(args.client, "r", encoding="utf-8") as f:
+            client = json.load(f)
 
     # --- preflight / fallback ---
     gemma_ok = False
@@ -77,7 +82,7 @@ def main():
         eprint("== שלב 2: זיהוי ישויות מול Gemma ==")
         for d in docs:
             try:
-                m = detect_mod.detect_document(out_dir, d, names=names)
+                m = detect_mod.detect_document(out_dir, d, names=names, client=client)
                 eprint(f"  [OK] {d['filename']} — {m['total']} ישויות")
             except Exception as e:  # noqa: BLE001
                 eprint(f"  [שגיאה] detect {d['filename']}: {e}")
@@ -88,7 +93,8 @@ def main():
     for d in docs:
         try:
             meta = map_mod.map_document(out_dir, d, engine=map_engine, names=names,
-                                        allowlist=allowlist, enable_dates=args.enable_dates)
+                                        allowlist=allowlist, enable_dates=args.enable_dates,
+                                        client=client)
         except Exception as e:  # noqa: BLE001
             eprint(f"  [שגיאה] map {d['filename']}: {e}")
             meta = {"total": 0, "by_category": {}, "pages_with_redactions": 0}

@@ -13,6 +13,7 @@ from flask import (Flask, request, jsonify, send_from_directory,
                    Response, abort)
 
 from . import core
+from . import clients as clients_mod
 
 WEB = os.path.join(core.RES, "web")
 
@@ -148,10 +149,87 @@ def start_job():
     cfg = core.load_config()
     job_id = str(int(time.time() * 1000))
     job = core.new_job(job_id)
+    client_id = data.get("client_id") or None
+    if client_id:
+        if not _store().get(client_id):
+            return jsonify({"error": "הלקוח לא נמצא"}), 404
+        _store().add_documents(client_id, paths, job_id)
+    job.client_id = client_id
     core.run_pipeline(job, paths, cfg,
                       names_text=data.get("names", ""),
-                      allowlist_text=data.get("allowlist", ""))
+                      allowlist_text=_with_public(data.get("allowlist", "")),
+                      client_payload=_client_payload(client_id))
     return jsonify({"job_id": job_id})
+
+
+# ---------- כרטיסי לקוח ----------
+_STORE = None
+
+
+def _store():
+    global _STORE
+    if _STORE is None:
+        _STORE = clients_mod.ClientStore(core.APPDATA)
+    return _STORE
+
+
+def _client_payload(client_id):
+    """client.json למנוע: רשומות הכרטיס + כללי "לא להשחיר" שנלמדו ללקוח."""
+    rec = _store().get(client_id) if client_id else None
+    if not rec:
+        return None
+    return clients_mod.engine_payload(rec["card"], _store().keep_rules(client_id))
+
+
+def _with_public(allowlist_text):
+    """טלפונים/דוא"ל ציבוריים שהמשתמש לימד את האפליקציה — לא מושחרים בשום תיק."""
+    pub = _store().public_values()
+    return "\n".join([x for x in [(allowlist_text or "").strip()] + pub if x])
+
+
+@app.route("/api/clients", methods=["GET"])
+def list_clients():
+    return jsonify({"clients": _store().list()})
+
+
+@app.route("/api/clients", methods=["POST"])
+def save_client():
+    data = request.get_json(force=True) or {}
+    try:
+        cid = _store().save(data.get("card") or {}, data.get("id") or None)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except KeyError:
+        return jsonify({"error": "הלקוח לא נמצא"}), 404
+    return jsonify({"id": cid})
+
+
+@app.route("/api/clients/detect", methods=["POST"])
+def detect_client():
+    """מנתיבי המסמכים שנבחרו: מאתר את כרטיס התיק בתיקיית הלקוח.
+    מחזיר לקוח קיים תואם, או טיוטת כרטיס לאישור המשתמש (לא נשמרת אוטומטית)."""
+    for p in (request.get_json(force=True) or {}).get("paths") or []:
+        card, src = clients_mod.import_from_path(p)
+        if card:
+            cid = _store().find_match(card)
+            return jsonify({"found": True, "client_id": cid, "card": card,
+                            "source": os.path.basename(src)})
+    return jsonify({"found": False})
+
+
+@app.route("/api/clients/<client_id>", methods=["GET"])
+def get_client(client_id):
+    rec = _store().get(client_id)
+    if not rec:
+        return jsonify({"error": "הלקוח לא נמצא"}), 404
+    rec["documents"] = _store().documents(client_id)
+    rec["terms"] = clients_mod.client_terms(rec["card"])
+    return jsonify(rec)
+
+
+@app.route("/api/clients/<client_id>", methods=["DELETE"])
+def delete_client(client_id):
+    return jsonify({"ok": _store().delete(client_id)})
 
 
 @app.route("/api/refine", methods=["POST"])
@@ -161,8 +239,13 @@ def refine_job():
     if not job:
         return jsonify({"error": "job not found"}), 404
     cfg = core.load_config()
+    client_id = getattr(job, "client_id", None)
+    added = (data.get("added_term") or "").strip()
+    if client_id and added:
+        clients_mod.add_alias(_store(), client_id, added)
     core.refine(job, cfg, names_text=data.get("names", ""),
-                allowlist_text=data.get("allowlist", ""))
+                allowlist_text=_with_public(data.get("allowlist", "")),
+                client_payload=_client_payload(client_id))
     return jsonify({"ok": True})
 
 
@@ -173,8 +256,16 @@ def burn_job():
     if not job:
         return jsonify({"error": "job not found"}), 404
     cfg = core.load_config()
-    core.burn(job, cfg, data.get("excluded") or [])
-    return jsonify({"ok": True})
+    excluded = data.get("excluded") or []
+    learned = {}
+    try:
+        boxes = [b for d in (job.docs or []) for b in d.get("boxes", [])]
+        learned = clients_mod.learn_from_review(_store(), getattr(job, "client_id", None),
+                                                boxes, excluded)
+    except Exception as e:  # noqa: BLE001  — למידה לעולם לא עוצרת צריבה
+        job.log(f"אזהרה: שמירת התיקונים נכשלה ({e})")
+    core.burn(job, cfg, excluded)
+    return jsonify({"ok": True, "learned": learned})
 
 
 @app.route("/api/add_box", methods=["POST"])

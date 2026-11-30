@@ -1,0 +1,59 @@
+{
+  "manifest_version": "0.2",
+  "name": "marcus-redact-clients",
+  "display_name": "MarcusRedact – כרטיסי לקוח",
+  "version": "0.0.4",
+  "description": "קריאה ועדכון של כרטיסי הלקוח באפליקציית ההשחרה MarcusRedact, מתוך שיחה עם Claude.",
+  "long_description": "מחבר את Claude לכרטיסי הלקוח המוצפנים של MarcusRedact שבמחשב הזה. אפשר לבקש מ-Claude לעדכן כרטיס לקוח מכרטיס התיק, מקלייר או ממסמך שצורף לשיחה. הכרטיסים נשארים מוצפנים במחשב; אין צורך במפתח API או בטוקן. דורש שאפליקציית MarcusRedact מותקנת והופעלה לפחות פעם אחת.",
+  "author": {
+    "name": "Marcus Law"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "list_clients",
+      "description": "חיפוש כרטיסי לקוח לפי שם, ת\"ז, מספר תיק או תיקייה"
+    },
+    {
+      "name": "get_client",
+      "description": "הצגת כרטיס לקוח ויומן השינויים שלו"
+    },
+    {
+      "name": "create_client",
+      "description": "יצירת כרטיס לקוח חדש (בלי כפילויות)"
+    },
+    {
+      "name": "update_client",
+      "description": "עדכון חלקי של כרטיס: הוספה, החלפה והסרה של פרטים"
+    },
+    {
+      "name": "import_case_card",
+      "description": "ייבוא פרטים מ'כרטיס התיק.md' שבתיקיית הלקוח"
+    }
+  ],
+  "keywords": [
+    "redaction",
+    "clients",
+    "hebrew",
+    "legal"
+  ],
+  "license": "UNLICENSED",
+  "compatibility": {
+    "platforms": [
+      "win32"
+    ],
+    "runtimes": {
+      "node": ">=16.0.0"
+    }
+  },
+  "icon": "icon.png"
+}
