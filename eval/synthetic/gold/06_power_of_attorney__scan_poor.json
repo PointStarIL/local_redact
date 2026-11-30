@@ -1,0 +1,230 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "06_power_of_attorney",
+ "title": "ייפוי כוח כללי",
+ "quality": "scan_poor",
+ "quality_desc": "סריקה גרועה: 150dpi, הטיה 2°, טשטוש, ניגודיות נמוכה, תאורה לא אחידה, JPEG דחוס",
+ "tests": "חשבון בנק בפורמט ישראלי, כרטיס אשראי, מספר רכב, שני מזהים באותה פסקה, שם שהוא גם מילה (שמש)",
+ "client_names": [
+  "רונית שמש"
+ ],
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "רונית שמש",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.76039,
+      0.12453,
+      0.8435,
+      0.13618
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "058732165",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.63105,
+      0.11931,
+      0.71829,
+      0.13277
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "מרחוב הרימון 9, באר שבע",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.42918,
+      0.11412,
+      0.62479,
+      0.13024
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "עידו שמש",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.21966,
+      0.10985,
+      0.29391,
+      0.12125
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "321478950",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.83782,
+      0.14604,
+      0.92545,
+      0.15951
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "10-912-34567890",
+   "type": "account",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.47766,
+      0.15737,
+      0.61526,
+      0.1722
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "4580 1234 5678 9015",
+   "type": "card",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.28122,
+      0.17314,
+      0.44408,
+      0.18638
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "12-345-67",
+   "type": "plate",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.52896,
+      0.20098,
+      0.61136,
+      0.21431
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "שמש",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.46186,
+      0.22197,
+      0.49529,
+      0.22999
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "רונית",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.48368,
+      0.24368,
+      0.52758,
+      0.25198
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "אביגדור נוי",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.75619,
+      0.33552,
+      0.84252,
+      0.34725
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "11.11.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.29133,
+      0.32119,
+      0.38247,
+      0.33248
+     ]
+    }
+   ]
+  }
+ ]
+}

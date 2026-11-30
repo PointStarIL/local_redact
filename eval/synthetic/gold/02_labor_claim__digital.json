@@ -1,0 +1,266 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "02_labor_claim",
+ "title": "כתב תביעה בדיני עבודה",
+ "quality": "digital",
+ "quality_desc": "PDF דיגיטלי עם שכבת טקסט (כמו קובץ שנוצר ב-Word)",
+ "tests": "IBAN, שם משפחה כפול, שם פרטי עם אות שימוש (למיכל), סכומים שאסור להשחיר",
+ "client_names": [
+  "מיכל אברהמי-כץ"
+ ],
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "12345-06-25",
+   "type": "case",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.42984,
+      0.10547,
+      0.52379,
+      0.11431
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "מיכל אברהמי-כץ",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.70645,
+      0.13712,
+      0.83548,
+      0.14823
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "204563183",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.5879,
+      0.13712,
+      0.66855,
+      0.14595
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "שד' הנשיא 88 דירה 4, חיפה",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.70565,
+      0.15849,
+      0.90605,
+      0.16933
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "054-5550912",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.74073,
+      0.1793,
+      0.8375,
+      0.18814
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "מאפיית לחם הבית הדמיונית בע\"מ",
+   "type": "employer",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.57863,
+      0.22149,
+      0.83548,
+      0.23261
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "515550123",
+   "type": "company_id",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.45242,
+      0.22149,
+      0.53347,
+      0.23033
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "1.9.2019",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.48145,
+      0.27965,
+      0.54919,
+      0.2882
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "30.4.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.25363,
+      0.27936,
+      0.33508,
+      0.2882
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "IL91 0109 1200 0034 5678 912",
+   "type": "iban",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.15161,
+      0.32155,
+      0.38306,
+      0.33039
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "יוסי ברקוביץ",
+   "type": "name",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.6629,
+      0.34407,
+      0.76331,
+      0.35376
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "למיכל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.56492,
+      0.34265,
+      0.60927,
+      0.35148
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "אברהמי-כץ",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.72258,
+      0.36517,
+      0.80605,
+      0.37486
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "value": "אסף בירנבאום",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.13266,
+      0.41819,
+      0.24355,
+      0.42759
+     ]
+    }
+   ]
+  }
+ ]
+}

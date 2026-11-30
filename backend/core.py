@@ -48,9 +48,8 @@ DEFAULT_CONFIG = {
     "remote_model": "",
     # גיבוי ענן ל-OCR (Mistral). כבוי כברירת מחדל: הפעלתו מעלה מסמכים לשרת חיצוני.
     "ocr_cloud_fallback": False,
-    # עדכונים מ-Gitea
-    "gitea_base_url": "https://gitea.marcus-law.co.il",
-    "gitea_repo": "infra/marcus-redact",
+    # עדכונים מ-GitHub Releases
+    "github_repo": "PointStarIL/local_redact",
     "update_check_on_start": True,
 }
 

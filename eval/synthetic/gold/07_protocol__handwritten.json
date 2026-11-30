@@ -1,0 +1,320 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "07_protocol",
+ "title": "פרוטוקול דיון",
+ "quality": "handwritten",
+ "quality_desc": "גופן דמוי כתב יד עם רעידות שורה, בסריקה בינונית",
+ "tests": "לקוח ששם משפחתו זהה לשם נציג הציבור (אורן), שופטת בשם ברק, ציטוט עדות עם כתובת וטלפון",
+ "client_names": [
+  "דוד אורן"
+ ],
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "40404-03-25",
+   "type": "case",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.41967,
+      0.11081,
+      0.56225,
+      0.12379
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "18.9.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.38083,
+      0.13461,
+      0.47866,
+      0.14709
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "ענבל ברק",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.68305,
+      0.17817,
+      0.7616,
+      0.19386
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "משה אורן",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.62201,
+      0.20457,
+      0.65698,
+      0.21835
+     ]
+    },
+    {
+     "page": 1,
+     "box": [
+      0.66393,
+      0.20931,
+      0.70002,
+      0.21912
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "דוד אורן",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.81746,
+      0.23354,
+      0.84426,
+      0.24267
+     ]
+    },
+    {
+     "page": 1,
+     "box": [
+      0.77537,
+      0.23535,
+      0.81035,
+      0.24914
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "גיל שחם",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.52098,
+      0.22825,
+      0.5891,
+      0.24639
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "יעל לוי",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.52087,
+      0.25477,
+      0.56633,
+      0.26923
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "אורן",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.77154,
+      0.29917,
+      0.81215,
+      0.31302
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "ברחוב העצמאות 40 דירה 12, אשדוד",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.50029,
+      0.34577,
+      0.82234,
+      0.36359
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "סימה",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.36323,
+      0.34881,
+      0.41059,
+      0.35788
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "053-5550288",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.73619,
+      0.4037,
+      0.8828,
+      0.41672
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "אביב",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.49636,
+      0.39989,
+      0.54294,
+      0.41038
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "האורן",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.80552,
+      0.45778,
+      0.85218,
+      0.47169
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "value": "ברק",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.75788,
+      0.49774,
+      0.79766,
+      0.51015
+     ]
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "value": "1.12.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.51362,
+      0.49274,
+      0.61507,
+      0.50527
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "value": "אורן",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.33336,
+      0.49046,
+      0.36833,
+      0.50424
+     ]
+    }
+   ]
+  }
+ ]
+}

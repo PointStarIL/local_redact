@@ -1,0 +1,285 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "04_hearing_en",
+ "title": "הזמנה לשימוע — עברית ואנגלית",
+ "quality": "digital",
+ "quality_desc": "PDF דיגיטלי עם שכבת טקסט (כמו קובץ שנוצר ב-Word)",
+ "tests": "שם באנגלית ובעברית, דרכון זר, טלפון בינלאומי, טלפון ודוא\"ל של משאבי אנוש שאסור להשחיר",
+ "client_names": [
+  "דניאל רוזנפלד",
+  "Daniel Rosenfeld"
+ ],
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "דניאל רוזנפלד",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.76653,
+      0.13084,
+      0.85847,
+      0.13997
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "Daniel Rosenfeld",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.62621,
+      0.13056,
+      0.7496,
+      0.13997
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "C4K7P2M91",
+   "type": "passport",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.81734,
+      0.15051,
+      0.90282,
+      0.15935
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "daniel.rosenfeld@example.com",
+   "type": "email",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.5004,
+      0.16933,
+      0.73427,
+      0.18158
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "+972-58-5550331",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.77137,
+      0.1699,
+      0.90282,
+      0.17873
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "נובה-בייט מערכות הדמיונית בע\"מ",
+   "type": "employer",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.48468,
+      0.19897,
+      0.70685,
+      0.2081
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "5.6.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.37984,
+      0.19897,
+      0.44355,
+      0.20781
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "EMP-20417",
+   "type": "employee_id",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.61129,
+      0.23774,
+      0.69798,
+      0.24658
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "Mr. Rosenfeld",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.72863,
+      0.25656,
+      0.82944,
+      0.26596
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "קרן לוי",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.40806,
+      0.29561,
+      0.45524,
+      0.30701
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "03-5550123",
+   "type": "phone",
+   "label": "keep",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.25927,
+      0.2959,
+      0.3496,
+      0.30473
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "hr@example.org",
+   "type": "email",
+   "label": "keep",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.77944,
+      0.31471,
+      0.90565,
+      0.32697
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "דניאל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.84879,
+      0.33438,
+      0.88831,
+      0.34521
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "value": "1.6.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.56694,
+      0.33466,
+      0.63427,
+      0.3435
+     ]
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "value": "Karen Levi",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.09435,
+      0.36374,
+      0.16855,
+      0.37258
+     ]
+    }
+   ]
+  }
+ ]
+}

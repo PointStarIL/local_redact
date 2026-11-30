@@ -486,10 +486,10 @@ def configure_keys():
         updates["MISTRAL_API_KEY"] = key
 
     print()
-    print("  טוקן Gitea — נדרש רק כדי לקבל עדכוני גרסה מהריפו הפרטי של המשרד.")
-    tok = ask_secret("טוקן Gitea:", core.mask_key(env.get("GITEA_TOKEN", "")))
+    print("  טוקן GitHub — נדרש רק כדי לקבל עדכוני גרסה מהריפו הפרטי (fine-grained, Contents: read).")
+    tok = ask_secret("טוקן GitHub:", core.mask_key(env.get("GITHUB_TOKEN", "")))
     if tok:
-        updates["GITEA_TOKEN"] = tok
+        updates["GITHUB_TOKEN"] = tok
 
     # נכתב גם כשאין עדכונים — כדי שהקובץ יווצר עם הכותרת שלו
     core.write_env_vars(updates)
