@@ -34,7 +34,7 @@ def test_store():
     rec = st.get(cid)
     assert rec["card"]["full_name"] == "אלון שקד"
     assert rec["card"]["aliases"] == ["שקדי"]
-    assert rec["card"]["family"][1] == {"name": "אורי", "relation": ""}
+    assert rec["card"]["family"][1] == {"name": "אורי", "relation": "", "id_number": "", "phones": []}
     # שום פרט גלוי בקובץ המסד
     raw = open(st.db_path, "rb").read()
     for secret in ["אלון", "031258742", "alon.shaked", "הדקל"]:

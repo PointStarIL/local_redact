@@ -41,6 +41,13 @@ if len(sys.argv) >= 3 and sys.argv[1] == "--engine-exec":
     runpy.run_path(_script, run_name="__main__")
     raise SystemExit(0)
 
+# --- מצב שרת MCP (Claude Desktop מפעיל דרך התוסף) — בלי חלון ובלי webview ---
+if len(sys.argv) >= 2 and sys.argv[1] == "--mcp":
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from backend import mcp_server
+    mcp_server.serve()
+    raise SystemExit(0)
+
 import threading
 import time
 import webview
@@ -48,6 +55,11 @@ import webview
 # ודא ש-root על sys.path (הרצה כ-exe או כ-script)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from backend import server, core  # noqa: E402
+
+try:  # מצביע קבוע לתוסף של Claude: איך להפעיל את שרת כרטיסי הלקוח במחשב הזה
+    core.write_mcp_launcher()
+except Exception:  # noqa: BLE001
+    pass
 
 PORT = 8765
 

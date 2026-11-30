@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// MarcusRedact — תוסף Claude לכרטיסי הלקוח.
+// הקובץ הזה רק מאתר את האפליקציה המותקנת במחשב ומפעיל את שרת ה-MCP שלה
+// (backend/mcp_server.py) על אותו stdio. אין רשת, אין מפתח API, אין טוקן:
+// המסד המוצפן נפתח ב-DPAPI של משתמש Windows, כמו באפליקציה עצמה.
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+const { spawn } = require("child_process");
+const readline = require("readline");
+
+const appData = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+const launcherPath = path.join(appData, "MarcusRedact", "mcp_launch.json");
+
+function readLauncher() {
+  try {
+    const data = JSON.parse(fs.readFileSync(launcherPath, "utf8"));
+    if (data && data.command && fs.existsSync(data.command)) return data;
+  } catch (e) { /* חסר או פגום */ }
+  return null;
+}
+
+const launcher = readLauncher();
+if (launcher) {
+  const child = spawn(launcher.command, launcher.args || [], {
+    cwd: launcher.cwd && fs.existsSync(launcher.cwd) ? launcher.cwd : undefined,
+    stdio: "inherit",
+    windowsHide: true,
+    env: Object.assign({}, process.env, { PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }),
+  });
+  child.on("error", (e) => { process.stderr.write("MarcusRedact: " + e.message + "\n"); fallback(); });
+  child.on("exit", (code) => process.exit(code == null ? 1 : code));
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill());
+} else {
+  fallback();
+}
+
+// אם האפליקציה עוד לא הותקנה/הופעלה: שרת מינימלי שמסביר מה לעשות, במקום ניתוק שקט.
+function fallback() {
+  const msg = "לא נמצאה אפליקציית MarcusRedact במחשב הזה. פתחו את MarcusRedact פעם אחת " +
+    "(או הריצו install.bat), ואז הפעילו מחדש את Claude. חסר הקובץ: " + launcherPath;
+  const send = (o) => process.stdout.write(JSON.stringify(o) + "\n");
+  const rl = readline.createInterface({ input: process.stdin });
+  rl.on("line", (line) => {
+    let m; try { m = JSON.parse(line); } catch (e) { return; }
+    if (m.id === undefined || m.id === null) return;
+    if (m.method === "initialize") {
+      send({ jsonrpc: "2.0", id: m.id, result: {
+        protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18",
+        capabilities: { tools: {} }, serverInfo: { name: "marcus-redact-clients", version: "1.0.0" } } });
+    } else if (m.method === "tools/list") {
+      send({ jsonrpc: "2.0", id: m.id, result: { tools: [{ name: "status",
+        description: "מצב החיבור לאפליקציית MarcusRedact", inputSchema: { type: "object", properties: {} } }] } });
+    } else if (m.method === "tools/call") {
+      send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: msg }], isError: true } });
+    } else {
+      send({ jsonrpc: "2.0", id: m.id, result: {} });
+    }
+  });
+}

@@ -35,8 +35,10 @@ CARD_FIELDS = {
     "phones": list,
     "emails": list,
     "accounts": list,        # חשבון בנק / IBAN / כרטיס אשראי / רכב
-    "family": list,          # [{"name": "הדס שקד", "relation": "אשתו"}]
+    "family": list,          # [{"name": "הדס שקד", "relation": "אשתו", "id_number": "", "phones": []}]
     "employers": list,       # מעסיק / חברה שמזהים את הלקוח
+    "other_ids": list,       # דרכון, מספר חבר בקופה, מספר עובד, מספר רישוי וכו'
+    "places": list,          # מקום עבודה/לימודים/יישוב קטן שמזהה את הלקוח
     "case_numbers": list,    # לשיוך בלבד, לא להשחרה
     "notes": str,
     "folder": str,           # תיקיית הלקוח במחשב (לזיהוי אוטומטי), לא מושחר
@@ -202,6 +204,41 @@ class ClientStore:
                 if self._dec(b, self._PUBLIC_AAD)["value"] == value:
                     c.execute("DELETE FROM learned WHERE rowid=?", (rid,))
 
+    # --- יומן שינויים בכרטיס ---
+    def add_history(self, client_id, source, changes):
+        entry = {"time": time.time(), "source": source or "", "changes": changes}
+        with self._lock, self._conn() as c:
+            c.execute("INSERT INTO learned VALUES (?,?,?,?)",
+                      (client_id, "history", entry["time"], self._enc(entry, client_id)))
+
+    def history(self, client_id, limit=20):
+        with self._conn() as c:
+            rows = c.execute("SELECT blob FROM learned WHERE client_id=? AND kind='history' "
+                             "ORDER BY added DESC LIMIT ?", (client_id, limit)).fetchall()
+        return [self._dec(b, client_id) for (b,) in rows]
+
+    def search(self, query):
+        """חיפוש לקוח לפי שם, כינוי, ת"ז, מספר תיק או תיקייה (התאמה חלקית)."""
+        q = (query or "").strip()
+        qd = _digits(q)
+        with self._conn() as c:
+            rows = c.execute("SELECT id, blob FROM clients").fetchall()
+        out = []
+        for cid, blob in rows:
+            card = self._dec(blob, cid)
+            hay = [card.get("full_name", ""), card.get("folder", "")] + \
+                  list(card.get("aliases") or []) + list(card.get("case_numbers") or [])
+            hit = any(q and q in h for h in hay)
+            if not hit and len(qd) >= 5:
+                hit = qd in _digits(card.get("id_number", "")) or \
+                    any(qd in _digits(x) for x in card.get("case_numbers") or [])
+            if hit or not q:
+                out.append({"id": cid, "full_name": card["full_name"],
+                            "id_number": card.get("id_number", ""),
+                            "case_numbers": card.get("case_numbers") or [],
+                            "folder": card.get("folder", "")})
+        return out
+
     def find_match(self, card):
         """לקוח קיים שתואם לכרטיס: אותה תיקייה, אותה ת"ז, או אותו שם מלא."""
         card = normalize_card(card)
@@ -261,7 +298,10 @@ def normalize_card(card):
                     m = {"name": m}
                 name = (m.get("name") or "").strip()
                 if name:
-                    fam.append({"name": name, "relation": (m.get("relation") or "").strip()})
+                    fam.append({"name": name, "relation": (m.get("relation") or "").strip(),
+                                "id_number": (m.get("id_number") or "").strip(),
+                                "phones": [x.strip() for x in _as_list(m.get("phones"))
+                                           if isinstance(x, str) and x.strip()]})
             out[k] = fam
         else:
             out[k] = [x.strip() for x in _as_list(v) if isinstance(x, str) and x.strip()]
@@ -365,8 +405,21 @@ def card_entries(card):
         add_name(a, "[שם הלקוח]")
     for m in card["family"]:
         add_name(m["name"], _relation_tag(m.get("relation")))
+        if m.get("id_number"):
+            for v in id_variants(m["id_number"]):
+                put(v, "ISRAELI_ID", '[ת"ז בן משפחה]', True)
+        for ph in m.get("phones") or []:
+            for v in phone_variants(ph):
+                put(v, "PHONE", "[טלפון בן משפחה]", True)
     for e in card.get("employers") or []:
         put(e, "EMPLOYER", "[מעסיק הלקוח]", True)
+    for o in card.get("other_ids") or []:
+        put(o, "ID", "[מזהה הלקוח]", True)
+        d = _digits(o)
+        if len(d) >= 5 and d != o:
+            put(d, "ID", "[מזהה הלקוח]", True)
+    for pl in card.get("places") or []:
+        put(pl, "PLACE", "[מקום הקשור ללקוח]", True)
     if card["id_number"]:
         for v in id_variants(card["id_number"]):
             put(v, "ISRAELI_ID", '[ת"ז הלקוח]', True)
@@ -551,3 +604,90 @@ def add_alias(store, client_id, term):
     card["aliases"].append(term)
     store.save(card, client_id)
     return True
+
+
+# ---------- עדכון חלקי של כרטיס (מ-Claude, מכרטיס התיק, ממסמך) ----------
+SCALAR_FIELDS = [k for k, t in CARD_FIELDS.items() if t is str]
+LIST_FIELDS = [k for k, t in CARD_FIELDS.items() if t is list]
+
+
+def _norm_val(v):
+    if isinstance(v, dict):
+        return re.sub(r"\s+", " ", (v.get("name") or "")).strip()
+    s = re.sub(r"\s+", " ", str(v)).strip()
+    d = _digits(s)
+    # טלפון/ת"ז/חשבון: השוואה לפי הספרות בלבד (052-555 == 052555)
+    return d if len(d) >= 6 and len(d) >= len(re.sub(r"\W", "", s)) - 2 else s
+
+
+def merge_card(card, set_fields=None, add=None, remove=None):
+    """מחיל שינויים על כרטיס ומחזיר (new_card, changes).
+    set_fields: {שדה טקסט: ערך} — מחליף (ערך ריק מוחק).
+    add:        {שדה רשימה: [ערכים]} — מוסיף בלי כפילויות. family: [{name, relation, ...}];
+                בן משפחה שכבר קיים (לפי שם) מתעדכן בפרטים החדשים.
+    remove:     {שדה רשימה: [ערכים]} — מסיר (ב-family לפי שם).
+    changes: רשימת {"field", "op", "value"} — מה השתנה בפועל."""
+    new = normalize_card(json.loads(json.dumps(card or {})))
+    changes = []
+    for k, v in (set_fields or {}).items():
+        if k not in SCALAR_FIELDS:
+            raise ValueError(f"שדה לא מוכר או שאינו שדה טקסט: {k}")
+        v = (v or "").strip() if isinstance(v, str) else ""
+        if new[k] != v:
+            changes.append({"field": k, "op": "set", "value": v, "old": new[k]})
+            new[k] = v
+    for k, vals in (add or {}).items():
+        if k not in LIST_FIELDS:
+            raise ValueError(f"שדה לא מוכר או שאינו רשימה: {k}")
+        vals = normalize_card({k: _as_list(vals) if not isinstance(vals, list) else vals})[k]
+        for v in vals:
+            if k == "family":
+                cur = next((m for m in new[k] if _norm_val(m) == _norm_val(v)), None)
+                if cur is None:
+                    new[k].append(v)
+                    changes.append({"field": k, "op": "add", "value": v})
+                    continue
+                for fk in ("relation", "id_number"):
+                    if v.get(fk) and cur.get(fk) != v[fk]:
+                        cur[fk] = v[fk]
+                        changes.append({"field": f"family.{fk}", "op": "set", "value": v[fk],
+                                        "member": cur["name"]})
+                for ph in v.get("phones") or []:
+                    if _norm_val(ph) not in {_norm_val(x) for x in cur["phones"]}:
+                        cur["phones"].append(ph)
+                        changes.append({"field": "family.phones", "op": "add", "value": ph,
+                                        "member": cur["name"]})
+            elif _norm_val(v) not in {_norm_val(x) for x in new[k]}:
+                new[k].append(v)
+                changes.append({"field": k, "op": "add", "value": v})
+    for k, vals in (remove or {}).items():
+        if k not in LIST_FIELDS:
+            raise ValueError(f"שדה לא מוכר או שאינו רשימה: {k}")
+        drop = {_norm_val(v) for v in (vals if isinstance(vals, list) else _as_list(vals))}
+        keep = []
+        for x in new[k]:
+            if _norm_val(x) in drop:
+                changes.append({"field": k, "op": "remove", "value": x})
+            else:
+                keep.append(x)
+        new[k] = keep
+    return normalize_card(new), changes
+
+
+def card_from_fields(fields):
+    """כרטיס מלא מתוך dict חלקי (למשל מה שמודל חילץ ממסמך)."""
+    return normalize_card(fields or {})
+
+
+def update_client(store, client_id, set_fields=None, add=None, remove=None, source=""):
+    """עדכון חלקי ושמירה, כולל רישום ביומן השינויים של הלקוח."""
+    rec = store.get(client_id)
+    if not rec:
+        raise KeyError(client_id)
+    new, changes = merge_card(rec["card"], set_fields, add, remove)
+    if changes:
+        if not new["full_name"]:
+            raise ValueError("אי אפשר למחוק את שם הלקוח")
+        store.save(new, client_id)
+        store.add_history(client_id, source, changes)
+    return new, changes

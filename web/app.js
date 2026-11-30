@@ -577,7 +577,7 @@ async function quitApp() {
 let CLIENT_ID = "";
 let EDITING_CLIENT = null;
 let EDITING_FOLDER = "";
-const CC_LIST = ["aliases", "addresses", "phones", "emails", "accounts", "case_numbers"];
+const CC_LIST = ["aliases", "addresses", "phones", "emails", "accounts", "employers", "other_ids", "places", "case_numbers"];
 const CC_TEXT = ["full_name", "id_number", "birth_date"];
 
 async function apiGet(path) { return (await fetch(path)).json(); }
@@ -612,7 +612,9 @@ function openClientModal(rec) {
   EDITING_FOLDER = card.folder || "";
   CC_TEXT.forEach((k) => { $("#cc-" + k).value = card[k] || ""; });
   CC_LIST.forEach((k) => { $("#cc-" + k).value = (card[k] || []).join("\n"); });
-  $("#cc-family").value = (card.family || []).map((m) => m.relation ? `${m.name}, ${m.relation}` : m.name).join("\n");
+  $("#cc-family").value = (card.family || []).map((m) =>
+    [m.name, m.relation || "", m.id_number || "", ...(m.phones || [])]
+      .filter((x, i) => x || i === 1).join(", ").replace(/, $/, "")).join("\n");
   $("#client-modal-title").textContent = EDITING_CLIENT ? "עריכת כרטיס לקוח"
     : (rec && rec.source ? "לקוח חדש, מולא מכרטיס התיק. בדוק ואשר" : "לקוח חדש");
   $("#btn-client-delete").classList.toggle("hidden", !EDITING_CLIENT);
@@ -626,9 +628,17 @@ function readClientForm() {
   CC_TEXT.forEach((k) => { card[k] = $("#cc-" + k).value.trim(); });
   CC_LIST.forEach((k) => { card[k] = $("#cc-" + k).value.split("\n").map((x) => x.trim()).filter(Boolean); });
   card.folder = EDITING_FOLDER;
+  // "שם, קרבה, ת"ז/טלפון..." — חלק עם ספרות הוא ת"ז (9 ספרות) או טלפון
   card.family = $("#cc-family").value.split("\n").map((x) => x.trim()).filter(Boolean).map((line) => {
-    const i = line.lastIndexOf(",");
-    return i > 0 ? { name: line.slice(0, i).trim(), relation: line.slice(i + 1).trim() } : { name: line };
+    const parts = line.split(",").map((x) => x.trim());
+    const m = { name: parts[0], relation: "", id_number: "", phones: [] };
+    parts.slice(1).forEach((p) => {
+      const d = p.replace(/\D/g, "");
+      if (d.length >= 7) {
+        if (d.length === 9 && !/^0[5-9]/.test(d) && !/[-+]/.test(p)) m.id_number = p; else m.phones.push(p);
+      } else if (p && !m.relation) m.relation = p;
+    });
+    return m;
   });
   return card;
 }

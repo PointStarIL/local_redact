@@ -694,6 +694,11 @@ def main():
     if not os.path.isfile(vpyw):
         vpyw = vpy
     write_run_bat()
+    try:
+        core.write_mcp_launcher(python=vpy)
+        ok("חיבור ל-Claude: התוסף MarcusRedact.mcpb ימצא את האפליקציה אוטומטית")
+    except OSError as e:
+        warn(f"לא נכתב קובץ החיבור ל-Claude ({e})")
     if ask_yes_no("ליצור קיצור דרך בשולחן העבודה?", default=True):
         create_shortcut(vpyw)
 

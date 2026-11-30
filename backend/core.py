@@ -15,6 +15,7 @@ import subprocess
 import threading
 import queue
 import re
+import time
 
 # --- נתיבים ---
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../MarcusRedact
@@ -112,6 +113,28 @@ def write_env_vars(updates):
 def remote_status():
     key = read_env_file().get("REMOTE_LLM_API_KEY", "")
     return {"configured": bool(key), "key_masked": mask_key(key)}
+
+
+MCP_LAUNCHER = os.path.join(APPDATA, "mcp_launch.json")
+
+
+def write_mcp_launcher(python=None):
+    """כותב %APPDATA%\\MarcusRedact\\mcp_launch.json — מצביע קבוע שתוסף ה-mcpb של Claude
+    קורא כדי להפעיל את שרת כרטיסי הלקוח, בלי קשר למקום שבו האפליקציה מותקנת."""
+    if getattr(sys, "frozen", False):
+        cmd, args = sys.executable, ["--mcp"]
+    else:
+        cmd = python or sys.executable
+        # pythonw.exe -> python.exe (צריך stdio תקין)
+        alt = os.path.join(os.path.dirname(cmd), "python.exe")
+        if os.path.basename(cmd).lower() == "pythonw.exe" and os.path.isfile(alt):
+            cmd = alt
+        args = [os.path.join(APP_DIR, "app.py"), "--mcp"]
+    os.makedirs(APPDATA, exist_ok=True)
+    data = {"command": cmd, "args": args, "cwd": APP_DIR, "written": time.time()}
+    with open(MCP_LAUNCHER, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    return data
 
 
 def mask_key(val):
