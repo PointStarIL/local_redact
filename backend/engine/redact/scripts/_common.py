@@ -344,7 +344,11 @@ def chat_completion(system_prompt, user_content, json_mode=True, schema=None):
         try:
             with urllib.request.urlopen(req, timeout=cfg.REQUEST_TIMEOUT) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
-            return payload["choices"][0]["message"]["content"]
+            choice = payload["choices"][0]
+            if choice.get("finish_reason") == "length":
+                # המודל הגיע לתקרת הטוקנים: כמעט תמיד לולאת חשיבה. הקורא יקבל JSON פגום וינסה שוב.
+                eprint(f"  [אזהרה] התשובה נקטעה בתקרת {body.get('max_tokens')} טוקנים (לולאה?)")
+            return choice["message"]["content"]
         except urllib.error.HTTPError as e:
             # 429/5xx = עומס או cold start בשרת מרוחק; 4xx אחר (401/400) לא יתוקן בניסיון חוזר.
             if e.code not in (408, 425, 429, 500, 502, 503, 504):
