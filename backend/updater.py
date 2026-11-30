@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-updater.py — בדיקת ריליס חדש בשרת ה-Gitea ועדכון האפליקציה.
+updater.py — בדיקת ריליס חדש ב-GitHub ועדכון האפליקציה.
 
 שני מצבי התקנה נתמכים:
   1. עותק עבודה של git (הרצה מהמקור) — עדכון ב-`git pull --ff-only`.
@@ -8,7 +8,8 @@ updater.py — בדיקת ריליס חדש בשרת ה-Gitea ועדכון הא�
   2. exe ארוז — הורדת נכס הריליס (zip) והחלפת התיקייה דרך סקריפט חיצוני,
      כי חלונות אינו מרשה לדרוס קובץ exe שרץ כרגע.
 
-הטוקן ל-Gitea (לריפו פרטי) נלקח מ-%APPDATA%\\MarcusRedact\\.env תחת GITEA_TOKEN.
+הטוקן ל-GitHub (לריפו פרטי; fine-grained עם הרשאת Contents: read) נלקח מ-
+%APPDATA%\\MarcusRedact\\.env תחת GITHUB_TOKEN.
 """
 
 import os
@@ -25,8 +26,8 @@ import urllib.request
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = getattr(sys, "_MEIPASS", APP_DIR)
 
-DEFAULT_BASE = "https://gitea.marcus-law.co.il"
-DEFAULT_REPO = "infra/marcus-redact"
+DEFAULT_API = "https://api.github.com"
+DEFAULT_REPO = "PointStarIL/local_redact"
 
 TIMEOUT = 20
 
@@ -66,18 +67,23 @@ def _cfg():
     c = core.load_config()
     env = core.read_env_file()
     return {
-        "base": (c.get("gitea_base_url") or DEFAULT_BASE).rstrip("/"),
-        "repo": (c.get("gitea_repo") or DEFAULT_REPO).strip("/"),
-        "token": (env.get("GITEA_TOKEN") or os.environ.get("GITEA_TOKEN") or "").strip(),
+        "api": DEFAULT_API,
+        "repo": (c.get("github_repo") or DEFAULT_REPO).strip("/"),
+        "token": (env.get("GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip(),
     }
 
 
 def _api(url, token, binary=False):
     # ראה app.py: נתיב לא כתיב ב-SSLKEYLOGFILE מפיל כל חיבור HTTPS
     os.environ.pop("SSLKEYLOGFILE", None)
-    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    accept = "application/octet-stream" if binary else "application/vnd.github+json"
+    req = urllib.request.Request(url, headers={
+        "Accept": accept,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "MarcusRedact-updater",
+    })
     if token:
-        req.add_header("Authorization", f"token {token}")
+        req.add_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         data = r.read()
     return data if binary else json.loads(data.decode("utf-8"))
@@ -107,15 +113,15 @@ def check_for_update():
     info = {"current": CURRENT_VERSION, "latest": None, "available": False,
             "kind": install_kind(), "error": None, "url": None, "notes": ""}
     cfg = _cfg()
-    url = f"{cfg['base']}/api/v1/repos/{cfg['repo']}/releases/latest"
+    url = f"{cfg['api']}/repos/{cfg['repo']}/releases/latest"
     try:
         rel = _api(url, cfg["token"])
     except urllib.error.HTTPError as e:
         if e.code == 404:
             info["error"] = ("לא נמצא ריליס (או שהריפו פרטי וחסר טוקן). "
-                             "הגדר GITEA_TOKEN בהגדרות.")
+                             "הגדר טוקן GitHub בהגדרות.")
         elif e.code in (401, 403):
-            info["error"] = "אין הרשאה ל-Gitea — בדוק את הטוקן."
+            info["error"] = "אין הרשאה ל-GitHub — בדוק את הטוקן."
         else:
             info["error"] = f"שגיאת שרת {e.code}"
         return info
@@ -131,7 +137,8 @@ def check_for_update():
     assets = [a for a in (rel.get("assets") or [])
               if str(a.get("name", "")).lower().endswith(".zip")]
     info["asset"] = ({"name": assets[0].get("name"),
-                      "url": assets[0].get("browser_download_url"),
+                      # בריפו פרטי רק כתובת ה-API של הנכס עובדת עם טוקן
+                      "url": assets[0].get("url") or assets[0].get("browser_download_url"),
                       "size": assets[0].get("size")} if assets else None)
     return info
 
