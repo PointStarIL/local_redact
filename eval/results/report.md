@@ -145,3 +145,40 @@
 - … ועוד 15
 
 </details>
+
+
+### מנוע: llm-remote+card
+
+| איכות | recall | חלקי | pattern | context | ambig | OCR קרא נכון | השחרת-יתר | precision | לבדיקה |
+|---|---|---|---|---|---|---|---|---|---|
+| דיגיטלי | 69% | 0 | 91% | 75% | 48% | 100% | 6% | 89% | 1.8 |
+| סה"כ | 69% | 0 | 91% | 75% | 48% | 100% | 6% | 89% | 1.8 |
+
+<details><summary>פספוסים (llm-remote+card)</summary>
+
+- 01_nii_appeal / דיגיטלי: `הובלות הצפון הדמיונית בע"מ` (employer, context) — לא זוהה
+- 01_nii_appeal / דיגיטלי: `שקד` (name, ambig) — לא זוהה
+- 01_nii_appeal / דיגיטלי: `אורי` (name, ambig) — לא זוהה
+- 02_labor_claim / דיגיטלי: `מאפיית לחם הבית הדמיונית בע"מ` (employer, context) — לא זוהה
+- 02_labor_claim / דיגיטלי: `למיכל` (name, ambig) — לא זוהה
+- 02_labor_claim / דיגיטלי: `אברהמי-כץ` (name, ambig) — לא זוהה
+- 03_affidavit / דיגיטלי: `וים` (name, ambig) — לא זוהה
+- 03_affidavit / דיגיטלי: `רועי` (name, ambig) — לא זוהה
+- 04_hearing_en / דיגיטלי: `נובה-בייט מערכות הדמיונית בע"מ` (employer, context) — לא זוהה
+- 04_hearing_en / דיגיטלי: `Mr. Rosenfeld` (name, ambig) — לא זוהה
+- 05_medical / דיגיטלי: `במוסך עוזיאל ובניו` (employer, context) — לא זוהה
+- 05_medical / דיגיטלי: `ברק` (name, ambig) — לא זוהה
+- 06_power_of_attorney / דיגיטלי: `עידו שמש` (name, context) — לא זוהה
+- 06_power_of_attorney / דיגיטלי: `10-912-34567890` (account, context) — לא זוהה
+- 06_power_of_attorney / דיגיטלי: `רונית` (name, ambig) — לא זוהה
+- 07_protocol / דיגיטלי: `אורן` (name, ambig) — לא זוהה
+- 07_protocol / דיגיטלי: `אביב` (name, ambig) — לא זוהה
+- 08_nii_committee / דיגיטלי: `שמחה` (name, ambig) — לא זוהה
+- 08_nii_committee / דיגיטלי: `נועה` (name, ambig) — לא זוהה
+- 08_nii_committee / דיגיטלי: `054-5557716` (phone, pattern) — לא זוהה
+- 08_nii_committee / דיגיטלי: `כהן` (name, ambig) — לא זוהה
+- 08_nii_committee / דיגיטלי: `אור` (name, ambig) — לא זוהה
+- 08_nii_committee / דיגיטלי: `ים` (name, ambig) — לא זוהה
+- 09_employer_letter / דיגיטלי: `050-5559921` (phone, pattern) — לא זוהה
+
+</details>

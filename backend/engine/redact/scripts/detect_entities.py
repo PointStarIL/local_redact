@@ -207,13 +207,19 @@ def detect_page(page_text, retries=2, sanitizer=None, profile=None, card_hint=""
     if sanitizer is not None:
         page_text = sanitizer.sanitize(page_text)
     last_err = None
+    bad_json = False
     for attempt in range(retries + 1):
         try:
-            content = chat_completion(prompt, page_text, schema=ENTITIES_SCHEMA)
+            # אחרי תשובה לא תקינה (למשל לולאת רווחים/טאבים בתוך פענוח מוגבל-סכימה)
+            # מנסים שוב בלי אכיפת סכימה: המודל כותב JSON תקין בעצמו
+            content = chat_completion(prompt, page_text,
+                                      schema=None if bad_json else ENTITIES_SCHEMA)
         except Exception as e:  # noqa: BLE001
             last_err = e
             continue
         obj = extract_json(content)
+        if not isinstance(obj, dict):
+            bad_json = True
         if isinstance(obj, dict) and isinstance(obj.get("entities"), list):
             out = []
             for ent in obj["entities"]:
