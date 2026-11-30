@@ -78,21 +78,21 @@ def check_ocr_cloud():
 
 @app.route("/api/update/check", methods=["GET"])
 def update_check():
-    """בודק אם יש ריליס חדש בשרת ה-Gitea."""
+    """בודק אם יש ריליס חדש ב-GitHub."""
     from . import updater
     info = updater.check_for_update()
-    info["token_masked"] = core.mask_key(core.read_env_file().get("GITEA_TOKEN", ""))
+    info["token_masked"] = core.mask_key(core.read_env_file().get("GITHUB_TOKEN", ""))
     return jsonify(info)
 
 
 @app.route("/api/update/token", methods=["POST"])
 def update_token():
-    """שומר טוקן Gitea בקובץ .env המקומי (לריפו פרטי)."""
+    """שומר טוקן GitHub בקובץ .env המקומי (לריפו פרטי)."""
     data = request.get_json(force=True) or {}
-    tok = (data.get("gitea_token") or "").strip()
+    tok = (data.get("github_token") or "").strip()
     if tok.startswith("•"):
         return jsonify({"ok": True})
-    core.write_env_vars({"GITEA_TOKEN": tok})
+    core.write_env_vars({"GITHUB_TOKEN": tok})
     return jsonify({"ok": True})
 
 

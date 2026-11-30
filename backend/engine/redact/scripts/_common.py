@@ -99,6 +99,10 @@ def group_lines(page_rows):
             current_top = r["top"]
     if current:
         lines.append(current)
+    # בתוך שורה: סדר לפי left. המיון הראשי לפי top מערבב את סדר המילים בשורה מוטה
+    # מעט (כל סריקה), ואז find_entity_boxes לא מוצא שם מלא שמילותיו אינן סמוכות.
+    for ln in lines:
+        ln.sort(key=lambda r: r["left"])
     return lines
 
 
@@ -107,6 +111,8 @@ def group_lines(page_rows):
 _FINALS = {"ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ"}
 _NIQQUD = re.compile(r"[֑-ׇ]")
 _PUNCT = re.compile(r"[\"'`׳״.,\-–—()\[\]/\\]")
+# תווי כיווניות בלתי נראים (RLM/LRM וכו') — Tesseract מצמיד אותם למילים
+_BIDI = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 
 
 def normalize_heb(s):
@@ -114,6 +120,7 @@ def normalize_heb(s):
     מאחד אותיות סופיות, מוריד לטינית לאותיות קטנות ומכווץ רווחים."""
     if not s:
         return ""
+    s = _BIDI.sub("", s)
     s = _NIQQUD.sub("", s)
     s = "".join(_FINALS.get(ch, ch) for ch in s)
     s = _PUNCT.sub("", s)

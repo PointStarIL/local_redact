@@ -1,0 +1,248 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "05_medical",
+ "title": "סיכום אשפוז",
+ "quality": "fax",
+ "quality_desc": "פקס/צילום של צילום: 100dpi, שחור-לבן, רעש מלח-פלפל ופסים",
+ "tests": "כתובת בלי המילה 'רחוב', מספר חבר קופה, שם שהוא גם מילה (ברק), טלפון מחלקה שאסור להשחיר",
+ "client_names": [
+  "ברק עוזיאל"
+ ],
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "ברק עוזיאל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.73148,
+      0.12102,
+      0.80481,
+      0.13359
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "066241571",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.60733,
+      0.12316,
+      0.68905,
+      0.1333
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "22/11/1985",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.72042,
+      0.14065,
+      0.80738,
+      0.15087
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "7720146",
+   "type": "member_id",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.44993,
+      0.14532,
+      0.51632,
+      0.15521
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "מושב בית עזרא, משק 23",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.67711,
+      0.15947,
+      0.84274,
+      0.17324
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "050-5551871",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.69103,
+      0.17974,
+      0.78806,
+      0.19012
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "לאורית",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.66696,
+      0.20969,
+      0.71609,
+      0.2213
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "במוסך עוזיאל ובניו",
+   "type": "employer",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.35575,
+      0.21347,
+      0.48068,
+      0.22687
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "ברק",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.26291,
+      0.23793,
+      0.28901,
+      0.24775
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "ברק",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.82794,
+      0.28703,
+      0.85404,
+      0.29685
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "סיגל אהרוני",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.71091,
+      0.33454,
+      0.78947,
+      0.34663
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "12345",
+   "type": "license",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.62748,
+      0.33669,
+      0.67331,
+      0.34626
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "04-6660000",
+   "type": "phone",
+   "label": "keep",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.69985,
+      0.3542,
+      0.79084,
+      0.36449
+     ]
+    }
+   ]
+  }
+ ]
+}

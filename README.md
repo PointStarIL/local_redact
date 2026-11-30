@@ -27,7 +27,7 @@
 2. יוצר סביבה וירטואלית **`.venv`** בתיקיית הפרויקט ומתקין לתוכה את `requirements.txt`.
 3. בודק **Tesseract OCR** ואת חבילת השפה העברית `heb.traineddata`, ומדווח מה חסר ומאיפה להוריד.
 4. שואל את **כתובת שרת ה-Gemma** — מספיק להקליד IP, והוא משלים `:1234/v1` — ומיד **בודק חיבור בפועל** ומציג אילו מודלים טעונים בשרת. אם אין מענה הוא מסביר מה לבדוק ומאפשר לנסות כתובת אחרת.
-5. שואל את ה**טוקן**, בוחר **מודל** מתוך הרשימה שהתקבלה מהשרת, ויוצר את קובץ המפתחות `%APPDATA%\MarcusRedact\.env` (שם נשמרים גם מפתח Mistral וטוקן Gitea, אם הוזנו).
+5. שואל את ה**טוקן**, בוחר **מודל** מתוך הרשימה שהתקבלה מהשרת, ויוצר את קובץ המפתחות `%APPDATA%\MarcusRedact\.env` (שם נשמרים גם מפתח Mistral וטוקן GitHub, אם הוזנו).
 6. מרענן את `run.bat` כך שיצביע ל-`pythonw` של ה-`.venv`, ומציע קיצור דרך בשולחן העבודה.
 7. מריץ **preflight אמיתי** דרך המנוע — אימות מקצה לקצה שהכול עובד.
 
@@ -82,13 +82,13 @@ pyinstaller --noconfirm --windowed --name "MarcusRedact" ^
 ```
 > ה-exe מריץ סקריפטי מנוע דרך `--engine-exec` (ראה `app.py`), כך שאין צורך ב-Python חיצוני. Tesseract עדיין נדרש כהתקנה נפרדת.
 
-## עדכוני גרסה (Gitea)
+## עדכוני גרסה (GitHub)
 הגרסה המותקנת נשמרת בקובץ `VERSION` בשורש הפרויקט. האפליקציה בודקת מול
-`https://gitea.marcus-law.co.il/api/v1/repos/infra/marcus-redact/releases/latest`
+`https://api.github.com/repos/PointStarIL/local_redact/releases/latest`
 ומשווה לגרסה המקומית.
 
 - **בדיקה אוטומטית בהפעלה** — ניתנת לכיבוי בהגדרות. כשיש ריליס חדש מוצג באנר עם כפתור "עדכן".
-- **ריפו פרטי** — יש להזין טוקן Gitea בהגדרות; הוא נשמר ב-`%APPDATA%\MarcusRedact\.env` תחת `GITEA_TOKEN`.
+- **ריפו פרטי** — יש להזין בהגדרות טוקן GitHub מסוג fine-grained עם הרשאת `Contents: read` לריפו בלבד; הוא נשמר ב-`%APPDATA%\MarcusRedact\.env` תחת `GITHUB_TOKEN`.
 
 **איך העדכון מתבצע** — לפי סוג ההתקנה:
 
@@ -102,7 +102,7 @@ pyinstaller --noconfirm --windowed --name "MarcusRedact" ^
 1. עדכן את VERSION (למשל 1.1.0)
 2. git commit + git push
 3. git tag v1.1.0 && git push --tags
-4. ב-Gitea: Releases -> New Release על התג
+4. ב-GitHub: Releases -> Draft a new release על התג
    (לגרסה ארוזה: pyinstaller --noconfirm MarcusRedact.spec, ואז
     צרף את dist/MarcusRedact כ-zip לריליס)
 ```

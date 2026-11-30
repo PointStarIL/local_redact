@@ -1,0 +1,275 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "02_labor_claim",
+ "title": "כתב תביעה בדיני עבודה",
+ "quality": "handwritten",
+ "quality_desc": "גופן דמוי כתב יד עם רעידות שורה, בסריקה בינונית",
+ "tests": "IBAN, שם משפחה כפול, שם פרטי עם אות שימוש (למיכל), סכומים שאסור להשחיר",
+ "client_names": [
+  "מיכל אברהמי-כץ"
+ ],
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "12345-06-25",
+   "type": "case",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.41526,
+      0.10962,
+      0.55139,
+      0.12253
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "מיכל אברהמי-כץ",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.68449,
+      0.15024,
+      0.83157,
+      0.16612
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "204563183",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.52126,
+      0.149,
+      0.63642,
+      0.16168
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "שד' הנשיא 88 דירה 4, חיפה",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.67864,
+      0.17812,
+      0.914,
+      0.19469
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "054-5550912",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.70512,
+      0.20464,
+      0.84205,
+      0.21756
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "מאפיית לחם הבית הדמיונית בע\"מ",
+   "type": "employer",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.54019,
+      0.25555,
+      0.82838,
+      0.27357
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "515550123",
+   "type": "company_id",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.381,
+      0.25407,
+      0.48971,
+      0.26667
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "1.9.2019",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.42094,
+      0.32607,
+      0.49981,
+      0.33834
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "30.4.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.1464,
+      0.32188,
+      0.25753,
+      0.33451
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "IL91 0109 1200 0034 5678 912",
+   "type": "iban",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.0992,
+      0.37467,
+      0.3144,
+      0.39102
+     ]
+    },
+    {
+     "page": 1,
+     "box": [
+      0.81309,
+      0.40883,
+      0.9081,
+      0.42185
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "יוסי ברקוביץ",
+   "type": "name",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.63828,
+      0.43226,
+      0.74465,
+      0.44883
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "למיכל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.53432,
+      0.43168,
+      0.57974,
+      0.44415
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "אברהמי-כץ",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.69459,
+      0.45968,
+      0.79446,
+      0.47333
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "value": "אסף בירנבאום",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.13493,
+      0.54413,
+      0.26227,
+      0.56065
+     ]
+    }
+   ]
+  }
+ ]
+}
