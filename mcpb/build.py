@@ -16,8 +16,9 @@ def build(out_dir=None):
         app_ver = f.read().strip()
     man = json.load(open(os.path.join(HERE, "manifest.json"), encoding="utf-8"))
     man["version"] = app_ver  # גרסת התוסף = גרסת האפליקציה (קובץ VERSION), מקור אחד
-    # Claude Desktop מציג את הגרסה רק במסך ההתקנה; השם מופיע גם במסך ההגדרות
-    man["display_name"] = f"{man['display_name']} v{app_ver}"
+    # Claude Desktop מציג את שדה הגרסה רק במסך ההתקנה. השם נשאר נקי (בקשת חיים),
+    # והגרסה מופיעה בתיאור הארוך, שמוצג בדף הפרטים של התוסף.
+    man["long_description"] = f"{man['long_description']}\n\nגרסה {app_ver}"
     out = os.path.join(out_dir, "MarcusRedact.mcpb")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(man, ensure_ascii=False, indent=2))
