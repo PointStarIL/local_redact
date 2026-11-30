@@ -130,6 +130,35 @@ def _fit_and_center():
         return WIN_W, WIN_H, None, None
 
 
+def _wire_drop(window):
+    """גרירת קבצים מהסייר: רק צד ה-Python מקבל את הנתיב המלא (pywebviewFullPath).
+
+    נרשמים לאירוע drop של המסמך ומעבירים את הנתיבים ל-JS (window.onNativeDrop).
+    כל כשל כאן לא מפריע לאפליקציה — הכפתורים 'בחר קבצים/תיקייה' ממשיכים לעבוד.
+    """
+    import json
+    import logging
+    log = logging.getLogger("app")
+    try:
+        from webview.dom import DOMEventHandler
+    except Exception as e:  # noqa: BLE001  (pywebview ישן ללא dom API)
+        log.info("drag&drop disabled: %s", e)
+        return
+
+    def on_drop(e):
+        try:
+            files = ((e or {}).get("dataTransfer") or {}).get("files") or []
+            paths = [f.get("pywebviewFullPath") for f in files if f.get("pywebviewFullPath")]
+            window.evaluate_js(f"window.onNativeDrop && window.onNativeDrop({json.dumps(paths)})")
+        except Exception:  # noqa: BLE001
+            log.exception("drop handler failed")
+
+    try:
+        window.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
+    except Exception:  # noqa: BLE001
+        log.exception("could not register drop handler")
+
+
 def _serve():
     server.run(host="127.0.0.1", port=PORT)
 
@@ -151,8 +180,8 @@ def main():
                   min_size=(min(MIN_W, w), min(MIN_H, h)))
     if x is not None:
         kwargs.update(x=x, y=y)
-    webview.create_window(
-        "השחרת מסמכים — מרקוס-לו",
+    window = webview.create_window(
+        "השחרת מסמכים",
         f"http://127.0.0.1:{PORT}/",
         **kwargs,
     )
@@ -160,7 +189,10 @@ def main():
     for gui in ("edgechromium", None):
         try:
             log.info("starting webview gui=%s", gui)
-            webview.start(gui=gui) if gui else webview.start()
+            if gui:
+                webview.start(_wire_drop, window, gui=gui)
+            else:
+                webview.start(_wire_drop, window)
             return
         except Exception as e:  # noqa: BLE001
             log.exception("webview.start(gui=%s) failed: %s", gui, e)

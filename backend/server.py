@@ -76,6 +76,32 @@ def check_ocr_cloud():
     return jsonify({"ok": ok, "info": info})
 
 
+@app.route("/api/version", methods=["GET"])
+def version():
+    """גרסה מוצגת בכותרת: מספר מקובץ VERSION + מזהה ה-commit (בהתקנת git)."""
+    from . import updater
+    return jsonify({"version": updater._read_version_file(), **_git_info()})
+
+
+def _git_info():
+    """מזהה commit וענף נוכחיים, אם התוכנה רצה מתוך שכפול git. אחרת ריק."""
+    import subprocess
+    root = core.APP_DIR
+    if not os.path.isdir(os.path.join(root, ".git")):
+        return {"commit": "", "branch": ""}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # בלי הבהוב קונסולה ב-Windows
+
+    def git(*args):
+        try:
+            r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
+                               timeout=5, creationflags=flags)
+            return r.stdout.strip() if r.returncode == 0 else ""
+        except Exception:  # noqa: BLE001  (git לא מותקן וכו')
+            return ""
+    return {"commit": git("rev-parse", "--short", "HEAD"),
+            "branch": git("rev-parse", "--abbrev-ref", "HEAD")}
+
+
 @app.route("/api/update/check", methods=["GET"])
 def update_check():
     """בודק אם יש ריליס חדש ב-GitHub."""
