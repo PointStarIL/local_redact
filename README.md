@@ -95,14 +95,11 @@ pyinstaller --noconfirm --windowed --name "MarcusRedact" ^
 
 > מחשב שעדיין מותקנת בו גרסה ישנה `1.0.0` לא יזהה `0.0.x` כחדשה יותר; יש לעדכן אותו פעם אחת ידנית (`git pull`).
 
-```
-1. עדכן את VERSION (למשל 0.0.2)
-2. git commit + git push
-3. git tag v0.0.2 && git push --tags
-4. ב-GitHub: Releases -> Draft a new release על התג
-   (לגרסה ארוזה: pyinstaller --noconfirm MarcusRedact.spec, ואז
-    צרף את dist/MarcusRedact כ-zip לריליס)
-```
+הריליס מתפרסם אוטומטית: ה-workflow `.github/workflows/release.yml` רץ בכל דחיפה ל-main,
+ואם עדיין אין תגית `v<VERSION>` הוא יוצר אותה ואת הריליס (עם הערות שנוצרות מה-PRs).
+כלומר מספיק להעלות את VERSION ב-PR ולמזג. אפשר גם להריץ אותו ידנית מלשונית Actions.
+
+לגרסה ארוזה (exe): `pyinstaller --noconfirm MarcusRedact.spec`, ואז לצרף את `dist/MarcusRedact` כ-zip לריליס שנוצר.
 מספר הגרסה מושווה מספרית (`1.10.0 > 1.9.0`), ותחיליות `v` נסבלות.
 
 ## מבנה
