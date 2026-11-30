@@ -249,6 +249,27 @@ table.docs .fn{unicode-bidi:plaintext;font-weight:600;max-width:340px;overflow:h
 .statusbar{display:flex;align-items:center;gap:var(--s4);padding:0 var(--s4);background:var(--surface);border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
 .statusbar .grow{flex:1;overflow:hidden;text-overflow:ellipsis}
 
+/* ---------- settings ---------- */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:var(--s4) 0 var(--s4);flex-wrap:wrap}
+.tab{border:0;background:transparent;padding:8px 14px;cursor:pointer;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.radio-cards{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);margin-bottom:var(--s4)}
+.radio-card{border:1px solid var(--line-strong);border-radius:var(--r-md);padding:var(--s3) var(--s4);cursor:pointer;display:flex;gap:10px;align-items:flex-start;background:var(--surface)}
+.radio-card:has(input:checked){border-color:var(--accent);background:var(--accent-bg)}
+.radio-card b{display:block}
+.radio-card span{font-size:13px;color:var(--muted)}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600}
+.settings-actions{display:flex;gap:8px;align-items:center;margin-top:var(--s5);flex-wrap:wrap}
+.status-line{font-size:13.5px}
+.status-line.ok{color:var(--ok)} .status-line.bad{color:var(--danger)}
+.log.tall{max-height:340px;min-height:160px}
+.steps{list-style:none;padding:0;margin:0 0 var(--s3);display:grid;gap:4px;font-size:14px}
+.steps li::before{content:"○ ";color:var(--faint)}
+.steps li.run::before{content:"◐ ";color:var(--warn)}
+.steps li.ok::before{content:"✓ ";color:var(--ok)}
+.steps li.bad::before{content:"✕ ";color:var(--danger)}
+@media (max-width:800px){.radio-cards{grid-template-columns:1fr}}
+
 /* ---------- popover / modal / toast ---------- */
 .scrim{position:fixed;inset:0;background:rgba(10,14,20,.45);display:grid;place-items:center;z-index:50;padding:var(--s4)}
 .modal{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-2);width:min(720px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column}
@@ -296,11 +317,12 @@ table.docs .fn{unicode-bidi:plaintext;font-weight:600;max-width:340px;overflow:h
 <div class="app" id="app">
   <header class="topbar">
     <button class="icon-btn" id="railToggle" title="לקוחות (Ctrl+B)" aria-label="הצג או הסתר את רשימת הלקוחות">☰</button>
-    <div class="brand"><canvas id="brandIcon" width="56" height="56" aria-hidden="true"></canvas><span>MarcusRedact</span><small id="verLabel">v0.0.6</small></div>
+    <div class="brand"><canvas id="brandIcon" width="56" height="56" aria-hidden="true"></canvas><span>MarcusRedact</span><small id="verLabel">v0.0.7</small></div>
     <nav class="crumbs" id="crumbs" aria-label="מיקום"></nav>
     <div class="spacer"></div>
     <button class="pill" id="enginePill" aria-haspopup="dialog"><span class="glyph">○</span><span class="lbl">מנוע לא מחובר</span><span class="tag">LOCAL</span></button>
     <button class="icon-btn" id="themeBtn" title="ערכת צבעים" aria-label="החלף ערכת צבעים">◐</button>
+    <button class="icon-btn" id="settingsBtn" title="הגדרות" aria-label="הגדרות">⚙</button>
     <button class="icon-btn" id="keysBtn" title="קיצורי מקלדת (?)" aria-label="קיצורי מקלדת">⌨</button>
   </header>
   <div class="main" id="main">
@@ -328,7 +350,7 @@ table.docs .fn{unicode-bidi:plaintext;font-weight:600;max-width:340px;overflow:h
    דרך backend/bridge.py, בשורות JSON על stdin/stdout. אין שום שליחה של
    תוכן מסמך ל-Claude: הדף לא מצהיר על sample ואינו קורא למודל.
    ===================================================================== */
-const APP_VERSION = "0.0.6";
+const APP_VERSION = "0.0.7";
 const BRIDGE_SRC = JSON.parse(document.getElementById("bridge-source").textContent);
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -669,6 +691,7 @@ $("#newClientBtn").onclick = () => { S.editing = { id: null, card: blankCard() }
 
 function renderCrumbs() {
   const c = curClient(); const cr = $("#crumbs"); cr.replaceChildren();
+  if (S.view === "settings") { cr.append(h("b", null, "הגדרות")); return; }
   if (!c) return;
   cr.append(h("span", null, "תיק לקוח"), h("span", { "aria-hidden": "true" }, "‹"), h("b", null, c.card?.full_name || ""));
   if (S.view === "review") cr.append(h("span", { "aria-hidden": "true" }, "‹"), h("span", null, "סקירה"));
@@ -685,6 +708,7 @@ function renderWork() {
   const w = $("#work"); w.replaceChildren();
   if (S.view === "review" && S.job?.docs?.length) return renderReview(w);
   if (S.view === "edit") return renderEdit(w);
+  if (S.view === "settings") return renderSettings(w);
   const wrap = h("div", { class: "page-wrap" }); w.append(wrap);
   wrap.append(...engineBanners());
   const c = curClient();
@@ -713,11 +737,11 @@ function engineBanners() {
       h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => connectEngine({ fromClick: true }) }, "התקן גשר והתחבר"), h("button", { class: "btn quiet", onclick: openDiag }, "פרטים"))));
   } else if (st === "missing") {
     out.push(h("div", { class: "banner danger" }, h("div", { class: "body" }, h("b", null, "מנוע ההשחרה לא נמצא במחשב. "),
-      "הפעל פעם אחת את MarcusRedact הרגיל (גרסה 0.0.2 ומעלה) כדי שיירשם, ואז נסה שוב."),
-      h("div", { class: "actions" }, h("button", { class: "btn outline", onclick: () => connectEngine({ fromClick: true }) }, "נסה שוב"), h("button", { class: "btn quiet", onclick: openDiag }, "פרטים"), h("button", { class: "btn quiet", onclick: startDemo }, "מסמך דמה"))));
+      "הפעל פעם אחת את MarcusRedact הרגיל (גרסה 0.0.2 ומעלה) כדי שיירשם, או אתר את תיקיית ההתקנה ב'תיקון התקנה'."),
+      h("div", { class: "actions" }, h("button", { class: "btn outline", onclick: () => connectEngine({ fromClick: true }) }, "נסה שוב"), h("button", { class: "btn quiet", onclick: () => openSettings("repair") }, "תיקון התקנה"), h("button", { class: "btn quiet", onclick: openDiag }, "פרטים"), h("button", { class: "btn quiet", onclick: startDemo }, "מסמך דמה"))));
   } else if (st === "error") {
     out.push(h("div", { class: "banner danger" }, h("div", { class: "body" }, h("b", null, "המנוע נעצר. "), S.engine.error || ""),
-      h("div", { class: "actions" }, h("button", { class: "btn outline", onclick: () => connectEngine({ fromClick: true }) }, "הפעל מחדש"), h("button", { class: "btn quiet", onclick: openDiag }, "יומן"))));
+      h("div", { class: "actions" }, h("button", { class: "btn outline", onclick: () => connectEngine({ fromClick: true }) }, "הפעל מחדש"), h("button", { class: "btn primary", onclick: () => openSettings("repair") }, "תיקון התקנה"), h("button", { class: "btn quiet", onclick: openDiag }, "יומן"))));
   }
   return out;
 }
@@ -1295,6 +1319,206 @@ function runDemoBurn() {
   go(S.job.clientId ? "client" : "home");
   setTimeout(() => onJobEvent("demo", { type: "stage", stage: "verify", label: "אימות שאריות (דמה)" }), 700);
   setTimeout(() => onJobEvent("demo", { type: "done", result_paths: ["כתב-תביעה-דמה.redacted.pdf"], verify: { total_residuals: 0 } }), 1600);
+}
+
+/* =====================================================================
+   Settings (same settings as the regular app) and install repair
+   ===================================================================== */
+S.set = { tab: "detect", data: null, form: null, secrets: {}, busy: false, msg: {}, repairLog: [], steps: null, upd: null, updLog: [] };
+function openSettings(tab) { if (tab) S.set.tab = tab; go("settings"); loadSettings(); }
+$("#settingsBtn").onclick = () => openSettings();
+async function loadSettings() {
+  if (S.engine.state !== "ok" && S.engine.state !== "busy") { renderWork(); return; }
+  try {
+    const d = await call("settings_get");
+    S.set.data = d; S.set.form = structuredClone(d.config); S.set.secrets = { ...d.secrets };
+  } catch (e) { S.set.msg.load = e.message.includes("פקודה לא מוכרת") ? "הגשר במחשב ישן. לחץ 'התקן גשר והתחבר' בדף הבית." : e.message; }
+  if (S.view === "settings") renderWork();
+}
+function setMsg(k, text, ok) { S.set.msg[k] = { text, ok }; if (S.view === "settings") renderWork(); }
+function msgEl(k) { const m = S.set.msg[k]; return m ? h("span", { class: "status-line " + (m.ok === true ? "ok" : m.ok === false ? "bad" : "") }, m.text) : null; }
+
+function renderSettings(w) {
+  const wrap = h("div", { class: "page-wrap" }); w.append(wrap);
+  wrap.append(h("div", { class: "section-title", style: "margin-top:0" }, h("h2", { style: "flex:1" }, "הגדרות"),
+    h("button", { class: "btn quiet", onclick: () => go(S.currentId ? "client" : "home") }, "סגור")));
+  const tabs = [["detect", "זיהוי פרטים"], ["ocr", "זיהוי טקסט (OCR)"], ["updates", "עדכונים"], ["repair", "תיקון התקנה"]];
+  wrap.append(h("div", { class: "tabs", role: "tablist" }, tabs.map(([k, t]) => h("button", { class: "tab", role: "tab", "aria-selected": S.set.tab === k ? "true" : "false", onclick: () => { S.set.tab = k; renderWork(); } }, t))));
+  const card = h("div", { class: "card card-pad" }); wrap.append(card);
+  if (S.set.tab === "repair") return renderRepair(card);
+  const live = S.engine.state === "ok" || S.engine.state === "busy";
+  if (!live) { card.append(h("p", null, "ההגדרות נקראות מהמנוע המקומי, והוא לא מחובר כרגע."), h("button", { class: "btn primary", onclick: () => { S.set.tab = "repair"; renderWork(); } }, "לתיקון התקנה")); return; }
+  if (!S.set.form) { card.append(h("p", { class: "muted" }, S.set.msg.load || "טוען הגדרות…")); return; }
+  const f = S.set.form, sec = S.set.secrets;
+  const inp = (label, key, opts = {}) => h("div", { class: "field" + (opts.wide ? " wide" : "") }, h("label", { for: "s_" + key }, label),
+    h("input", { id: "s_" + key, dir: opts.dir || "ltr", type: opts.type || "text", placeholder: opts.ph || "", value: (opts.secret ? sec[key] : f[key]) ?? "",
+      oninput: (e) => { if (opts.secret) sec[key] = e.target.value; else f[key] = e.target.value; } }), opts.hint ? h("span", { class: "hint" }, opts.hint) : null);
+  if (S.set.tab === "detect") {
+    const radio = (val, title, sub) => h("label", { class: "radio-card" }, h("input", { type: "radio", name: "s_mode", value: val, checked: f.detect_mode === val, onchange: () => { f.detect_mode = val; renderWork(); } }), h("div", null, h("b", null, title), h("span", null, sub)));
+    card.append(h("div", { class: "radio-cards" }, radio("local", "מקומי", "שרת Gemma ברשת המשרד. שום דבר לא יוצא מהרשת."), radio("remote", "שרת מרוחק", "מודל חזק יותר (RunPod). טקסט מחוטא יוצא מהמחשב.")));
+    if (f.detect_mode === "remote") {
+      card.append(h("div", { class: "banner warn" }, h("div", { class: "body", style: "font-size:13.5px" }, h("b", null, "במצב זה הטקסט יוצא מהמחשב. "), "לפני השליחה הוא עובר חיטוי מקומי: מספרי זהות, טלפונים, דוא״ל, חשבונות ושמות מהכרטיס מוחלפים בתגיות. לא נשלחות תמונות או PDF. ההשחרה עצמה נעשית תמיד במחשב.")),
+        h("div", { class: "form" }, inp("כתובת השרת (https בלבד)", "remote_base_url", { wide: true, ph: "https://api.runpod.ai/v2/<ENDPOINT_ID>/openai/v1" }), inp("מודל", "remote_model"), inp("מפתח API", "REMOTE_LLM_API_KEY", { secret: true, type: "password", ph: "לא הוגדר" })));
+    } else {
+      card.append(h("div", { class: "form" }, inp("כתובת שרת Gemma ברשת", "gemma_base_url", { wide: true, ph: "http://192.168.10.216:1234/v1" }), inp("מודל", "gemma_model"), inp("טוקן (LMSTUDIO_API_KEY)", "token", { type: "password", ph: "ריק = מהסביבה" })));
+    }
+    card.append(h("div", { class: "settings-actions" }, h("button", { class: "btn outline sm", onclick: async () => {
+      setMsg("test", "בודק…");
+      try { await saveSettings(true); const r = await call("preflight", { config: f }); setMsg("test", (r.ok ? "✓ " : "✕ ") + summarizeInfo(r.info), r.ok); } catch (e) { setMsg("test", e.message, false); }
+    } }, "בדוק חיבור"), msgEl("test")));
+  } else if (S.set.tab === "ocr") {
+    const loc = S.set.data.ocr?.local || {};
+    card.append(h("p", { class: "status-line " + (loc.available ? "ok" : "bad") }, (loc.available ? "✓ " : "✕ ") + "OCR מקומי (Tesseract): " + (loc.detail || (loc.available ? "זמין" : "לא נמצא"))),
+      !loc.available ? h("p", { style: "font-size:13.5px" }, "להתקנת Tesseract עם עברית: ", h("a", { href: "https://github.com/UB-Mannheim/tesseract/wiki" }, "UB-Mannheim/tesseract")) : null,
+      h("div", { class: "form" }, inp("שפות OCR", "lang", { ph: "heb+eng" })),
+      h("hr", { style: "border:0;border-top:1px solid var(--line);margin:20px 0" }),
+      h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!f.ocr_cloud_fallback, onchange: (e) => { f.ocr_cloud_fallback = e.target.checked; renderWork(); } }), "אפשר גיבוי ענן (Mistral OCR) רק כשאין OCR מקומי"));
+    if (f.ocr_cloud_fallback) card.append(h("div", { class: "banner danger", style: "margin-top:12px" }, h("div", { class: "body", style: "font-size:13.5px" }, h("b", null, "חריגה מעקרון העבודה המקומית. "), "מסמכים שאין דרך לפענח מקומית יועלו במלואם ל-api.mistral.ai, וכל שורה עם פרט מזהה תוסתר במלואה.")),
+      h("div", { class: "form" }, inp("מפתח Mistral API", "MISTRAL_API_KEY", { secret: true, type: "password", ph: "לא הוגדר" })),
+      h("div", { class: "settings-actions" }, h("button", { class: "btn outline sm", onclick: async () => { setMsg("ocr", "בודק…"); try { await saveSettings(true); const r = await call("ocr_check"); setMsg("ocr", (r.ok ? "✓ " : "✕ ") + summarizeInfo(r.info), r.ok); } catch (e) { setMsg("ocr", e.message, false); } } }, "בדוק Mistral"), msgEl("ocr")));
+    card.append(h("p", { class: "faint", style: "font-size:12.5px;margin-top:16px" }, "המפתחות נשמרים רק במחשב, בקובץ ", ltr(S.set.data.env_path || "%APPDATA%\\MarcusRedact\\.env"), ", ולא נשמרים באפליקציה."));
+  } else if (S.set.tab === "updates") {
+    const u = S.set.upd;
+    card.append(h("p", null, "גרסת המנוע במחשב: ", ltr("v" + (S.set.data.version || "?")), S.set.data.install_kind ? h("span", { class: "faint" }, ` · התקנה מסוג ${S.set.data.install_kind}`) : null),
+      u ? h("p", { class: "status-line " + (u.error ? "bad" : u.available ? "" : "ok") }, u.error ? "✕ " + u.error : u.available ? `יש גרסה חדשה: ${u.latest}` : `✓ הגרסה העדכנית (${u.latest || u.current})`) : null,
+      h("div", { class: "settings-actions", style: "margin-top:8px" },
+        h("button", { class: "btn outline sm", disabled: S.set.busy, onclick: async () => { S.set.upd = null; setMsg("upd", "בודק…"); try { S.set.upd = await call("update_check"); setMsg("upd", ""); } catch (e) { setMsg("upd", e.message, false); } } }, "בדוק עדכונים"),
+        u?.available ? h("button", { class: "btn primary sm", disabled: S.set.busy, onclick: applyUpdate }, `עדכן ל-${u.latest}`) : null, msgEl("upd")),
+      h("label", { class: "chk", style: "margin-top:16px" }, h("input", { type: "checkbox", checked: !!f.update_check_on_start, onchange: (e) => f.update_check_on_start = e.target.checked }), "בדוק אוטומטית אם יש גרסה חדשה בעת הפעלה של התוכנה הרגילה"),
+      h("div", { class: "form", style: "margin-top:16px" }, inp("טוקן GitHub (לריפו פרטי)", "GITHUB_TOKEN", { secret: true, type: "password", ph: "לא הוגדר" })),
+      h("p", { class: "faint", style: "font-size:12.5px" }, "אחרי עדכון, האפליקציה מריצה לבד את תיקון ההתקנה, כדי להתקין תלויות חדשות, ומפעילה את המנוע מחדש."));
+    if (S.set.updLog.length) card.append(h("div", { class: "log tall", style: "margin-top:12px" }, S.set.updLog.join("\n")));
+  }
+  card.append(h("div", { class: "settings-actions" }, h("button", { class: "btn primary", onclick: () => saveSettings(false) }, "שמור הגדרות"), msgEl("save")));
+}
+function summarizeInfo(info) {
+  if (!info) return "";
+  if (typeof info === "string") return info;
+  return info.message || info.detail || info.error || info.msg || Object.entries(info).slice(0, 3).map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ");
+}
+async function saveSettings(quiet) {
+  try {
+    const secrets = {}; for (const [k, v] of Object.entries(S.set.secrets)) if (v !== S.set.data.secrets[k]) secrets[k] = v;
+    const d = await call("settings_save", { config: S.set.form, secrets });
+    S.set.data = d; S.set.secrets = { ...d.secrets };
+    if (!quiet) { setMsg("save", "✓ נשמר", true); toast("ההגדרות נשמרו במחשב.", "ok", 2500); }
+  } catch (e) { setMsg("save", "השמירה נכשלה: " + e.message, false); throw e; }
+}
+async function applyUpdate() {
+  S.set.busy = true; S.set.updLog = ["מעדכן את המנוע…"]; renderWork();
+  try {
+    const r = await call("update_apply");
+    S.set.updLog.push(...(r.log || []), r.ok ? "✓ " + (r.msg || "העדכון הותקן") : "✕ " + (r.msg || "העדכון נכשל"));
+    renderWork();
+    if (r.ok) { S.set.tab = "repair"; renderWork(); await runRepair({ reason: "אחרי עדכון: מתקין תלויות חדשות ומפעיל את המנוע מחדש." }); }
+  } catch (e) { S.set.updLog.push("✕ " + e.message); }
+  finally { S.set.busy = false; renderWork(); }
+}
+
+// ---------- repair: runs without the bridge, so it also fixes a broken install ----------
+const REPAIR_STEPS = [["locate", "איתור ההתקנה והפייתון שלה"], ["stop", "עצירת המנוע"], ["pip", "התקנת תלויות (pip install -r requirements.txt)"], ["imports", "בדיקת ספריות"], ["launcher", "רישום מיקום ההתקנה"], ["bridge", "התקנת הגשר והפעלת המנוע"], ["tesseract", "בדיקת Tesseract עברית"]];
+function rlog(line) {
+  const t = new Date().toLocaleTimeString("he-IL", { hour12: false });
+  for (const l of String(line).split(/\r?\n/)) if (l.trim()) S.set.repairLog.push(`[${t}] ${l}`);
+  if (S.set.repairLog.length > 2000) S.set.repairLog.splice(0, 500);
+  const el = $("#repairLog"); if (el) { el.textContent = S.set.repairLog.join("\n"); el.scrollTop = el.scrollHeight; }
+}
+function stepSet(k, st) { S.set.steps[k] = st; const li = $("#step-" + k); if (li) li.className = st; }
+function renderRepair(card) {
+  const L = S.engine.launch;
+  card.append(h("p", null, "התיקון מתקין מחדש את הספריות של המנוע בסביבת הפייתון שלו, רושם את מיקום ההתקנה, מתקין את הגשר ומפעיל את המנוע. הוא לא נוגע במסמכים, בהגדרות או בכרטיסי הלקוח."),
+    h("p", { class: "faint", style: "font-size:13.5px" }, "מתי להשתמש: אחרי עדכון שהוסיף ספרייה, כשהמנוע נעצר מיד עם שגיאת import, או במחשב חדש אחרי install.bat."));
+  if (!S.desktop?.fs) { card.append(h("p", { class: "status-line bad" }, "תיקון התקנה זמין רק באפליקציה המותקנת.")); return; }
+  const dirIn = h("input", { id: "repairDir", dir: "ltr", value: S.set.repairDir || L?.appDir || "", placeholder: "C:\\Users\\<שם>\\MarcusRedact" });
+  card.append(h("div", { class: "form" }, h("div", { class: "field wide" }, h("label", { for: "repairDir" }, "תיקיית ההתקנה של MarcusRedact"), dirIn,
+    h("span", { class: "hint" }, L ? "נמצאה לפי mcp_launch.json. אפשר לשנות." : "לא נמצא רישום של ההתקנה. הקלד את התיקייה שבה הרצת install.bat."))));
+  const steps = S.set.steps;
+  card.append(h("div", { class: "settings-actions" },
+    h("button", { class: "btn primary", disabled: S.set.busy, onclick: () => { S.set.repairDir = dirIn.value.trim(); runRepair({}); } }, S.set.busy ? "מתקן…" : "הפעל תיקון התקנה"),
+    S.set.repairLog.length ? h("button", { class: "btn quiet sm", onclick: () => navigator.clipboard.writeText(S.set.repairLog.join("\n")).then(() => toast("היומן הועתק", "ok", 2000)).catch(() => {}) }, "העתק יומן") : null, msgEl("repair")));
+  if (steps) card.append(h("ul", { class: "steps", style: "margin-top:16px" }, REPAIR_STEPS.map(([k, t]) => h("li", { id: "step-" + k, class: steps[k] || "" }, t))));
+  card.append(h("h3", { style: "font-size:15px;margin:16px 0 8px" }, "יומן"), h("div", { class: "log tall", id: "repairLog", role: "log", "aria-live": "polite" }, S.set.repairLog.join("\n") || "(עוד לא הורץ)"));
+  setTimeout(() => { const el = $("#repairLog"); if (el) el.scrollTop = el.scrollHeight; }, 0);
+}
+function runLogged(cmd, args, opts) {
+  return new Promise((res) => {
+    rlog("> " + [cmd, ...args].join(" "));
+    let p;
+    try { p = S.desktop.childProcess.spawn(cmd, args, opts); } catch (e) { rlog("✕ " + e.message); return res(-1); }
+    p.stdout.on("data", rlog); p.stderr.on("data", rlog);
+    p.on("error", (e) => { rlog("✕ " + e.message); res(-1); });
+    p.on("exit", (code) => res(code));
+  });
+}
+async function runRepair({ reason }) {
+  if (S.set.busy && !reason) return;
+  S.set.busy = true; S.set.steps = {}; S.set.msg.repair = null; renderWork();
+  if (reason) rlog(reason);
+  rlog("מתחיל תיקון התקנה");
+  const fail = (k, text) => { stepSet(k, "bad"); rlog("✕ " + text); setMsg("repair", "התיקון נעצר: " + text, false); };
+  try {
+    if ((await S.desktop.permissions.request(["full-access"]).catch(() => ({})))["full-access"] === "denied") return fail("locate", "אין הרשאת גישה למחשב");
+    // 1. locate
+    stepSet("locate", "run");
+    const fs = S.desktop.fs; const home = await S.desktop.os.homedir(); const win = (await S.desktop.os.platform()) === "win32";
+    const sep = win ? "\\" : "/";
+    let appDir = (S.set.repairDir || S.engine.launch?.appDir || "").replace(/[\\/]+$/, "");
+    if (!appDir) { const guess = home + sep + "MarcusRedact"; if (await fs.exists(guess + sep + "app.py").catch(() => false)) appDir = guess; }
+    if (!appDir) return fail("locate", "לא ידוע איפה MarcusRedact מותקן. הקלד את התיקייה ונסה שוב.");
+    if (!(await fs.exists(appDir + sep + "requirements.txt").catch(() => false))) return fail("locate", `בתיקייה ${appDir} אין requirements.txt. זו לא תיקיית ההתקנה.`);
+    let py = win ? appDir + "\\.venv\\Scripts\\python.exe" : appDir + "/.venv/bin/python";
+    if (!(await fs.exists(py).catch(() => false))) {
+      const fromLaunch = S.engine.launch?.command;
+      if (fromLaunch && await fs.exists(fromLaunch).catch(() => false)) py = fromLaunch;
+      else return fail("locate", "לא נמצאה סביבת הפייתון (.venv). הרץ פעם אחת install.bat בתיקיית ההתקנה, ואז תיקון התקנה.");
+    }
+    rlog(`התקנה: ${appDir}`); rlog(`פייתון: ${py}`); stepSet("locate", "ok");
+    // 2. stop engine
+    stepSet("stop", "run");
+    if (S.engine.proc) {
+      const proc = S.engine.proc; const exited = new Promise((r) => proc.on("exit", r));
+      S.engine.state = "off"; proc.kill().catch(() => {});
+      await Promise.race([exited, new Promise((r) => setTimeout(r, 4000))]);
+      rlog("המנוע נעצר");
+    } else rlog("המנוע לא רץ");
+    engineSet("busy"); stepSet("stop", "ok");
+    // 3. pip
+    stepSet("pip", "run");
+    const env = { PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", PIP_DISABLE_PIP_VERSION_CHECK: "1" };
+    let code = await runLogged(py, ["-m", "pip", "install", "--disable-pip-version-check", "-r", appDir + sep + "requirements.txt"], { cwd: appDir, env });
+    if (code !== 0) return fail("pip", `pip נכשל (קוד ${code}). בדוק חיבור לאינטרנט. הפרטים ביומן.`);
+    stepSet("pip", "ok");
+    // 4. imports
+    stepSet("imports", "run");
+    const probe = "import importlib,sys\nbad=[]\nfor m in ['flask','fitz','pytesseract','PIL','cv2','numpy','cryptography']:\n  try: importlib.import_module(m)\n  except Exception as e: bad.append(f'{m}: {e}')\nprint('חסר: '+'; '.join(bad) if bad else 'כל הספריות נטענות')\nsys.exit(1 if bad else 0)";
+    code = await runLogged(py, ["-c", probe], { cwd: appDir, env });
+    if (code !== 0) return fail("imports", "חלק מהספריות לא נטענות (ראה יומן).");
+    stepSet("imports", "ok");
+    // 5. launcher
+    stepSet("launcher", "run");
+    code = await runLogged(py, ["-c", "import sys; sys.path.insert(0, sys.argv[1]); from backend import core; core.write_mcp_launcher(); print('נרשם: ' + core.MCP_LAUNCHER)", appDir], { cwd: appDir, env });
+    if (code !== 0) return fail("launcher", "רישום מיקום ההתקנה נכשל.");
+    stepSet("launcher", "ok");
+    // 6. bridge
+    stepSet("bridge", "run");
+    const { launch } = await locateEngine();
+    if (!launch) return fail("bridge", "קובץ ההפעלה לא נמצא אחרי הרישום.");
+    await installBridge(); S.engine.state = "starting"; renderEngine();
+    try { await spawnBridge(launch); } catch (e) { return fail("bridge", "המנוע לא עלה: " + e.message); }
+    rlog(`✓ המנוע פעיל: v${S.engine.info?.version} · גשר ${S.engine.info?.bridge}`); stepSet("bridge", "ok");
+    // 7. tesseract
+    stepSet("tesseract", "run");
+    const loc = S.engine.info?.ocr?.local || {};
+    if (loc.available) { rlog("✓ Tesseract: " + (loc.detail || "זמין")); stepSet("tesseract", "ok"); }
+    else { rlog("✕ Tesseract לא נמצא: " + (loc.detail || "") + ". צריך להתקין אותו בנפרד (UB-Mannheim, עם חבילת עברית)."); stepSet("tesseract", "bad"); }
+    setMsg("repair", loc.available ? "✓ התיקון הושלם" : "התיקון הושלם, חסר Tesseract", loc.available);
+    loadSettings();
+  } catch (e) { rlog("✕ " + e.message); setMsg("repair", e.message, false); }
+  finally {
+    S.set.busy = false;
+    if (!S.engine.proc) { rlog("מנסה להפעיל את המנוע כפי שהוא…"); engineSet("off"); await connectEngine({ fromClick: false }); if (S.engine.state !== "ok") engineSet("error", { error: "המנוע לא עלה. ראה יומן בתיקון התקנה." }); }
+    renderWork();
+  }
 }
 
 /* =====================================================================
