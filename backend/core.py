@@ -431,6 +431,7 @@ def burn(job, cfg, excluded_ids):
             job.set_stage("done", "הושלם")
             job.emit("done", result=job.result,
                      results=[os.path.basename(r) for r in results],
+                     result_paths=results,
                      verify=verify)
         except Exception as e:  # noqa: BLE001
             job.status = "error"

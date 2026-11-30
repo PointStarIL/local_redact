@@ -1,22 +1,33 @@
 "use strict";
 
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => Array.from(document.querySelectorAll(s));
+const $ = (s, root) => (root || document).querySelector(s);
+const $$ = (s, root) => Array.from((root || document).querySelectorAll(s));
 
 let JOB = null;
-let PICKED = [];
-let DOCS = [];
+let PICKED = [];            // נתיבים שנבחרו (קבצים/תיקיות)
+let DOCS = [];              // נתוני תצוגה מהשרת
+let CUR = 0;                // אינדקס המסמך המוצג בסקירה
+let EXCLUDED = new Set();   // מזהי מלבנים שהמשתמש ביטל
+let REVIEWED = new Set();   // מפתחות מסמכים שהמשתמש אישר שבדק
+let ZOOM = 1;               // 1 = רוחב מלא של אזור הצפייה
 let NAMES_ACCUM = "";
-const STAGES = ["intake", "ocr", "detect", "preview", "burn"];
+let CONFIG = {};
+let RETURN_VIEW = "view-intake";   // לאן חוזרים אם העיבוד נכשל
 
 const CAT_HE = {
-  NAME: "שמות", ISRAELI_ID: 'ת"ז', ID: "מזהה", ADDRESS: "כתובת",
-  PHONE: "טלפון", FAX: "פקס", EMAIL: 'דוא"ל', ACCOUNT: "חשבון",
-  CASE_NUMBER: "מספר תיק", CREDIT_CARD: "אשראי", IBAN: "IBAN",
-  CAR_PLATE: "רכב", DATE: "תאריך", WEBSITE: "אתר", OTHER: "אחר",
-  MANUAL: "ידני (סומן על ידך)",
+  NAME: "שמות", ISRAELI_ID: 'ת"ז', ID: "מזהה", ADDRESS: "כתובות",
+  PHONE: "טלפונים", FAX: "פקס", EMAIL: 'דוא"ל', ACCOUNT: "חשבונות",
+  CASE_NUMBER: "מספרי תיק", CREDIT_CARD: "אשראי", IBAN: "IBAN",
+  CAR_PLATE: "רכב", DATE: "תאריכים", WEBSITE: "אתרים", OTHER: "אחר",
+  MANUAL: "סימונים ידניים",
 };
 const catHe = (c) => CAT_HE[c] || c;
+const STAGE_HE = {
+  intake: "קולט את הקבצים…", ocr: "מזהה טקסט בעמודים (OCR)…",
+  detect: "מאתר פרטים מזהים…", preview: "מכין תצוגה לסקירה…",
+  burn: "צורב את ההשחרה…", verify: "מוודא שלא נשארו פרטים קריאים…", done: "הושלם",
+};
+const STAGES = ["intake", "ocr", "detect", "preview", "burn", "verify"];
 
 // ---------- utils ----------
 async function api(path, body) {
@@ -26,17 +37,38 @@ async function api(path, body) {
   });
   return r.json();
 }
+let _toastT;
 function toast(msg, kind) {
   const t = $("#toast");
   t.textContent = msg;
   t.className = "toast " + (kind || "");
-  setTimeout(() => t.classList.add("hidden"), 3200);
-  t.classList.remove("hidden");
+  clearTimeout(_toastT);
+  _toastT = setTimeout(() => t.classList.add("hidden"), 3600);
 }
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+const baseName = (p) => String(p).split(/[\\/]/).pop();
+
 function show(view) {
   $$(".view").forEach((v) => v.classList.remove("active"));
   $("#" + view).classList.add("active");
+  document.body.classList.toggle("wide", view === "view-review");
+  if (view === "view-intake") setFlow("intake");
+  else if (view === "view-review") setFlow("review");
+  else if (view === "view-done") setFlow("done");
 }
+function setFlow(step) {
+  const order = ["intake", "process", "review", "burn", "done"];
+  const i = order.indexOf(step);
+  $$("#flow li").forEach((li) => {
+    const j = order.indexOf(li.dataset.step);
+    li.classList.toggle("done", j < i || step === "done");
+    li.classList.toggle("active", j === i && step !== "done");
+  });
+}
+
 let BUSY = false;   // האם רץ כרגע עיבוד (משמש את כפתור הסגירה)
 function listen(jobId, on) {
   BUSY = true;
@@ -50,31 +82,67 @@ function listen(jobId, on) {
   return es;
 }
 
-// ---------- preflight / badge ----------
+// ---------- מצב חיבור ----------
+const isRemote = () => (CONFIG.detect_mode || "local") === "remote";
+async function loadCfgQuiet() {
+  try { CONFIG = await (await fetch("/api/config")).json(); } catch (e) { CONFIG = {}; }
+  renderModeCard();
+}
 async function checkGemma() {
   const b = $("#gemma-badge"), t = $("#gemma-text");
-  b.className = "badge badge-unknown"; t.textContent = "בודק חיבור…";
+  const where = isRemote() ? "שרת מרוחק" : "מקומי";
+  b.className = "badge badge-unknown"; t.textContent = where + " · בודק…";
   const res = await api("/api/preflight", {});
   if (res.ok) {
     b.className = "badge badge-ok";
-    t.textContent = "Gemma מחובר";
+    t.textContent = where + " · מחובר";
   } else {
     b.className = "badge badge-bad";
     const err = (res.info && res.info.error) || "";
-    t.textContent = err.includes("401") ? "טוקן שגוי" : "Gemma לא זמין";
+    t.textContent = where + " · " + (err.includes("401") ? "טוקן שגוי" : "לא זמין");
+    b.title = err || "לחץ לבדיקה חוזרת";
   }
 }
+function renderModeCard() {
+  const el = $("#mode-card");
+  if (!el) return;
+  if (isRemote()) {
+    el.className = "mode-card remote";
+    el.innerHTML = `<div class="mc-h">☁️ הזיהוי ירוץ בשרת מרוחק</div>
+      <div class="side-sub">הטקסט עובר חיטוי מקומי לפני השליחה. ההשחרה עצמה נעשית במחשב.</div>
+      <button class="link-btn" id="mc-change">שנה מצב זיהוי</button>`;
+  } else {
+    el.className = "mode-card local";
+    el.innerHTML = `<div class="mc-h">🏠 הזיהוי ירוץ ברשת המשרד</div>
+      <div class="side-sub">שום תוכן לא יוצא מהרשת הפנימית.</div>
+      <button class="link-btn" id="mc-change">שנה מצב זיהוי</button>`;
+  }
+  $("#mc-change").onclick = () => openSettings("tab-detect");
+}
 
-// ---------- intake ----------
+// ---------- קליטה ----------
 function renderPicked() {
-  const el = $("#picked");
-  if (!PICKED.length) { el.classList.add("hidden"); return; }
-  el.classList.remove("hidden");
-  el.innerHTML = PICKED.map((p) => {
-    const name = p.split(/[\\/]/).pop();
-    return `<div class="pf">📄 <b>${name}</b></div>`;
+  const box = $("#picked");
+  const has = PICKED.length > 0;
+  box.classList.toggle("hidden", !has);
+  $("#btn-run").disabled = !has;
+  $("#run-hint").textContent = has ? "" : "בחר לפחות קובץ אחד כדי להמשיך";
+  if (!has) return;
+  $("#picked-count").textContent = PICKED.length === 1 ? "נבחר פריט אחד" : `נבחרו ${PICKED.length} פריטים`;
+  $("#picked-list").innerHTML = PICKED.map((p, i) => {
+    const isDir = !/\.[a-z0-9]{2,5}$/i.test(p);
+    return `<div class="pf"><span>${isDir ? "📁" : "📄"}</span>
+      <b title="${escapeHtml(p)}">${escapeHtml(baseName(p))}</b>
+      <span class="pf-path">${escapeHtml(p)}</span>
+      <button class="pf-x" data-i="${i}" title="הסר">✕</button></div>`;
   }).join("");
-  $("#btn-run").disabled = false;
+  $$(".pf-x").forEach((b) => b.onclick = () => {
+    PICKED.splice(parseInt(b.dataset.i, 10), 1); renderPicked();
+  });
+}
+function addPicked(paths) {
+  (paths || []).forEach((p) => { if (p && !PICKED.includes(p)) PICKED.push(p); });
+  renderPicked();
 }
 async function pick(kind) {
   if (!window.pywebview || !window.pywebview.api) {
@@ -83,164 +151,279 @@ async function pick(kind) {
   const res = kind === "folder"
     ? await window.pywebview.api.pick_folder()
     : await window.pywebview.api.pick_files();
-  if (res && res.length) { PICKED = res; renderPicked(); }
+  if (res && res.length) addPicked(res);
+}
+// גרירה מהסייר: pywebview מעביר את הנתיבים המלאים דרך צד ה-Python (app.py)
+let _dropT = null;
+window.onNativeDrop = (paths) => {
+  clearTimeout(_dropT);
+  $("#dropzone").classList.remove("drag");
+  if (paths && paths.length) { addPicked(paths); toast(`נוספו ${paths.length} פריטים`, "ok"); }
+};
+function wireDrop() {
+  const dz = $("#dropzone");
+  ["dragenter", "dragover"].forEach((ev) => window.addEventListener(ev, (e) => {
+    e.preventDefault();
+    if ($("#view-intake").classList.contains("active")) dz.classList.add("drag");
+  }));
+  window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) dz.classList.remove("drag"); });
+  window.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dz.classList.remove("drag");
+    if (!$("#view-intake").classList.contains("active")) return;
+    clearTimeout(_dropT);
+    _dropT = setTimeout(() => toast("לא התקבלו נתיבים מהגרירה. השתמש בכפתור 'בחר קבצים'.", "err"), 1200);
+  });
 }
 
-// ---------- run ----------
-function resetStepper() {
-  $$("#stepper .step").forEach((s) => s.classList.remove("active", "done"));
+// ---------- עיבוד ----------
+function resetProgress(title) {
+  $("#log").innerHTML = "";
+  $("#prog-title").textContent = title || "מתחיל…";
+  $("#prog-error").classList.add("hidden");
+  $("#prog-spinner").classList.remove("hidden");
+  $$("#stepper li").forEach((s) => s.classList.remove("active", "done"));
+  show("view-progress");
 }
-function markStage(stage) {
+function markStage(stage, label) {
   const order = STAGES.indexOf(stage);
-  $$("#stepper .step").forEach((s) => {
+  $$("#stepper li").forEach((s) => {
     const i = STAGES.indexOf(s.dataset.stage);
-    s.classList.toggle("done", i < order && order >= 0);
-    s.classList.toggle("active", s.dataset.stage === stage);
+    if (order >= 0) {
+      s.classList.toggle("done", i < order);
+      s.classList.toggle("active", i === order);
+    }
   });
+  if (stage === "done") $$("#stepper li").forEach((s) => s.classList.add("done"));
+  $("#prog-title").textContent = STAGE_HE[stage] || label || stage;
+  setFlow(stage === "burn" || stage === "verify" || stage === "done" ? "burn" : "process");
 }
 function logLine(msg) {
   const el = $("#log");
   const div = document.createElement("div");
+  div.dir = "auto";
   if (msg.startsWith("==") || msg.startsWith("__stage__")) div.className = "l-stage";
   if (/שגיאה|error|נכשל|401/i.test(msg)) div.className = "l-err";
   div.textContent = msg;
   el.appendChild(div);
   el.scrollTop = el.scrollHeight;
 }
+function showError(msg) {
+  $("#prog-spinner").classList.add("hidden");
+  $("#prog-title").textContent = "משהו השתבש";
+  $("#prog-error-msg").textContent = msg;
+  $("#prog-error").classList.remove("hidden");
+  $(".tech-log").open = true;
+}
 function progressHandlers(onPreview) {
   return {
-    stage: (m) => markStage(m.stage),
+    stage: (m) => markStage(m.stage, m.label),
     log: (m) => logLine(m.msg),
-    error: (m) => { logLine("שגיאה: " + m.msg); toast("שגיאה: " + m.msg, "err"); },
-    preview_ready: (m) => { DOCS = m.docs; onPreview(); },
+    error: (m) => { logLine("שגיאה: " + m.msg); showError(m.msg); },
+    preview_ready: (m) => { onPreview(m.docs); },
     done: (m) => onDone(m),
   };
 }
 async function runJob() {
   if (!PICKED.length) return;
   NAMES_ACCUM = $("#names").value.trim();
-  $("#log").innerHTML = ""; resetStepper(); show("view-progress");
+  RETURN_VIEW = "view-intake";
+  resetProgress();
+  setFlow("process");
   const res = await api("/api/job", {
     paths: PICKED, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(),
   });
   if (res.error) { toast(res.error, "err"); show("view-intake"); return; }
   JOB = res.job_id;
-  listen(JOB, progressHandlers(() => { renderReview(); show("view-review"); }));
+  EXCLUDED = new Set(); REVIEWED = new Set(); CUR = 0;
+  listen(JOB, progressHandlers((docs) => { DOCS = docs; enterReview(); }));
 }
 
-// ---------- review ----------
-function renderReview() {
-  const wrap = $("#review-docs");
-  wrap.innerHTML = "";
-  DOCS.forEach((doc) => {
-    const block = document.createElement("div");
-    block.className = "doc-block";
-    block.dataset.key = doc.key;
-    block.innerHTML = `
-      <div class="doc-title">📄 ${escapeHtml(doc.filename)}
-        <span class="count">${doc.box_count} מלבנים</span></div>
-      <div class="hint">💡 הוחמצו מילים? סמן אותן — גרור עם העכבר מלבן על העמוד כדי להוסיף הסתרה.</div>
-      ${doc.box_level === "line"
-        ? `<div class="cloud-warn">☁️ <b>מסמך זה פוענח בענן (Mistral OCR)</b> — התוכן שלו נשלח לשרת חיצוני.
-             דיוק המיקום שם הוא <b>ברמת שורה</b>, ולכן כל שורה שנמצא בה פרט מזהה
-             מוסתרת <b>במלואה</b> (כולל הלייבל ושאר הטקסט באותה שורה) — הסתרת-יתר מכוונת,
-             כדי שלא יישאר פרט חשוף. עברו על העמודים ובטלו מלבנים מיותרים לפני הצריבה.</div>`
-        : ""}
-      ${(doc.unmapped && doc.unmapped.length)
-        ? `<div class="unmapped-warn">⚠️ <b>זוהו אך לא אותרו על העמוד</b> — סמן ידנית: ${doc.unmapped.map(escapeHtml).join(" · ")}</div>`
-        : ""}
-      <div class="doc-grid"><div class="pages"></div><div class="boxlist"></div></div>`;
-    wrap.appendChild(block);
-
-    const pagesEl = block.querySelector(".pages");
-    const pws = [];
-    doc.pages.forEach((pg) => {
-      const pw = document.createElement("div");
-      pw.className = "page-wrap";
-      pw.dataset.page = pg.num;
-      pw.dataset.w = pg.w;
-      pw.dataset.h = pg.h;
-      pw.innerHTML = `<img loading="lazy" src="${pg.url}" alt="עמוד ${pg.num}"><div class="draw-layer"></div>`;
-      pagesEl.appendChild(pw);
-      wireDraw(pw, doc, block);
-      pws.push(pw);
-    });
-    renderBoxList(block, doc);      // קודם הרשימה, כדי ש-layoutPage ימצא את ה-checkboxes
-    pws.forEach((pw) => layoutPage(pw, doc));
+// ---------- סקירה ----------
+function curDoc() { return DOCS[CUR]; }
+function enterReview() {
+  if (CUR >= DOCS.length) CUR = 0;
+  renderDocNav();
+  renderDoc();
+  updateGate();
+  show("view-review");
+}
+function docStats(doc) {
+  const on = doc.boxes.filter((b) => !EXCLUDED.has(b.id)).length;
+  return { on, off: doc.boxes.length - on };
+}
+function renderDocNav() {
+  $("#doc-list").innerHTML = DOCS.map((d, i) => {
+    const st = docStats(d);
+    const ok = REVIEWED.has(d.key);
+    const warn = (d.unmapped && d.unmapped.length) || d.box_level === "line";
+    return `<button class="doc-item ${i === CUR ? "cur" : ""} ${ok ? "ok" : ""}" data-i="${i}">
+      <span class="di-name" title="${escapeHtml(d.filename)}">${warn ? "⚠️ " : ""}${escapeHtml(d.filename)}</span>
+      <span class="di-meta">${d.pages.length} עמ' · ${st.on} להסתרה</span>
+      <span class="di-state">${ok ? "✓ נבדק" : "ממתין לבדיקה"}</span>
+    </button>`;
+  }).join("");
+  $$(".doc-item").forEach((b) => b.onclick = () => {
+    CUR = parseInt(b.dataset.i, 10); renderDocNav(); renderDoc();
   });
+}
+function renderDoc() {
+  const doc = curDoc();
+  if (!doc) return;
+  $("#vb-title").textContent = `${doc.filename} · ${doc.pages.length} עמודים`;
+
+  let warns = "";
+  if (doc.box_level === "line") {
+    warns += `<div class="cloud-warn">☁️ <b>מסמך זה פוענח בענן (Mistral OCR).</b>
+      הדיוק שם ברמת שורה, ולכן כל שורה עם פרט מזהה מוסתרת במלואה. בטל מלבנים מיותרים לפני הצריבה.</div>`;
+  }
+  if (doc.unmapped && doc.unmapped.length) {
+    warns += `<div class="unmapped-warn">⚠️ <b>זוהו פרטים שלא אותרו על העמוד, סמן אותם ידנית בגרירה:</b>
+      ${doc.unmapped.map((u) => `<span class="chip">${escapeHtml(u)}</span>`).join(" ")}</div>`;
+  }
+  $("#doc-warns").innerHTML = warns;
+
+  const pagesEl = $("#pages");
+  pagesEl.innerHTML = "";
+  doc.pages.forEach((pg) => {
+    const pw = document.createElement("div");
+    pw.className = "page-wrap";
+    pw.dataset.page = pg.num;
+    pw.dataset.w = pg.w;
+    pw.dataset.h = pg.h;
+    pw.innerHTML = `<div class="page-num">עמוד ${pg.num} מתוך ${doc.pages.length}</div>
+      <div class="page-inner"><img loading="lazy" src="${pg.url}" alt="עמוד ${pg.num}">
+      <div class="draw-layer"></div></div>`;
+    pagesEl.appendChild(pw);
+    wireDraw(pw, doc);
+    layoutPage(pw, doc);
+  });
+  applyZoom();
+  renderBoxList(doc);
+  pagesEl.scrollTop = 0;
+  const ok = REVIEWED.has(doc.key);
+  $("#btn-doc-ok").textContent = ok ? "✓ המסמך סומן כנבדק" : "✓ סיימתי לבדוק מסמך זה";
+  $("#btn-doc-ok").classList.toggle("is-done", ok);
 }
 
 function layoutPage(pw, doc) {
-  // מיקום באחוזים ממידות העמוד המקורי — עמיד לגודל תצוגה ולשינוי גודל, ללא race.
+  // מיקום באחוזים ממידות העמוד המקורי — עמיד לזום ולשינוי גודל.
   const w = parseFloat(pw.dataset.w), h = parseFloat(pw.dataset.h);
   if (!w || !h) return;
-  pw.querySelectorAll(".ov").forEach((e) => e.remove());
+  const inner = $(".page-inner", pw);
+  $$(".ov", inner).forEach((e) => e.remove());
   const pnum = parseInt(pw.dataset.page, 10);
-  const block = pw.closest(".doc-block");
   doc.boxes.filter((b) => b.page === pnum).forEach((b) => {
     const ov = document.createElement("div");
-    ov.className = "ov " + (b.manual ? "man" : "det");
+    ov.className = "ov " + (b.manual ? "man" : "det") + (EXCLUDED.has(b.id) ? " off" : "");
     ov.dataset.id = b.id;
     ov.style.left = (b.left / w * 100) + "%";
     ov.style.top = (b.top / h * 100) + "%";
     ov.style.width = (b.width / w * 100) + "%";
     ov.style.height = (b.height / h * 100) + "%";
-    const cb = block.querySelector(`.box-item input[data-id="${CSS.escape(b.id)}"]`);
-    if (cb && !cb.checked) ov.style.display = "none";
-    const x = document.createElement("div");
-    x.className = "ov-x";
-    x.textContent = "×";
-    x.title = "הסר הסתרה";
-    x.addEventListener("mousedown", (e) => e.stopPropagation());
-    x.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const c = block.querySelector(`.box-item input[data-id="${CSS.escape(b.id)}"]`);
-      if (c) { c.checked = false; c.dispatchEvent(new Event("change")); }
-    });
-    ov.appendChild(x);
-    pw.appendChild(ov);
+    ov.title = (b.value ? b.value + " · " : "") + (EXCLUDED.has(b.id) ? "לא יוסתר (לחץ להחזרה)" : "יוסתר (לחץ לביטול)");
+    ov.addEventListener("mousedown", (e) => e.stopPropagation());
+    ov.addEventListener("click", (e) => { e.stopPropagation(); toggleBox(b.id); });
+    inner.appendChild(ov);
   });
 }
 
-function setAll(block, checked) {
-  block.querySelectorAll(".box-item input[type=checkbox]").forEach((cb) => {
-    if (cb.checked !== checked) { cb.checked = checked; cb.dispatchEvent(new Event("change")); }
+function toggleBox(id, forceOn) {
+  const on = forceOn === undefined ? EXCLUDED.has(id) : forceOn;
+  if (on) EXCLUDED.delete(id); else EXCLUDED.add(id);
+  syncBox(id);
+}
+function syncBox(id) {
+  const off = EXCLUDED.has(id);
+  $$(`.ov[data-id="${CSS.escape(id)}"]`).forEach((ov) => {
+    ov.classList.toggle("off", off);
+    ov.title = off ? "לא יוסתר (לחץ להחזרה)" : "יוסתר (לחץ לביטול)";
+  });
+  const cb = $(`#boxlist input[data-id="${CSS.escape(id)}"]`);
+  if (cb) { cb.checked = !off; cb.closest(".box-item").classList.toggle("off", off); }
+  refreshCatChecks();
+  renderDocNavCounts();
+  updateGate();
+}
+function renderDocNavCounts() {
+  $$(".doc-item").forEach((b) => {
+    const d = DOCS[parseInt(b.dataset.i, 10)];
+    $(".di-meta", b).textContent = `${d.pages.length} עמ' · ${docStats(d).on} להסתרה`;
   });
 }
 
-function renderBoxList(block, doc) {
-  const el = block.querySelector(".boxlist");
+function renderBoxList(doc) {
+  const el = $("#boxlist");
   if (!doc.boxes.length) {
-    el.innerHTML = '<div class="empty">לא זוהו פרטים. אם צריך — סמן ידנית על העמוד.</div>';
+    el.innerHTML = '<div class="empty">לא זוהו פרטים מזהים במסמך זה.<br>אם יש מה להסתיר, גרור מלבן על העמוד.</div>';
     return;
   }
   const groups = {};
   doc.boxes.forEach((b) => { (groups[b.category] = groups[b.category] || []).push(b); });
-  let html = `<div class="boxlist-head">
-      <button class="mini" data-act="all">סמן הכל</button>
-      <button class="mini" data-act="none">נקה הכל</button></div>`;
+  let html = "";
   for (const cat of Object.keys(groups)) {
-    html += `<div class="cat-group"><div class="cat-h">${catHe(cat)}</div>`;
-    html += groups[cat].map((b) =>
-      `<label class="box-item"><input type="checkbox" checked data-id="${b.id}">
-        <span class="val">${escapeHtml(b.value) || "—"}</span>
-        <span class="pg">עמ' ${b.page}</span></label>`).join("");
+    html += `<div class="cat-group" data-cat="${escapeHtml(cat)}">
+      <label class="cat-h"><input type="checkbox" class="cat-cb" data-cat="${escapeHtml(cat)}">
+        <span>${escapeHtml(catHe(cat))}</span><span class="cat-n">${groups[cat].length}</span></label>`;
+    html += groups[cat].map((b) => {
+      const off = EXCLUDED.has(b.id);
+      return `<div class="box-item ${off ? "off" : ""}" data-id="${escapeHtml(b.id)}">
+        <input type="checkbox" ${off ? "" : "checked"} data-id="${escapeHtml(b.id)}" title="להסתיר?">
+        <span class="val" dir="auto">${escapeHtml(b.value) || "—"}</span>
+        <button class="pg" data-goto="${escapeHtml(b.id)}" title="הצג על העמוד">עמ' ${b.page}</button></div>`;
+    }).join("");
     html += `</div>`;
   }
   el.innerHTML = html;
-  el.querySelector('[data-act="all"]').onclick = () => setAll(block, true);
-  el.querySelector('[data-act="none"]').onclick = () => setAll(block, false);
-  el.querySelectorAll("input[type=checkbox]").forEach((cb) => {
-    cb.addEventListener("change", () => {
-      const ov = block.querySelector(`.ov[data-id="${CSS.escape(cb.dataset.id)}"]`);
-      if (ov) ov.style.display = cb.checked ? "" : "none";
-    });
+  $$("input[data-id]", el).forEach((cb) =>
+    cb.addEventListener("change", () => toggleBox(cb.dataset.id, cb.checked)));
+  $$(".cat-cb", el).forEach((cb) => cb.addEventListener("change", () => {
+    groups[cb.dataset.cat].forEach((b) => toggleBox(b.id, cb.checked));
+  }));
+  $$(".box-item", el).forEach((it) => {
+    const id = it.dataset.id;
+    it.addEventListener("mouseenter", () => hl(id, true));
+    it.addEventListener("mouseleave", () => hl(id, false));
+    $(".val", it).addEventListener("click", () => gotoBox(id));
+  });
+  $$(".pg", el).forEach((b) => b.onclick = () => gotoBox(b.dataset.goto));
+  refreshCatChecks();
+}
+function refreshCatChecks() {
+  $$("#boxlist .cat-group").forEach((g) => {
+    const cbs = $$("input[data-id]", g);
+    const n = cbs.filter((c) => c.checked).length;
+    const cat = $(".cat-cb", g);
+    cat.checked = n === cbs.length;
+    cat.indeterminate = n > 0 && n < cbs.length;
   });
 }
+function hl(id, on) {
+  $$(`.ov[data-id="${CSS.escape(id)}"]`).forEach((ov) => ov.classList.toggle("hl", on));
+}
+function gotoBox(id) {
+  const ov = $(`.ov[data-id="${CSS.escape(id)}"]`);
+  if (!ov) return;
+  ov.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+  ov.classList.remove("flash"); void ov.offsetWidth; ov.classList.add("flash");
+}
+function setAll(checked) {
+  curDoc().boxes.forEach((b) => toggleBox(b.id, checked));
+}
 
-function wireDraw(pw, doc, block) {
-  const layer = pw.querySelector(".draw-layer");
+function applyZoom() {
+  $$("#pages .page-wrap").forEach((pw) => { pw.style.width = (ZOOM * 100) + "%"; });
+  $("#zoom-val").textContent = Math.round(ZOOM * 100) + "%";
+}
+function zoomBy(d) {
+  ZOOM = Math.max(0.4, Math.min(3, Math.round((ZOOM + d) * 10) / 10));
+  applyZoom();
+}
+
+function wireDraw(pw, doc) {
+  const layer = $(".draw-layer", pw);
   layer.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
     e.preventDefault();
     const r0 = layer.getBoundingClientRect();
     const sx = e.clientX - r0.left, sy = e.clientY - r0.top;
@@ -249,8 +432,8 @@ function wireDraw(pw, doc, block) {
     layer.appendChild(rect);
     function move(ev) {
       const r = layer.getBoundingClientRect();
-      let x = Math.max(0, Math.min(ev.clientX - r.left, r.width));
-      let y = Math.max(0, Math.min(ev.clientY - r.top, r.height));
+      const x = Math.max(0, Math.min(ev.clientX - r.left, r.width));
+      const y = Math.max(0, Math.min(ev.clientY - r.top, r.height));
       rect.style.left = Math.min(sx, x) + "px";
       rect.style.top = Math.min(sy, y) + "px";
       rect.style.width = Math.abs(x - sx) + "px";
@@ -259,7 +442,7 @@ function wireDraw(pw, doc, block) {
     async function up() {
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
-      const img = pw.querySelector("img");
+      const img = $("img", pw);
       const scale = img.naturalWidth / img.clientWidth;
       const dl = parseFloat(rect.style.left) || 0, dt = parseFloat(rect.style.top) || 0;
       const dw = parseFloat(rect.style.width) || 0, dh = parseFloat(rect.style.height) || 0;
@@ -272,64 +455,132 @@ function wireDraw(pw, doc, block) {
       });
       if (res.error) { toast(res.error, "err"); return; }
       doc.boxes.push(Object.assign({ manual: true }, res));
-      doc.box_count++;
-      block.querySelector(".count").textContent = doc.box_count + " מלבנים";
-      renderBoxList(block, doc);
+      doc.box_count = doc.boxes.length;
+      renderBoxList(doc);
       layoutPage(pw, doc);
-      toast("נוסף מלבן ידני", "ok");
+      renderDocNavCounts();
+      updateGate();
+      toast("נוסף סימון ידני", "ok");
     }
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
   });
 }
 
-let _resizeWired = false;
-function wireResize() {
-  if (_resizeWired) return;
-  _resizeWired = true;
-  let t;
-  window.addEventListener("resize", () => {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      document.querySelectorAll(".doc-block").forEach((block) => {
-        const doc = DOCS.find((d) => d.key === block.dataset.key);
-        if (doc) block.querySelectorAll(".page-wrap").forEach((pw) => layoutPage(pw, doc));
-      });
-    }, 150);
-  });
+function markReviewed() {
+  const doc = curDoc();
+  REVIEWED.add(doc.key);
+  const next = DOCS.findIndex((d) => !REVIEWED.has(d.key));
+  if (next >= 0) {
+    CUR = next;
+    renderDocNav(); renderDoc();
+    toast(`המסמך סומן כנבדק. עוברים למסמך הבא (${REVIEWED.size}/${DOCS.length})`, "ok");
+  } else {
+    renderDocNav(); renderDoc();
+    toast("כל המסמכים נבדקו. אפשר להמשיך לצריבה.", "ok");
+  }
+  updateGate();
 }
-function escapeHtml(s) {
-  return (s || "").replace(/[&<>"]/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function totals() {
+  let on = 0, off = 0;
+  DOCS.forEach((d) => { const s = docStats(d); on += s.on; off += s.off; });
+  return { on, off, reviewed: DOCS.filter((d) => REVIEWED.has(d.key)).length };
 }
+function updateGate() {
+  const t = totals();
+  const all = t.reviewed === DOCS.length && DOCS.length > 0;
+  $("#gate-summary").innerHTML =
+    `<span class="g-pill ${all ? "ok" : ""}">נבדקו ${t.reviewed} מתוך ${DOCS.length} מסמכים</span>
+     <span><b>${t.on}</b> סימונים יושחרו</span>` +
+    (t.off ? `<span class="muted">${t.off} בוטלו על ידך</span>` : "");
+  const btn = $("#btn-burn");
+  btn.disabled = !all;
+  btn.title = all ? "" : "יש לסמן כל מסמך כ'נבדק' לפני הצריבה";
+}
+
+// שמירת ביטולים בין הרצות זיהוי (מזהי מלבנים מזוהים עשויים להשתנות)
+const sig = (d, b) => `${d.key}|${b.page}|${b.value}|${b.left}|${b.top}`;
 async function refine() {
   const term = $("#add-term").value.trim();
-  if (term) NAMES_ACCUM = (NAMES_ACCUM ? NAMES_ACCUM + "\n" : "") + term;
+  if (!term) { toast("הקלד פרט להוספה", "err"); $("#add-term").focus(); return; }
+  NAMES_ACCUM = (NAMES_ACCUM ? NAMES_ACCUM + "\n" : "") + term;
   $("#add-term").value = "";
-  $("#log").innerHTML = ""; resetStepper(); show("view-progress");
+  const offSigs = new Set();
+  const before = {};
+  DOCS.forEach((d) => {
+    before[d.key] = d.boxes.map((b) => sig(d, b)).sort().join("\n");
+    d.boxes.forEach((b) => { if (EXCLUDED.has(b.id)) offSigs.add(sig(d, b)); });
+  });
+  RETURN_VIEW = "view-review";
+  resetProgress("מעדכן זיהוי…");
   await api("/api/refine", {
     job_id: JOB, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(),
   });
-  listen(JOB, progressHandlers(() => { renderReview(); show("view-review"); }));
+  listen(JOB, progressHandlers((docs) => {
+    DOCS = docs;
+    EXCLUDED = new Set();
+    DOCS.forEach((d) => {
+      d.boxes.forEach((b) => { if (offSigs.has(sig(d, b))) EXCLUDED.add(b.id); });
+      const after = d.boxes.map((b) => sig(d, b)).sort().join("\n");
+      if (after !== before[d.key]) REVIEWED.delete(d.key);   // השתנה => צריך לבדוק שוב
+    });
+    enterReview();
+  }));
+}
+
+let CANCEL_ARMED = false;
+function cancelReview() {
+  if (!CANCEL_ARMED) {
+    CANCEL_ARMED = true;
+    toast("לחץ שוב על 'ביטול' כדי לחזור למסך הבחירה. הסימונים יאבדו.", "err");
+    setTimeout(() => { CANCEL_ARMED = false; }, 4000);
+    return;
+  }
+  CANCEL_ARMED = false;
+  show("view-intake");
+}
+
+// ---------- שער אישור לפני צריבה ----------
+function openConfirm() {
+  const t = totals();
+  if (t.reviewed !== DOCS.length) return;
+  $("#confirm-summary").innerHTML = `<table class="sum-table">
+    <tr><th>מסמך</th><th>יושחרו</th><th>בוטלו</th></tr>
+    ${DOCS.map((d) => { const s = docStats(d); return `<tr><td dir="auto">${escapeHtml(d.filename)}</td><td>${s.on}</td><td>${s.off}</td></tr>`; }).join("")}
+    </table>`;
+  const warns = [];
+  DOCS.forEach((d) => {
+    if (d.unmapped && d.unmapped.length) warns.push(`<b><bdi>${escapeHtml(d.filename)}</bdi></b>: ${d.unmapped.length} פרטים זוהו אך לא אותרו על העמוד. ודא שסימנת אותם ידנית.`);
+    if (docStats(d).on === 0) warns.push(`<b><bdi>${escapeHtml(d.filename)}</bdi></b>: אין במסמך אף סימון. הוא ייצא ללא השחרה.`);
+  });
+  $("#confirm-warns").innerHTML = warns.length ? `<div class="unmapped-warn">${warns.join("<br>")}</div>` : "";
+  $("#confirm-check").checked = false;
+  $("#btn-burn-go").disabled = true;
+  $("#confirm-modal").classList.remove("hidden");
 }
 async function burn() {
-  const excluded = $$("#review-docs input[type=checkbox]")
-    .filter((c) => !c.checked).map((c) => c.dataset.id);
-  $("#log").innerHTML = ""; resetStepper(); show("view-progress");
-  await api("/api/burn", { job_id: JOB, excluded });
+  $("#confirm-modal").classList.add("hidden");
+  RETURN_VIEW = "view-review";
+  resetProgress("צורב את ההשחרה…");
+  setFlow("burn");
+  await api("/api/burn", { job_id: JOB, excluded: Array.from(EXCLUDED) });
   listen(JOB, progressHandlers(() => {}));
 }
 
-// ---------- done ----------
-let RESULT_PDF = null;
+// ---------- סיום ----------
 function onDone(m) {
-  markStage("burn");
-  $$("#stepper .step").forEach((s) => s.classList.add("done"));
-  RESULT_PDF = m.result;
-  const el = $("#done-files");
-  el.innerHTML = (m.results || []).map((f) => `<div class="df">📄 ${f}</div>`).join("")
-    || '<div class="df">לא נוצר קובץ</div>';
-  // באנר אימות אחרי צריבה
+  markStage("done");
+  const paths = m.result_paths || (m.result ? [m.result] : []);
+  const names = m.results || paths.map(baseName);
+  $("#done-files").innerHTML = names.length
+    ? names.map((n, i) => `<div class="df"><span class="df-name" dir="auto">📄 ${escapeHtml(n)}</span>
+        ${paths[i] ? `<span class="df-act"><button class="btn btn-sm btn-gold" data-open="${i}">פתח</button>
+        <button class="btn btn-sm btn-outline" data-reveal="${i}">הצג בתיקייה</button></span>` : ""}</div>`).join("")
+    : '<div class="df">לא נוצר קובץ</div>';
+  $$("[data-open]").forEach((b) => b.onclick = () => api("/api/open", { path: paths[+b.dataset.open] }));
+  $$("[data-reveal]").forEach((b) => b.onclick = () => api("/api/open", { path: paths[+b.dataset.reveal], reveal: true }));
+
   const vb = $("#verify-banner");
   const v = m.verify || { total_residuals: 0 };
   if (v.total_residuals > 0) {
@@ -337,38 +588,59 @@ function onDone(m) {
     (v.documents || []).forEach((d) =>
       (d.residuals || []).forEach((r) => items.push(`עמ' ${r.page}: ${escapeHtml(r.value)}`)));
     vb.className = "verify-banner warn";
-    vb.innerHTML = `⚠️ <b>אימות: נמצאו ${v.total_residuals} שאריות אפשריות שעדיין קריאות:</b><br>` +
+    vb.innerHTML = `⚠️ <b>נמצאו ${v.total_residuals} שאריות אפשריות שעדיין קריאות:</b><br>` +
       items.slice(0, 12).join("<br>") +
       (items.length > 12 ? `<br>…ועוד ${items.length - 12}` : "") +
-      `<br><span class="vb-tip">מומלץ לפתוח מחדש, לסמן ידנית בגרירה, ולצרוב שוב.</span>`;
+      `<br><span class="vb-tip">פתח את הקובץ ובדוק. אם צריך, הרץ שוב וסמן ידנית את מה שנשאר.</span>`;
   } else {
     vb.className = "verify-banner ok";
-    vb.textContent = "✓ אומת: כל הערכים שזוהו הוסתרו בהצלחה (0 שאריות קריאות).";
+    vb.textContent = "✓ אומת: כל הפרטים שסומנו הוסתרו, ולא נמצאו שאריות קריאות.";
   }
-  $("#btn-open-pdf").disabled = !RESULT_PDF;
   show("view-done");
 }
 
-// ---------- settings ----------
+// ---------- הגדרות ----------
+function openSettings(tab) {
+  loadConfig();
+  $("#settings-status").textContent = "";
+  $("#test-status").textContent = "";
+  $("#ocr-test-status").textContent = "";
+  selectTab(tab || "tab-detect");
+  $("#settings-modal").classList.remove("hidden");
+}
+function selectTab(id) {
+  $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === id));
+  $$(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === id));
+}
+const modeVal = () => ($("input[name=cfg-mode]:checked") || {}).value || "local";
 async function loadConfig() {
   // חייב להיות GET: POST עם גוף ריק היה דורס את ההגדרות השמורות בברירות המחדל.
   const c = await (await fetch("/api/config")).json();
+  CONFIG = c;
   $("#cfg-url").value = c.gemma_base_url || "";
   $("#cfg-model").value = c.gemma_model || "";
   $("#cfg-token").value = c.token || "";
-  $("#cfg-mode").value = c.detect_mode || "local";
+  const r = $(`input[name=cfg-mode][value="${c.detect_mode || "local"}"]`);
+  if (r) r.checked = true;
   $("#cfg-rurl").value = c.remote_base_url || "";
   $("#cfg-rmodel").value = c.remote_model || "";
   toggleRemote();
   loadRemoteStatus();
   $("#cfg-lang").value = c.lang || "";
   $("#cfg-cloud").checked = !!c.ocr_cloud_fallback;
+  toggleCloud();
   $("#cfg-updcheck").checked = c.update_check_on_start !== false;
   loadOcrStatus();
   checkUpdate(false);
 }
 function toggleRemote() {
-  $("#remote-section").classList.toggle("hidden", $("#cfg-mode").value !== "remote");
+  const remote = modeVal() === "remote";
+  $("#remote-section").classList.toggle("hidden", !remote);
+  $("#local-section").classList.toggle("hidden", remote);
+  $$(".radio-card").forEach((c) => c.classList.toggle("sel", $("input", c).checked));
+}
+function toggleCloud() {
+  $("#cloud-section").classList.toggle("dim", !$("#cfg-cloud").checked);
 }
 async function loadRemoteStatus() {
   try {
@@ -410,7 +682,7 @@ async function saveConfig() {
       gemma_base_url: $("#cfg-url").value.trim(),
       gemma_model: $("#cfg-model").value.trim(),
       token: $("#cfg-token").value,
-      detect_mode: $("#cfg-mode").value,
+      detect_mode: modeVal(),
       remote_base_url: $("#cfg-rurl").value.trim(),
       remote_model: $("#cfg-rmodel").value.trim(),
       lang: $("#cfg-lang").value.trim() || "heb+eng",
@@ -429,44 +701,43 @@ async function saveConfig() {
   });
   $("#settings-modal").classList.add("hidden");
   toast("ההגדרות נשמרו", "ok");
+  await loadCfgQuiet();
   checkGemma();
 }
+function setStatus(el, text, kind) {
+  el.textContent = text;
+  el.className = "test-status " + (kind || "");
+}
 async function testOcrCloud() {
-  const st = $("#settings-status");
-  st.textContent = "בודק Mistral…"; st.style.color = "var(--muted)";
+  const st = $("#ocr-test-status");
+  setStatus(st, "בודק…");
   // שומרים קודם את המפתח כדי שהבדיקה תרוץ מולו
   await fetch("/api/ocr_key", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mistral_api_key: $("#cfg-mistral").value.trim() }),
   });
   const res = await api("/api/ocr_check", {});
-  if (res.ok) {
-    st.textContent = "✓ Mistral OCR זמין (" + ((res.info && res.info.model) || "") + ")";
-    st.style.color = "var(--ok)";
-  } else {
-    st.textContent = "✗ " + ((res.info && res.info.error) || "לא זמין");
-    st.style.color = "var(--danger)";
-  }
+  if (res.ok) setStatus(st, "✓ Mistral OCR זמין (" + ((res.info && res.info.model) || "") + ")", "ok");
+  else setStatus(st, "✗ " + ((res.info && res.info.error) || "לא זמין"), "bad");
   loadOcrStatus();
 }
 async function testConn() {
-  const st = $("#settings-status");
-  st.textContent = "בודק…"; st.style.color = "var(--muted)";
+  const st = $("#test-status");
+  setStatus(st, "בודק…");
   await saveRemoteKey();
   const res = await api("/api/preflight", {
     gemma_base_url: $("#cfg-url").value.trim(),
     gemma_model: $("#cfg-model").value.trim(),
     token: $("#cfg-token").value,
-    detect_mode: $("#cfg-mode").value,
+    detect_mode: modeVal(),
     remote_base_url: $("#cfg-rurl").value.trim(),
     remote_model: $("#cfg-rmodel").value.trim(),
   });
   if (res.ok) {
     const models = (res.info && res.info.models || []).join(", ");
-    st.textContent = "✓ מחובר. מודלים: " + models; st.style.color = "var(--ok)";
+    setStatus(st, "✓ מחובר" + (models ? ". מודלים: " + models : ""), "ok");
   } else {
-    const e = (res.info && res.info.error) || "לא זמין";
-    st.textContent = "✗ " + e; st.style.color = "var(--danger)";
+    setStatus(st, "✗ " + ((res.info && res.info.error) || "לא זמין"), "bad");
   }
 }
 
@@ -490,7 +761,7 @@ async function checkUpdate(verbose) {
       el.textContent = `גרסה ${u.current} · ${u.error}`;
     } else if (u.available) {
       el.className = "ocr-status ok";
-      el.textContent = `יש ריליס חדש: ${u.latest} (מותקן: ${u.current}, ${kind})`;
+      el.textContent = `יש גרסה חדשה: ${u.latest} (מותקנת: ${u.current}, ${kind})`;
     } else {
       el.className = "ocr-status";
       el.textContent = `הגרסה ${u.current} עדכנית (${kind})`;
@@ -514,14 +785,14 @@ function showUpdateBanner(u) {
     document.body.appendChild(b);
   }
   b.innerHTML = `⬆️ <b>גרסה חדשה זמינה: ${escapeHtml(u.latest)}</b>
-    <span class="ub-cur">(מותקן: ${escapeHtml(u.current)})</span>
+    <span class="ub-cur">(מותקנת: ${escapeHtml(u.current)})</span>
     <button id="ub-go" class="btn btn-gold btn-sm">עדכן</button>
     <button id="ub-x" class="icon-btn">✕</button>`;
   $("#ub-go").onclick = applyUpdate;
   $("#ub-x").onclick = () => b.remove();
 }
 async function applyUpdate() {
-  if (jobInProgress()) { toast("יש עיבוד פעיל — סיים אותו לפני עדכון", "err"); return; }
+  if (BUSY) { toast("יש עיבוד פעיל — סיים אותו לפני עדכון", "err"); return; }
   const st = $("#upd-status");
   if (st) { st.className = "ocr-status"; st.textContent = "מעדכן…"; }
   toast("מבצע עדכון…");
@@ -541,14 +812,13 @@ async function applyUpdate() {
 
 // ---------- סגירת התוכנה ----------
 let QUIT_ARMED = false;
-function jobInProgress() {
-  return BUSY;
-}
 async function quitApp() {
-  // בזמן עיבוד — דורש לחיצה שנייה, כדי לא לאבד עבודה בטעות
-  if (jobInProgress() && !QUIT_ARMED) {
+  // בזמן עיבוד או סקירה פתוחה — דורש לחיצה שנייה, כדי לא לאבד עבודה בטעות
+  const inReview = $("#view-review").classList.contains("active");
+  if ((BUSY || inReview) && !QUIT_ARMED) {
     QUIT_ARMED = true;
-    toast("יש עיבוד פעיל — לחץ שוב על ✕ כדי לסגור בכל זאת", "err");
+    toast(BUSY ? "יש עיבוד פעיל — לחץ שוב על ✕ כדי לסגור בכל זאת"
+               : "הסקירה עוד לא נצרבה — לחץ שוב על ✕ כדי לסגור בכל זאת", "err");
     setTimeout(() => { QUIT_ARMED = false; }, 5000);
     return;
   }
@@ -558,33 +828,61 @@ async function quitApp() {
   window.close();
 }
 
-// ---------- wire ----------
+// ---------- חיבור אירועים ----------
 function init() {
   $("#btn-pick-files").onclick = () => pick("files");
   $("#btn-pick-folder").onclick = () => pick("folder");
+  $("#btn-clear-picked").onclick = () => { PICKED = []; renderPicked(); };
   $("#btn-run").onclick = runJob;
+  wireDrop();
+
+  $("#btn-err-back").onclick = () => {
+    if (RETURN_VIEW === "view-review" && DOCS.length) enterReview(); else show("view-intake");
+  };
+  $("#btn-err-settings").onclick = () => openSettings("tab-detect");
+
   $("#btn-refine").onclick = refine;
   $("#add-term").addEventListener("keydown", (e) => { if (e.key === "Enter") refine(); });
-  $("#btn-burn").onclick = burn;
-  $("#btn-cancel").onclick = () => show("view-intake");
-  $("#btn-new").onclick = () => { PICKED = []; DOCS = []; renderPicked(); $("#btn-run").disabled = true; show("view-intake"); };
-  $("#btn-open-pdf").onclick = () => RESULT_PDF && api("/api/open", { path: RESULT_PDF });
-  $("#btn-open-folder").onclick = () => RESULT_PDF && api("/api/open", { path: RESULT_PDF, reveal: true });
+  $$(".findings [data-act]").forEach((b) => b.onclick = () => setAll(b.dataset.act === "all"));
+  $("#btn-doc-ok").onclick = markReviewed;
+  $("#zoom-in").onclick = () => zoomBy(0.2);
+  $("#zoom-out").onclick = () => zoomBy(-0.2);
+  $("#zoom-fit").onclick = () => { ZOOM = 1; applyZoom(); };
+  $("#btn-burn").onclick = openConfirm;
+  $("#btn-cancel").onclick = cancelReview;
+  $("#confirm-check").onchange = () => { $("#btn-burn-go").disabled = !$("#confirm-check").checked; };
+  $("#btn-burn-go").onclick = burn;
+  $$("[data-close]").forEach((b) => b.onclick = () => $("#" + b.dataset.close).classList.add("hidden"));
+
+  $("#btn-new").onclick = () => {
+    PICKED = []; DOCS = []; EXCLUDED = new Set(); REVIEWED = new Set();
+    renderPicked(); show("view-intake");
+  };
+
   $("#gemma-badge").onclick = checkGemma;
-  $("#cfg-mode").onchange = toggleRemote;
-  $("#btn-settings").onclick = () => { loadConfig(); $("#settings-status").textContent = ""; $("#settings-modal").classList.remove("hidden"); };
+  $("#btn-settings").onclick = () => openSettings();
+  $$(".tab").forEach((t) => t.onclick = () => selectTab(t.dataset.tab));
+  $$("input[name=cfg-mode]").forEach((r) => r.onchange = toggleRemote);
+  $("#cfg-cloud").onchange = toggleCloud;
   $("#btn-close-settings").onclick = () => $("#settings-modal").classList.add("hidden");
+  $("#btn-cancel-settings").onclick = () => $("#settings-modal").classList.add("hidden");
   $("#btn-save-settings").onclick = saveConfig;
+  $("#btn-test").onclick = testConn;
   $("#btn-test-ocr").onclick = testOcrCloud;
   $("#btn-quit").onclick = quitApp;
   $("#btn-upd-check").onclick = () => checkUpdate(true);
   $("#btn-upd-apply").onclick = applyUpdate;
-  // בדיקת עדכון ברקע בעת הפעלה (אם מופעל בהגדרות)
-  fetch("/api/config").then((r) => r.json()).then((c) => {
-    if (c.update_check_on_start !== false) setTimeout(() => checkUpdate(false), 1500);
-  }).catch(() => {});
-  $("#btn-test").onclick = testConn;
-  wireResize();
-  checkGemma();
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") $$(".modal").forEach((m) => m.classList.add("hidden"));
+  });
+
+  setFlow("intake");
+  renderPicked();
+  loadCfgQuiet().then(() => {
+    checkGemma();
+    // בדיקת עדכון ברקע בעת הפעלה (אם מופעל בהגדרות)
+    if (CONFIG.update_check_on_start !== false) setTimeout(() => checkUpdate(false), 1500);
+  });
 }
 window.addEventListener("DOMContentLoaded", init);
