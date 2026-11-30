@@ -171,6 +171,19 @@ def save_client():
     return jsonify({"id": cid})
 
 
+@app.route("/api/clients/detect", methods=["POST"])
+def detect_client():
+    """מנתיבי המסמכים שנבחרו: מאתר את כרטיס התיק בתיקיית הלקוח.
+    מחזיר לקוח קיים תואם, או טיוטת כרטיס לאישור המשתמש (לא נשמרת אוטומטית)."""
+    for p in (request.get_json(force=True) or {}).get("paths") or []:
+        card, src = clients_mod.import_from_path(p)
+        if card:
+            cid = _store().find_match(card)
+            return jsonify({"found": True, "client_id": cid, "card": card,
+                            "source": os.path.basename(src)})
+    return jsonify({"found": False})
+
+
 @app.route("/api/clients/<client_id>", methods=["GET"])
 def get_client(client_id):
     rec = _store().get(client_id)

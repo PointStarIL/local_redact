@@ -83,7 +83,7 @@ async function pick(kind) {
   const res = kind === "folder"
     ? await window.pywebview.api.pick_folder()
     : await window.pywebview.api.pick_files();
-  if (res && res.length) { PICKED = res; renderPicked(); }
+  if (res && res.length) { PICKED = res; renderPicked(); detectClient(res); }
 }
 
 // ---------- run ----------
@@ -563,6 +563,7 @@ async function quitApp() {
 // ---------- כרטיסי לקוח ----------
 let CLIENT_ID = "";
 let EDITING_CLIENT = null;
+let EDITING_FOLDER = "";
 const CC_LIST = ["aliases", "addresses", "phones", "emails", "accounts", "case_numbers"];
 const CC_TEXT = ["full_name", "id_number", "birth_date"];
 
@@ -593,13 +594,15 @@ async function onClientChange() {
   sum.textContent = `${t.certain.length + t.ambiguous.length} פרטים מהכרטיס יושחרו בכל המסמכים של הלקוח.`;
 }
 function openClientModal(rec) {
-  EDITING_CLIENT = rec ? rec.id : null;
+  EDITING_CLIENT = rec ? (rec.id || null) : null;
   const card = rec ? rec.card : {};
+  EDITING_FOLDER = card.folder || "";
   CC_TEXT.forEach((k) => { $("#cc-" + k).value = card[k] || ""; });
   CC_LIST.forEach((k) => { $("#cc-" + k).value = (card[k] || []).join("\n"); });
   $("#cc-family").value = (card.family || []).map((m) => m.relation ? `${m.name}, ${m.relation}` : m.name).join("\n");
-  $("#client-modal-title").textContent = rec ? "עריכת כרטיס לקוח" : "לקוח חדש";
-  $("#btn-client-delete").classList.toggle("hidden", !rec);
+  $("#client-modal-title").textContent = EDITING_CLIENT ? "עריכת כרטיס לקוח"
+    : (rec && rec.source ? "לקוח חדש, מולא מכרטיס התיק. בדוק ואשר" : "לקוח חדש");
+  $("#btn-client-delete").classList.toggle("hidden", !EDITING_CLIENT);
   const docs = (rec && rec.documents) || [];
   $("#client-docs").textContent = docs.length ? `${docs.length} מסמכים משויכים ללקוח.` : "";
   $("#client-modal").classList.remove("hidden");
@@ -609,6 +612,7 @@ function readClientForm() {
   const card = {};
   CC_TEXT.forEach((k) => { card[k] = $("#cc-" + k).value.trim(); });
   CC_LIST.forEach((k) => { card[k] = $("#cc-" + k).value.split("\n").map((x) => x.trim()).filter(Boolean); });
+  card.folder = EDITING_FOLDER;
   card.family = $("#cc-family").value.split("\n").map((x) => x.trim()).filter(Boolean).map((line) => {
     const i = line.lastIndexOf(",");
     return i > 0 ? { name: line.slice(0, i).trim(), relation: line.slice(i + 1).trim() } : { name: line };
@@ -637,6 +641,17 @@ async function deleteClient() {
   $("#client-modal").classList.add("hidden");
   toast("הלקוח נמחק");
   loadClients("");
+}
+async function detectClient(paths) {
+  const res = await api("/api/clients/detect", { paths });
+  if (!res.found) return;
+  if (res.client_id) {
+    await loadClients(res.client_id);
+    toast("זוהה לקוח קיים מתיקיית הלקוח", "ok");
+  } else {
+    openClientModal({ card: res.card, source: res.source });
+    toast("נמצא כרטיס התיק. בדוק את הפרטים ושמור", "ok");
+  }
 }
 function wireClients() {
   $("#client-select").onchange = onClientChange;

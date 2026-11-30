@@ -93,8 +93,66 @@ def test_server():
     assert app.delete(f"/api/clients/{cid}").get_json()["ok"]
 
 
+# כרטיס תיק בדוי, במבנה של כרטיסי התיק במשרד
+FAKE_CARD_MD = """# רותם בן-דוד - 77
+
+נפתח: 2026-01-05 | עודכן: 2026-11-20
+
+הכרטיס מסכם את החומר שהתקבל עד 20.11.26.
+
+## פרטי התיק
+- מקור התיק: הסיוע המשפטי מחוז דמה; מספר תיק סיוע 1234567; כתב מינוי מיום 5.1.26
+- עו"ד מטפל בסיוע: עו"ד נועה פלד. החתומה על המינוי: עו"ד נועה פלד
+- מספר תיק פנימי: 77
+- מספר תיק בבית הדין: ב"ל 11111-02-26 (בן-דוד נ' המוסד)
+- מספר תיק בביטוח לאומי: טרם ידוע
+- סניף: חולון
+- עורך הדין המטפל במשרד: טרם ידוע
+- הלקוחה: רותם בן-דוד, ת"ז 000000018
+- טלפון: 050-0000001
+- דואר אלקטרוני: rotem.fake@example.com
+- כתובת: הזית 4, דירה 2, עיר-דמה, מיקוד 1234567
+
+## מועדים קריטיים
+- מועד דיון: 1.3.27 לפני כב' השופטת דמה כהן
+
+## משימות פתוחות
+- לבקש חוות דעת מד"ר אבי רופא
+"""
+
+
+def test_case_card():
+    root = os.path.join(TMP, "לקוחות", "רותם בן-דוד - 77")
+    os.makedirs(os.path.join(root, "00_ריכוז"))
+    os.makedirs(os.path.join(root, "03_כתבי טענות"))
+    with open(os.path.join(root, "00_ריכוז", "כרטיס התיק.md"), "w", encoding="utf-8") as f:
+        f.write(FAKE_CARD_MD)
+    doc = os.path.join(root, "03_כתבי טענות", "ערעור.pdf")
+    open(doc, "wb").close()
+
+    card, src = cl.import_from_path(doc)            # מסמך בתוך תת-תיקייה
+    assert src.endswith("כרטיס התיק.md")
+    assert card["full_name"] == "רותם בן-דוד" and card["id_number"] == "000000018"
+    assert card["phones"] == ["050-0000001"] and card["emails"] == ["rotem.fake@example.com"]
+    assert card["addresses"] == ["הזית 4, דירה 2, עיר-דמה, מיקוד 1234567"]
+    assert card["case_numbers"] == ["77", 'ב"ל 11111-02-26']
+    assert card["folder"] == root
+    terms = cl.client_terms(card)
+    allt = " | ".join(terms["certain"] + terms["ambiguous"])
+    for other in ["נועה", "פלד", "חולון", "אבי", "רופא", "דמה כהן"]:   # צדדים אחרים לא נכנסים
+        assert other not in allt, other
+    assert "הזית 4" in terms["certain"] and "1234567" in terms["certain"]
+
+    # זיהוי לקוח קיים לפי התיקייה
+    st = cl.ClientStore(os.path.join(TMP, "s3"))
+    cid = st.save(card)
+    assert st.find_match(card) == cid
+    assert cl.import_from_path(os.path.join(TMP, "אחר")) == (None, None)
+
+
 if __name__ == "__main__":
     test_store()
     test_terms()
     test_server()
+    test_case_card()
     print("OK — כרטיס לקוח: אחסון מוצפן, כתיבים שונים, ו-API.")

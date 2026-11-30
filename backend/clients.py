@@ -38,6 +38,7 @@ CARD_FIELDS = {
     "family": list,          # [{"name": "הדס שקד", "relation": "אשתו"}]
     "case_numbers": list,    # לשיוך בלבד, לא להשחרה
     "notes": str,
+    "folder": str,           # תיקיית הלקוח במחשב (לזיהוי אוטומטי), לא מושחר
 }
 
 _PREFIXES = "והבלמשכ"
@@ -153,6 +154,20 @@ class ClientStore:
                         "case_numbers": card.get("case_numbers") or [],
                         "documents": counts.get(cid, 0), "updated": updated})
         return out
+
+    def find_match(self, card):
+        """לקוח קיים שתואם לכרטיס: אותה תיקייה, אותה ת"ז, או אותו שם מלא."""
+        card = normalize_card(card)
+        with self._conn() as c:
+            rows = c.execute("SELECT id, blob FROM clients").fetchall()
+        for key in ("folder", "id_number", "full_name"):
+            want = card.get(key)
+            if not want:
+                continue
+            for cid, blob in rows:
+                if self._dec(blob, cid).get(key) == want:
+                    return cid
+        return None
 
     def delete(self, client_id):
         with self._lock, self._conn() as c:
@@ -298,6 +313,13 @@ def client_terms(card):
         certain.add(e)
     for a in card["addresses"]:
         certain.add(a)
+        # "הרימון 9, דירה 3, באר שבע, מיקוד 8400000" -> גם "הרימון 9" לבד
+        first = a.split(",")[0].strip()
+        if first != a and re.search(r"\d", first) and len(first.split()) >= 2:
+            certain.add(first)
+        m = re.search(r"מיקוד\s*(\d{5,7})", a)
+        if m:
+            certain.add(m.group(1))
     for a in card["accounts"]:
         certain.add(a)
         d = _digits(a)
@@ -311,3 +333,90 @@ def client_terms(card):
 def terms_text(card):
     t = client_terms(card)
     return "\n".join(t["certain"] + t["ambiguous"])
+
+
+# ---------- ייבוא מכרטיס התיק (תיקיית הלקוח) ----------
+CASE_CARD_NAME = "כרטיס התיק.md"
+_FIELD_RE = re.compile(r"^\s*[-*]\s*([^:]{1,40}):\s*(.*)$")
+
+
+def find_case_card(path, max_up=5):
+    """מחפש את כרטיס התיק מנתיב של קובץ או תיקייה: בתיקייה עצמה, בתת-תיקייה שבשמה
+    'ריכוז', ובתיקיות שמעליה (עד max_up רמות). מחזיר נתיב או None."""
+    cur = os.path.abspath(path)
+    if os.path.isfile(cur):
+        cur = os.path.dirname(cur)
+    for _ in range(max_up + 1):
+        direct = os.path.join(cur, CASE_CARD_NAME)
+        if os.path.isfile(direct):
+            return direct
+        try:
+            subs = sorted(os.listdir(cur))
+        except OSError:
+            subs = []
+        for d in subs:
+            if "ריכוז" in d and os.path.isdir(os.path.join(cur, d)):
+                cand = os.path.join(cur, d, CASE_CARD_NAME)
+                if os.path.isfile(cand):
+                    return cand
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return None
+
+
+def parse_case_card(text):
+    """מחלץ מכרטיס התיק רק את פרטי הלקוח/ה ומספרי התיק.
+    שדות של צדדים אחרים (עו"ד, סניף, שופטים, רופאים) לא נקראים בכלל.
+    מבנה: '# <שם> - <מספר פנימי>', ובפרק '## פרטי התיק' שורות '- <תווית>: <ערך>'."""
+    card = {"full_name": "", "id_number": "", "phones": [], "emails": [],
+            "addresses": [], "case_numbers": []}
+    section = ""
+    header_name = ""
+    for line in (text or "").splitlines():
+        if line.startswith("# ") and not header_name:
+            header_name = re.split(r"\s+[-–]\s+", line[2:].strip())[0].strip()
+            continue
+        if line.startswith("## "):
+            section = line[3:].strip()
+            continue
+        if "פרטי התיק" not in section:
+            continue
+        m = _FIELD_RE.match(line)
+        if not m:
+            continue
+        label, value = m.group(1).strip(), m.group(2).strip()
+        if label in ("הלקוחה", "הלקוח"):
+            name, _, rest = value.partition(",")
+            card["full_name"] = name.strip()
+            idm = re.search(r"\b(\d{5,9})\b", rest)
+            if idm:
+                card["id_number"] = idm.group(1)
+        elif label.startswith("טלפון"):
+            card["phones"] += [x.strip() for x in re.split(r"[;,/]", value) if re.search(r"\d{6}", re.sub(r"\D", "", x))]
+        elif label in ("דואר אלקטרוני", 'דוא"ל', "מייל", "אימייל"):
+            card["emails"] += re.findall(r"[\w.+-]+@[\w.-]+\.\w+", value)
+        elif label == "כתובת":
+            if value and "טרם" not in value:
+                card["addresses"].append(value)
+        elif label.startswith("מספר תיק"):
+            num = re.sub(r"\(.*?\)", "", value).strip()
+            if num and re.search(r"\d", num):
+                card["case_numbers"].append(num)
+    if not card["full_name"]:
+        card["full_name"] = header_name
+    return normalize_card(card)
+
+
+def import_from_path(path):
+    """מנתיב של מסמך/תיקייה: מאתר את כרטיס התיק ומחזיר (card, card_path) או (None, None)."""
+    cp = find_case_card(path)
+    if not cp:
+        return None, None
+    with open(cp, encoding="utf-8-sig") as f:
+        card = parse_case_card(f.read())
+    folder = os.path.dirname(os.path.dirname(cp)) if "ריכוז" in os.path.basename(os.path.dirname(cp)) \
+        else os.path.dirname(cp)
+    card["folder"] = folder
+    return (card if card["full_name"] else None), cp
