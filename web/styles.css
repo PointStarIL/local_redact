@@ -120,6 +120,9 @@ textarea:focus,input:focus{outline:none;border-color:var(--gold)}
 .draw-layer{position:absolute;inset:0;cursor:crosshair}
 .ov{position:absolute;pointer-events:none;box-sizing:border-box;border-radius:2px}
 .ov.det{background:rgba(196,64,58,.30);border:1px solid rgba(196,64,58,.95)}
+.ov.det.st-review{background:rgba(222,150,40,.30);border:1.5px dashed rgba(232,160,48,.98)}
+.ov.off{background:transparent !important;border:1.5px dashed rgba(120,120,120,.85) !important;box-shadow:none}
+.ov.off .ov-x{display:none}
 .ov.man{background:rgba(180,140,59,.34);border:1.5px solid var(--gold-hi);
   box-shadow:0 0 0 1px rgba(0,0,0,.25)}
 .sel-rect{position:absolute;border:1.5px dashed var(--gold-hi);
@@ -218,3 +221,15 @@ textarea:focus,input:focus{outline:none;border-color:var(--gold)}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .field input,.client-pick select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border2);
   border-radius:var(--radius-sm);padding:8px 10px;font:inherit}
+
+/* ---------- מצב המלבנים בחלון האישור ---------- */
+.st-section{margin-bottom:10px;border-radius:8px;padding:4px 2px}
+.st-h{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px;padding:6px 6px 0}
+.st-n{margin-inline-start:auto;font-size:11px;color:var(--faint);font-weight:600}
+.st-hint{font-size:11.5px;color:var(--faint);padding:2px 6px 4px}
+.st-dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+.st-certain .st-dot{background:rgba(196,64,58,.9)}
+.st-review .st-dot{background:transparent;border:1.5px dashed rgb(232,160,48)}
+.st-review .st-h{color:rgb(232,170,70)}
+.st-suggested .st-dot{background:transparent;border:1.5px dashed #888}
+.st-suggested .st-h{color:var(--muted)}

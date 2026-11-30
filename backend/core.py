@@ -317,7 +317,7 @@ def _intake(job, paths):
     return n
 
 
-def run_pipeline(job, paths, cfg, names_text="", allowlist_text=""):
+def run_pipeline(job, paths, cfg, names_text="", allowlist_text="", client_payload=None):
     """OCR -> detect -> map -> review (בלי צריבה). רץ ב-thread נפרד."""
     def worker():
         try:
@@ -341,6 +341,7 @@ def run_pipeline(job, paths, cfg, names_text="", allowlist_text=""):
 
             names_file = _write_terms(job, "names.txt", names_text)
             allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
+            client_file = _write_client(job, client_payload)
 
             job.set_stage("detect", "זיהוי ישויות בשרת מרוחק" if is_remote(cfg) else "זיהוי ישויות מול Gemma")
             cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
@@ -348,6 +349,8 @@ def run_pipeline(job, paths, cfg, names_text="", allowlist_text=""):
                 cmd += ["--names", names_file]
             if allow_file:
                 cmd += ["--allowlist", allow_file]
+            if client_file:
+                cmd += ["--client", client_file]
             rc = _stream(job, cmd, env, REDACT_DIR)
             if rc != 0:
                 raise RuntimeError("שלב הזיהוי/המיפוי נכשל.")
@@ -367,7 +370,7 @@ def run_pipeline(job, paths, cfg, names_text="", allowlist_text=""):
     job._thread.start()
 
 
-def refine(job, cfg, names_text="", allowlist_text=""):
+def refine(job, cfg, names_text="", allowlist_text="", client_payload=None):
     """הרצה חוזרת של הזיהוי עם מונחים מעודכנים (הוספה/allowlist), בלי OCR מחדש."""
     def worker():
         try:
@@ -378,12 +381,15 @@ def refine(job, cfg, names_text="", allowlist_text=""):
             env = _engine_env(cfg)
             names_file = _write_terms(job, "names.txt", names_text)
             allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
+            client_file = _write_client(job, client_payload)
             job.set_stage("detect", "עדכון זיהוי בשרת מרוחק" if is_remote(cfg) else "עדכון זיהוי מול Gemma")
             cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
             if names_file:
                 cmd += ["--names", names_file]
             if allow_file:
                 cmd += ["--allowlist", allow_file]
+            if client_file:
+                cmd += ["--client", client_file]
             rc = _stream(job, cmd, env, REDACT_DIR)
             if rc != 0:
                 raise RuntimeError("עדכון הזיהוי נכשל.")
@@ -461,6 +467,18 @@ def _run_verify(job, env):
     v.setdefault("total_residuals",
                  sum(len(d.get("residuals", [])) for d in v.get("documents", [])))
     return v
+
+
+def _write_client(job, payload):
+    """client.json בתיקיית המשימה (מקומי, נמחק עם המשימה). None אם לא נבחר לקוח."""
+    path = os.path.join(job.dir, "client.json")
+    if not payload or not payload.get("entries"):
+        if os.path.isfile(path):
+            os.remove(path)
+        return None
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False)
+    return path
 
 
 def _write_terms(job, name, text):
@@ -583,6 +601,8 @@ def _collect_preview(job):
                     "left": b.get("left", 0), "top": b.get("top", 0),
                     "width": b.get("width", 0), "height": b.get("height", 0),
                     "manual": False,
+                    "status": b.get("status", "review"), "source": b.get("source", ""),
+                    "ctx": b.get("ctx", []),
                 })
         for mb in manual.get(key, []):
             boxes.append({
@@ -633,6 +653,8 @@ def _finalize_plan(job, excluded_ids):
         for pnum, blist in pages.items():
             kept = [b for i, b in enumerate(blist)
                     if f"D:{key}:{pnum}:{i}" not in excluded]
+            for b in kept:          # מה שנשאר מסומן אושר על ידי המשתמש — כולל הצעות שסימן
+                b.pop("status", None)
             if kept:
                 new_pages[pnum] = kept
         for mb in manual.get(key, []):

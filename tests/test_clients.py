@@ -86,8 +86,13 @@ def test_server():
     assert lst[0]["full_name"] == "אלון שקד"
     rec = app.get(f"/api/clients/{cid}").get_json()
     assert "031258742" in rec["terms"]["certain"]
-    text = server._with_client_terms(rec, "מונח ידני")
-    assert "אלון שקד" in text and text.endswith("מונח ידני")
+    payload = server._client_payload(cid)
+    texts = {e["text"]: e for e in payload["entries"]}
+    assert texts["אלון שקד"]["tag"] == "[שם הלקוח]" and texts["אלון שקד"]["certain"]
+    assert texts["הדס שקד"]["tag"] == "[שם אשתו]"
+    assert not texts["אלון"]["certain"] and texts["031258742"]["category"] == "ISRAELI_ID"
+    server._store().add_public("*6050")
+    assert "*6050" in server._with_public("04-1")
     assert app.post("/api/clients", json={"card": {}}).status_code == 400
     assert app.post("/api/job", json={"paths": ["x.pdf"], "client_id": "nope"}).status_code == 404
     assert app.delete(f"/api/clients/{cid}").get_json()["ok"]

@@ -8,6 +8,13 @@
  "client_names": [
   "שחר טל"
  ],
+ "client_card": {
+  "full_name": "שחר טל",
+  "id_number": "315784207",
+  "addresses": [
+   "השקמה 5, כפר סבא"
+  ]
+ },
  "pages": 2,
  "entities": [
   {

@@ -36,6 +36,7 @@ CARD_FIELDS = {
     "emails": list,
     "accounts": list,        # חשבון בנק / IBAN / כרטיס אשראי / רכב
     "family": list,          # [{"name": "הדס שקד", "relation": "אשתו"}]
+    "employers": list,       # מעסיק / חברה שמזהים את הלקוח
     "case_numbers": list,    # לשיוך בלבד, לא להשחרה
     "notes": str,
     "folder": str,           # תיקיית הלקוח במחשב (לזיהוי אוטומטי), לא מושחר
@@ -104,6 +105,9 @@ class ClientStore:
                       "id TEXT PRIMARY KEY, created REAL, updated REAL, blob BLOB)")
             c.execute("CREATE TABLE IF NOT EXISTS documents ("
                       "client_id TEXT, added REAL, blob BLOB)")
+            # זיכרון תיקונים: kind=keep (ללקוח) / public (טלפון/דוא"ל ציבורי, לכל הלקוחות)
+            c.execute("CREATE TABLE IF NOT EXISTS learned ("
+                      "client_id TEXT, kind TEXT, added REAL, blob BLOB)")
 
     def _conn(self):
         return sqlite3.connect(self.db_path)
@@ -155,6 +159,49 @@ class ClientStore:
                         "documents": counts.get(cid, 0), "updated": updated})
         return out
 
+    # --- זיכרון תיקונים ---
+    _PUBLIC_AAD = "public"
+
+    def add_keep_rule(self, client_id, value, ctx):
+        """המשתמש ביטל השחרה של value בהקשר ctx — בפעם הבאה זו תהיה הצעה בלבד."""
+        value = (value or "").strip()
+        if not value:
+            return
+        rule = {"value": value, "ctx": sorted(set(ctx or []))}
+        if rule in self.keep_rules(client_id):
+            return
+        with self._lock, self._conn() as c:
+            c.execute("INSERT INTO learned VALUES (?,?,?,?)",
+                      (client_id, "keep", time.time(), self._enc(rule, client_id)))
+
+    def keep_rules(self, client_id):
+        with self._conn() as c:
+            rows = c.execute("SELECT blob FROM learned WHERE client_id=? AND kind='keep'",
+                             (client_id,)).fetchall()
+        return [self._dec(b, client_id) for (b,) in rows]
+
+    def add_public(self, value):
+        """טלפון/דוא"ל שהמשתמש קבע שאינו של לקוח (מוקד, בית חולים) — לא יושחר בשום תיק."""
+        value = (value or "").strip()
+        if not value or value in self.public_values():
+            return
+        with self._lock, self._conn() as c:
+            c.execute("INSERT INTO learned VALUES (?,?,?,?)",
+                      ("", "public", time.time(), self._enc({"value": value}, self._PUBLIC_AAD)))
+
+    def public_values(self):
+        with self._conn() as c:
+            rows = c.execute("SELECT blob FROM learned WHERE kind='public'").fetchall()
+        return [self._dec(b, self._PUBLIC_AAD)["value"] for (b,) in rows]
+
+    def remove_public(self, value):
+        with self._conn() as c:
+            rows = c.execute("SELECT rowid, blob FROM learned WHERE kind='public'").fetchall()
+        with self._lock, self._conn() as c:
+            for rid, b in rows:
+                if self._dec(b, self._PUBLIC_AAD)["value"] == value:
+                    c.execute("DELETE FROM learned WHERE rowid=?", (rid,))
+
     def find_match(self, card):
         """לקוח קיים שתואם לכרטיס: אותה תיקייה, אותה ת"ז, או אותו שם מלא."""
         card = normalize_card(card)
@@ -172,6 +219,7 @@ class ClientStore:
     def delete(self, client_id):
         with self._lock, self._conn() as c:
             c.execute("DELETE FROM documents WHERE client_id=?", (client_id,))
+            c.execute("DELETE FROM learned WHERE client_id=?", (client_id,))
             n = c.execute("DELETE FROM clients WHERE id=?", (client_id,)).rowcount
         return n > 0
 
@@ -277,57 +325,86 @@ def _name_parts(name):
     return [p for p in re.split(r"[\s\-־]+", name) if len(p) >= 2]
 
 
-def client_terms(card):
-    """מונחים להשחרה מהכרטיס. מחזיר dict:
-       certain   — רב-מיליים, מספרים, דוא"ל: מושחרים בכל מופע.
-       ambiguous — שם פרטי / משפחה בודד: עשוי להיות גם מילה רגילה (שחר, גפן, אלון).
-    כרגע שתי הקבוצות נכנסות לרשימת השמות (עדיף להסתיר יותר); בשלב הבא
-    ambiguous יישלחו למודל להכרעה לפי ההקשר."""
-    card = normalize_card(card)
-    certain, ambiguous = set(), set()
+def _relation_tag(rel):
+    rel = re.sub(r"[^א-ת ]", "", rel or "").strip()
+    return f"[שם {rel}]" if rel else "[שם בן משפחה]"
 
-    def add_name(n):
+
+def card_entries(card):
+    """כל מה שנגזר מהכרטיס, עם קטגוריה ותגית חיטוי:
+       {"text", "category", "tag", "certain"}.
+    certain=True  — רב-מילי / מספר / דוא"ל: מושחר בכל מופע, ומוחלף בתגית לפני שליחה.
+    certain=False — שם פרטי או משפחה בודד (שחר, גפן, אלון): עשוי להיות מילה רגילה,
+                    ולכן המודל מכריע לפי ההקשר בכל מופע (או, בלי מודל, מושחר בכל מקום)."""
+    card = normalize_card(card)
+    out = {}
+
+    def put(text, category, tag, certain):
+        text = (text or "").strip()
+        if len(text) < 2:
+            return
+        prev = out.get(text)
+        if prev and prev["certain"] and not certain:
+            return
+        out[text] = {"text": text, "category": category, "tag": tag, "certain": certain}
+
+    def add_name(n, tag):
         n = n.strip()
         if not n:
             return
         parts = _name_parts(n)
         if len(parts) >= 2 or re.search(r"[\-־]", n):
-            certain.add(n)
-        for p in parts:
-            ambiguous.add(p)
+            put(n, "NAME", tag, True)
+        for part in parts:
+            put(part, "NAME", None, False)
         if len(parts) == 1:
-            ambiguous.add(n)
+            put(n, "NAME", None, False)
 
-    add_name(card["full_name"])
+    add_name(card["full_name"], "[שם הלקוח]")
     for a in card["aliases"]:
-        add_name(a)
+        add_name(a, "[שם הלקוח]")
     for m in card["family"]:
-        add_name(m["name"])
+        add_name(m["name"], _relation_tag(m.get("relation")))
+    for e in card.get("employers") or []:
+        put(e, "EMPLOYER", "[מעסיק הלקוח]", True)
     if card["id_number"]:
-        certain.update(id_variants(card["id_number"]))
+        for v in id_variants(card["id_number"]):
+            put(v, "ISRAELI_ID", '[ת"ז הלקוח]', True)
     if card["birth_date"]:
-        certain.update(date_variants(card["birth_date"]))
-    for p in card["phones"]:
-        certain.update(phone_variants(p))
+        for v in date_variants(card["birth_date"]):
+            put(v, "DATE", "[תאריך לידה]", True)
+    for ph in card["phones"]:
+        for v in phone_variants(ph):
+            put(v, "PHONE", "[טלפון הלקוח]", True)
     for e in card["emails"]:
-        certain.add(e)
+        put(e, "EMAIL", '[דוא"ל הלקוח]', True)
     for a in card["addresses"]:
-        certain.add(a)
+        put(a, "ADDRESS", "[כתובת הלקוח]", True)
         # "הרימון 9, דירה 3, באר שבע, מיקוד 8400000" -> גם "הרימון 9" לבד
         first = a.split(",")[0].strip()
         if first != a and re.search(r"\d", first) and len(first.split()) >= 2:
-            certain.add(first)
+            put(first, "ADDRESS", "[כתובת הלקוח]", True)
         m = re.search(r"מיקוד\s*(\d{5,7})", a)
         if m:
-            certain.add(m.group(1))
+            put(m.group(1), "ADDRESS", "[כתובת הלקוח]", True)
     for a in card["accounts"]:
-        certain.add(a)
+        put(a, "ACCOUNT", "[חשבון הלקוח]", True)
         d = _digits(a)
         if len(d) >= 6 and d != a:
-            certain.add(d)
-    ambiguous -= certain
-    return {"certain": sorted(certain, key=len, reverse=True),
-            "ambiguous": sorted(ambiguous, key=len, reverse=True)}
+            put(d, "ACCOUNT", "[חשבון הלקוח]", True)
+    return sorted(out.values(), key=lambda e: -len(e["text"]))
+
+
+def client_terms(card):
+    """תאימות: {"certain": [...], "ambiguous": [...]} — הטקסטים בלבד."""
+    ents = card_entries(card)
+    return {"certain": [e["text"] for e in ents if e["certain"]],
+            "ambiguous": [e["text"] for e in ents if not e["certain"]]}
+
+
+def engine_payload(card, keep_rules=None):
+    """client.json למנוע ההשחרה (נשאר מקומי, בתיקיית המשימה)."""
+    return {"entries": card_entries(card), "keep_rules": keep_rules or []}
 
 
 def terms_text(card):
@@ -420,3 +497,57 @@ def import_from_path(path):
         else os.path.dirname(cp)
     card["folder"] = folder
     return (card if card["full_name"] else None), cp
+
+
+def learn_from_review(store, client_id, boxes, excluded_ids):
+    """לומד מההחלטות בחלון האישור. boxes: המלבנים שהוצגו (עם id, status, category, value, ctx).
+    - מלבן שהמערכת סימנה והמשתמש ביטל: טלפון/דוא"ל -> רשימה ציבורית; אחר -> כלל "לא להשחיר
+      בהקשר הזה" ללקוח.
+    - הצעה (טלפון/דוא"ל שלא בכרטיס) שהמשתמש סימן -> נוסף לכרטיס הלקוח.
+    מחזיר ספירה של מה שנלמד."""
+    excluded = set(excluded_ids or [])
+    learned = {"public": 0, "keep": 0, "card": 0}
+    card_add = {"phones": [], "emails": []}
+    for b in boxes or []:
+        if b.get("manual"):
+            continue
+        cat, val, st = b.get("category", ""), (b.get("value") or "").strip(), b.get("status")
+        if not val:
+            continue
+        if b["id"] in excluded and st != "suggested":
+            if cat in ("PHONE", "FAX", "EMAIL", "WEBSITE"):
+                store.add_public(val)
+                learned["public"] += 1
+            elif client_id:
+                store.add_keep_rule(client_id, val, b.get("ctx"))
+                learned["keep"] += 1
+        elif b["id"] not in excluded and st == "suggested" and client_id:
+            if cat in ("PHONE", "FAX"):
+                card_add["phones"].append(val)
+            elif cat == "EMAIL":
+                card_add["emails"].append(val)
+    if client_id and (card_add["phones"] or card_add["emails"]):
+        rec = store.get(client_id)
+        if rec:
+            card = rec["card"]
+            for k, vals in card_add.items():
+                for v in vals:
+                    if v not in card[k]:
+                        card[k].append(v)
+                        learned["card"] += 1
+            store.save(card, client_id)
+    return learned
+
+
+def add_alias(store, client_id, term):
+    """מונח שהמשתמש הוסיף ידנית בסקירה נשמר בכרטיס, כדי שלא יצטרך להוסיף אותו שוב."""
+    rec = store.get(client_id) if client_id else None
+    term = (term or "").strip()
+    if not rec or not term:
+        return False
+    card = rec["card"]
+    if term in card["aliases"] or term == card["full_name"]:
+        return False
+    card["aliases"].append(term)
+    store.save(card, client_id)
+    return True

@@ -180,14 +180,14 @@ function layoutPage(pw, doc) {
   const block = pw.closest(".doc-block");
   doc.boxes.filter((b) => b.page === pnum).forEach((b) => {
     const ov = document.createElement("div");
-    ov.className = "ov " + (b.manual ? "man" : "det");
+    ov.className = "ov " + (b.manual ? "man" : "det st-" + (b.status || "review"));
     ov.dataset.id = b.id;
     ov.style.left = (b.left / w * 100) + "%";
     ov.style.top = (b.top / h * 100) + "%";
     ov.style.width = (b.width / w * 100) + "%";
     ov.style.height = (b.height / h * 100) + "%";
     const cb = block.querySelector(`.box-item input[data-id="${CSS.escape(b.id)}"]`);
-    if (cb && !cb.checked) ov.style.display = "none";
+    if (cb && !cb.checked) ov.classList.add("off");
     const x = document.createElement("div");
     x.className = "ov-x";
     x.textContent = "×";
@@ -215,17 +215,30 @@ function renderBoxList(block, doc) {
     el.innerHTML = '<div class="empty">לא זוהו פרטים. אם צריך — סמן ידנית על העמוד.</div>';
     return;
   }
-  const groups = {};
-  doc.boxes.forEach((b) => { (groups[b.category] = groups[b.category] || []).push(b); });
+  const SECTIONS = [
+    ["certain", "ודאי", "מכרטיס הלקוח או ממה שהזנת. יושחר."],
+    ["review", "לבדיקה", "המערכת מצאה, אבל זה לא בכרטיס. יושחר אם לא תבטל."],
+    ["suggested", "הצעות", "כנראה לא של הלקוח (גוף ציבורי, מילה רגילה, או מה שביטלת בעבר). לא יושחר אלא אם תסמן."],
+  ];
+  const statusOf = (b) => (b.manual ? "certain" : (b.status || "review"));
   let html = `<div class="boxlist-head">
       <button class="mini" data-act="all">סמן הכל</button>
       <button class="mini" data-act="none">נקה הכל</button></div>`;
-  for (const cat of Object.keys(groups)) {
-    html += `<div class="cat-group"><div class="cat-h">${catHe(cat)}</div>`;
-    html += groups[cat].map((b) =>
-      `<label class="box-item"><input type="checkbox" checked data-id="${b.id}">
-        <span class="val">${escapeHtml(b.value) || "—"}</span>
-        <span class="pg">עמ' ${b.page}</span></label>`).join("");
+  for (const [st, title, hint] of SECTIONS) {
+    const list = doc.boxes.filter((b) => statusOf(b) === st);
+    if (!list.length) continue;
+    html += `<div class="st-section st-${st}"><div class="st-h"><span class="st-dot"></span>${title}
+      <span class="st-n">${list.length}</span></div><div class="st-hint">${hint}</div>`;
+    const groups = {};
+    list.forEach((b) => { (groups[b.category] = groups[b.category] || []).push(b); });
+    for (const cat of Object.keys(groups)) {
+      html += `<div class="cat-group"><div class="cat-h">${catHe(cat)}</div>`;
+      html += groups[cat].map((b) =>
+        `<label class="box-item"><input type="checkbox" ${st === "suggested" ? "" : "checked"} data-id="${b.id}">
+          <span class="val">${escapeHtml(b.value) || "—"}</span>
+          <span class="pg">עמ' ${b.page}</span></label>`).join("");
+      html += `</div>`;
+    }
     html += `</div>`;
   }
   el.innerHTML = html;
@@ -234,7 +247,7 @@ function renderBoxList(block, doc) {
   el.querySelectorAll("input[type=checkbox]").forEach((cb) => {
     cb.addEventListener("change", () => {
       const ov = block.querySelector(`.ov[data-id="${CSS.escape(cb.dataset.id)}"]`);
-      if (ov) ov.style.display = cb.checked ? "" : "none";
+      if (ov) ov.classList.toggle("off", !cb.checked);
     });
   });
 }
@@ -309,7 +322,7 @@ async function refine() {
   $("#add-term").value = "";
   $("#log").innerHTML = ""; resetStepper(); show("view-progress");
   await api("/api/refine", {
-    job_id: JOB, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(),
+    job_id: JOB, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(), added_term: term,
   });
   listen(JOB, progressHandlers(() => { renderReview(); show("view-review"); }));
 }
