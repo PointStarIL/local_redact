@@ -1,0 +1,39 @@
+# -*- coding: utf-8 -*-
+"""בדיקות לגשר ה-stdio שאפליקציית Claude מפעילה (backend/bridge.py)."""
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BRIDGE = os.path.join(ROOT, "backend", "bridge.py")
+
+
+def _talk(lines, tmp_path):
+    env = dict(os.environ, APPDATA=str(tmp_path), PYTHONIOENCODING="utf-8")
+    p = subprocess.run([sys.executable, "-u", BRIDGE, ROOT], input="\n".join(lines) + "\n",
+                       capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
+    return [json.loads(l) for l in p.stdout.splitlines() if l.strip()]
+
+
+def test_hello_and_errors(tmp_path):
+    out = _talk(['{"id":1,"cmd":"hello"}', '{"id":2,"cmd":"nope"}',
+                 '{"id":3,"cmd":"job_start","paths":["/no/such.pdf"]}', 'not json'], tmp_path)
+    assert out[0]["event"] == "ready"
+    by_id = {m.get("id"): m for m in out[1:]}
+    assert by_id[1]["ok"] and by_id[1]["result"]["bridge"] == 1
+    assert by_id[1]["result"]["appdata"].startswith(str(tmp_path))
+    assert not by_id[2]["ok"]
+    assert not by_id[3]["ok"] and by_id[3]["kind"] == "FileNotFoundError"
+    assert any(m.get("ok") is False and "id" not in m for m in out)  # שורה לא תקינה
+
+
+def test_bridge_copied_outside_install(tmp_path):
+    """האפליקציה מעתיקה את הגשר ל-%APPDATA%\\MarcusRedact\\bridge ומעבירה את תיקיית ההתקנה."""
+    dst = tmp_path / "bridge.py"
+    dst.write_text(open(BRIDGE, encoding="utf-8").read(), encoding="utf-8")
+    env = dict(os.environ, APPDATA=str(tmp_path), PYTHONIOENCODING="utf-8")
+    p = subprocess.run([sys.executable, "-u", str(dst), ROOT], input='{"id":1,"cmd":"hello"}\n',
+                       capture_output=True, text=True, encoding="utf-8", env=env, timeout=60, cwd=str(tmp_path))
+    res = [json.loads(l) for l in p.stdout.splitlines() if l.strip()][1]
+    assert res["ok"] and os.path.samefile(res["result"]["app_dir"], ROOT)
