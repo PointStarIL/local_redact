@@ -129,11 +129,18 @@ def similar(a, b):
 def find_entity_boxes(entity_text, lines, threshold=0.82):
     """מאתר את מיקומי המילים של מחרוזת ישות בתוך שורות עמוד.
     מחזיר רשימת תיבות (left,top,width,height). סובלני לשגיאות OCR ולריבוי מילים."""
+    return [_bbox(lines[li][i:j + 1])
+            for li, i, j in find_entity_spans(entity_text, lines, threshold)]
+
+
+def find_entity_spans(entity_text, lines, threshold=0.82):
+    """כמו find_entity_boxes, אבל מחזיר את המופעים עצמם: (line_idx, i, j) —
+    המילים line[i..j] כולל. משמש להשחרה לפי מופע (ראו map_boxes._pick_by_context)."""
     target = normalize_heb(entity_text)
     if not target:
         return []
-    boxes = []
-    for line in lines:
+    spans = []
+    for li, line in enumerate(lines):
         norms = [normalize_heb(r["text"]) for r in line]
         n = len(line)
         i = 0
@@ -141,7 +148,7 @@ def find_entity_boxes(entity_text, lines, threshold=0.82):
             # התאמת מילה בודדת
             if norms[i] and (norms[i] == target or
                              (len(target) >= 4 and similar(norms[i], target) >= threshold)):
-                boxes.append(_bbox([line[i]]))
+                spans.append((li, i, i))
                 i += 1
                 continue
             # התאמת רצף מילים סמוכות (שם מלא / כתובת / מספר מפוצל).
@@ -157,7 +164,7 @@ def find_entity_boxes(entity_text, lines, threshold=0.82):
                 if (acc == target or acc_rev == target
                         or similar(acc, target) >= threshold
                         or similar(acc_rev, target) >= threshold):
-                    boxes.append(_bbox(line[i:j + 1]))
+                    spans.append((li, i, j))
                     i = j + 1
                     matched = True
                     break
@@ -165,7 +172,7 @@ def find_entity_boxes(entity_text, lines, threshold=0.82):
                     break
             if not matched:
                 i += 1
-    return boxes
+    return spans
 
 
 def _bbox(rows):

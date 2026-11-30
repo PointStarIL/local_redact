@@ -17,8 +17,8 @@ import json
 import argparse
 
 from _common import (
-    read_tsv, rows_by_page, group_lines, find_entity_boxes, _bbox, eprint,
-    normalize_heb,
+    read_tsv, rows_by_page, group_lines, find_entity_boxes, find_entity_spans,
+    _bbox, eprint, normalize_heb, similar,
 )
 
 # ---- תבניות regex (מנוע ה-fallback) ----
@@ -121,6 +121,66 @@ def regex_boxes(lines, enable_dates=False):
     return results
 
 
+# ---- השחרה לפי מופע ----
+# המודל מחזיר לכל ישות גם context (הישות + המילים סביבה). כשאותה מחרוזת מופיעה בעמוד
+# כמה פעמים ("אלון" הלקוח לעומת "עץ אלון"), משחירים רק את המופע שה-context שלו תואם.
+# אם אי אפשר להכריע (אין context, או שאף מופע לא תואם) — משחירים את כל המופעים,
+# כי עדיף להשחיר יותר מדי מאשר לפספס.
+
+CONTEXT_WINDOW = 4   # כמה מילים מכל צד של המופע נבדקות מול ה-context
+_TAG_TOKEN_RE = re.compile(r"[\[\]]")   # תגיות חיטוי ([שם-1], [טלפון]) — לא מילות הקשר
+
+
+def _context_words(context, entity_text):
+    """מילות ה-context שאינן חלק מהישות עצמה ואינן תגיות חיטוי, מנורמלות."""
+    ent_words = [normalize_heb(w) for w in (entity_text or "").split()]
+    ent_words = [w for w in ent_words if w]
+    out = []
+    for tok in (context or "").split():
+        if _TAG_TOKEN_RE.search(tok):
+            continue
+        w = normalize_heb(tok)
+        if len(w) < 2:
+            continue
+        # מילה של הישות (גם עם אות שימוש: "ואלון", "לאלון") אינה מילת הקשר
+        if any(w == e or (len(e) >= 3 and w.endswith(e) and len(w) - len(e) <= 3)
+               for e in ent_words):
+            continue
+        out.append(w)
+    return out
+
+
+def _word_match(a, b):
+    return a == b or (min(len(a), len(b)) >= 3 and similar(a, b) >= 0.8)
+
+
+def _span_score(line, i, j, ctx_words, window=CONTEXT_WINDOW):
+    near = [normalize_heb(r["text"]) for r in line[max(0, i - window):i] + line[j + 1:j + 1 + window]]
+    near = [w for w in near if w]
+    return sum(1 for c in ctx_words if any(_word_match(c, w) for w in near))
+
+
+def pick_spans(entity_text, context, lines, threshold=0.82):
+    """המופעים של entity_text בעמוד שה-context מצביע עליהם.
+    מחזיר (spans, resolved): resolved=False => לא הוכרע, והוחזרו כל המופעים."""
+    spans = find_entity_spans(entity_text, lines, threshold)
+    ctx_words = _context_words(context, entity_text)
+    if len(spans) <= 1 or not ctx_words:
+        return spans, len(spans) <= 1
+    scored = [(_span_score(lines[li], i, j, ctx_words), (li, i, j)) for li, i, j in spans]
+    best = max(sc for sc, _ in scored)
+    if best == 0:
+        return spans, False
+    return [sp for sc, sp in scored if sc == best], True
+
+
+def _ambiguous_term(term):
+    """מילה אחת בלי ספרות ("אלון", "חיים") — יכולה להיות גם מילה רגילה.
+    במצב מופעים לא מחילים אותה על כל המסמך, רק במקום שהמודל הצביע עליו."""
+    t = (term or "").strip()
+    return len(t.split()) == 1 and not any(ch.isdigit() for ch in t)
+
+
 def _overlap_ratio(a, b):
     ax2, ay2 = a["left"] + a["width"], a["top"] + a["height"]
     bx2, by2 = b["left"] + b["width"], b["top"] + b["height"]
@@ -159,18 +219,22 @@ def map_document(out_dir, doc, engine="both", names=None, allowlist=None,
 
     entities = {}
     profile_terms = []
+    occurrence_mode = False
     if use_gemma:
         ent_path = os.path.join(doc_dir, "entities.json")
         if os.path.isfile(ent_path):
             with open(ent_path, "r", encoding="utf-8") as f:
                 ent_json = json.load(f)
             entities = ent_json.get("pages", {})
+            occurrence_mode = any(e.get("context") for ents in entities.values() for e in ents)
             # פרופיל מהמעבר ההקשרי (מצב מרוחק): כל צורות הכתיבה של הלקוח ובני משפחתו
             for party in ent_json.get("profile", []) or []:
                 cat = "EMPLOYER" if party.get("role") == "employer" else "NAME"
                 for form in party.get("forms", []):
                     if len(normalize_heb(form)) >= 3:
                         profile_terms.append((form, cat))
+            if occurrence_mode:
+                profile_terms = [(t, c) for t, c in profile_terms if not _ambiguous_term(t)]
         else:
             eprint(f"  [אזהרה] אין entities.json ל-{doc['filename']} — דילוג על Gemma")
 
@@ -184,12 +248,15 @@ def map_document(out_dir, doc, engine="both", names=None, allowlist=None,
                 if e.get("type") in ("name", "id", "address", "account"):
                     t = (e.get("text") or "").strip()
                     k = normalize_heb(t)
+                    if occurrence_mode and _ambiguous_term(t):
+                        continue
                     if t and len(k) >= 4 and k not in seen:
                         seen.add(k)
                         propagated.append((t, e.get("type", "other").upper()))
 
     plan_pages = {}
     counts = {}
+    occ_stats = {"resolved": 0, "fallback_all": 0}
 
     for page_num, page_rows in pages.items():
         lines = group_lines(page_rows)
@@ -197,8 +264,12 @@ def map_document(out_dir, doc, engine="both", names=None, allowlist=None,
 
         if use_gemma:
             for ent in entities.get(str(page_num), []):
-                for box in find_entity_boxes(ent["text"], lines, threshold):
-                    items.append({**box, "category": ent.get("type", "other").upper(),
+                spans, resolved = pick_spans(ent["text"], ent.get("context"), lines, threshold)
+                if ent.get("context"):
+                    occ_stats["resolved" if resolved else "fallback_all"] += 1
+                for li, i, j in spans:
+                    items.append({**_bbox(lines[li][i:j + 1]),
+                                  "category": ent.get("type", "other").upper(),
                                   "value": ent["text"]})
             # החלת הזהות הגלובלית על עמוד זה (dedupe בהמשך מונע כפילות)
             for term, cat in propagated + profile_terms:
@@ -246,13 +317,15 @@ def map_document(out_dir, doc, engine="both", names=None, allowlist=None,
                        if k and len(k) >= 4 and k not in mapped_vals})
 
     plan = {"key": doc["key"], "filename": doc["filename"],
-            "engine": engine, "pages": plan_pages, "unmapped": unmapped}
+            "engine": engine, "pages": plan_pages, "unmapped": unmapped,
+            "occurrence_mode": occurrence_mode, "occurrences": occ_stats}
     with open(os.path.join(doc_dir, "redaction_plan.json"), "w", encoding="utf-8") as f:
         json.dump(plan, f, ensure_ascii=False, indent=2)
 
     total = sum(counts.values())
     return {"total": total, "by_category": counts,
-            "pages_with_redactions": len(plan_pages), "unmapped": unmapped}
+            "pages_with_redactions": len(plan_pages), "unmapped": unmapped,
+            "occurrences": occ_stats}
 
 
 def load_manifest(out_dir):

@@ -34,8 +34,11 @@ SYSTEM_PROMPT = (
     "תאריכים; סכומי כסף או קצבה; מספרי תיק/ועדה/הליך; מזהי חתימה דיגיטלית; אחוזי נכות. "
     "בשדה text העתק את הרצף בדיוק כפי שהוא מופיע בטקסט, כולל אות שימוש צמודה "
     "(ו/ה/ב/ל/מ/ש/כ) אם יש, ובלי לתקן כתיב. רשום כל צורה שונה פעם אחת. "
+    "בשדה context העתק את הישות יחד עם 2-3 המילים שלפניה ו-2-3 המילים שאחריה, בדיוק כפי שהן בטקסט. "
+    "אם אותה מחרוזת מופיעה בעמוד כמה פעמים, החזר רשומה נפרדת לכל מופע שמתייחס ללקוח, כל אחת עם ה-context שלה, "
+    "ואל תחזיר מופע שאינו מתייחס ללקוח (למשל \"עץ אלון\" כשהלקוח הוא אלון). "
     "תגיות בסוגריים מרובעים (פרטים שכבר הוסתרו לפני השליחה) אינן ישויות; אל תחזיר אותן. "
-    "החזר JSON תקין במבנה: {\"entities\":[{\"text\":\"...\",\"type\":\"...\"}]}. "
+    "החזר JSON תקין במבנה: {\"entities\":[{\"text\":\"...\",\"type\":\"...\",\"context\":\"...\"}]}. "
     "ערכי type אפשריים: name, id, phone, email, address, account. "
     "אל תמציא ערכים שאינם בטקסט. אל תוסיף הסברים מחוץ ל-JSON. "
     "אם אין פרטים מזהים של הלקוח, החזר {\"entities\":[]}."
@@ -51,8 +54,10 @@ ENTITIES_SCHEMA = {
                 "properties": {
                     "text": {"type": "string"},
                     "type": {"type": "string"},
+                    # המילים סביב המופע — ההשחרה תחול רק על המופע הזה (map_boxes)
+                    "context": {"type": "string"},
                 },
-                "required": ["text", "type"],
+                "required": ["text", "type", "context"],
             },
         }
     },
@@ -173,8 +178,12 @@ def detect_page(page_text, retries=2, sanitizer=None, profile=None):
             out = []
             for ent in obj["entities"]:
                 if isinstance(ent, dict) and ent.get("text") and not has_tag(str(ent["text"])):
-                    out.append({"text": str(ent["text"]),
-                                "type": str(ent.get("type", "other"))})
+                    item = {"text": str(ent["text"]),
+                            "type": str(ent.get("type", "other"))}
+                    ctx = ent.get("context")
+                    if isinstance(ctx, str) and ctx.strip():
+                        item["context"] = ctx.strip()
+                    out.append(item)
             return out
     if last_err:
         raise last_err
