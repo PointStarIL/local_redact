@@ -1034,8 +1034,10 @@ const CC_TEXT = ["full_name", "id_number", "birth_date"];
 async function apiGet(path) { return (await fetch(path)).json(); }
 async function apiDelete(path) { return (await fetch(path, { method: "DELETE" })).json(); }
 
+let CLIENTS_SIG = "";
 async function loadClients(selectId) {
   const res = await apiGet("/api/clients");
+  CLIENTS_SIG = JSON.stringify(res.clients || []);
   const sel = $("#client-select");
   sel.innerHTML = '<option value="">ללא לקוח (הזנה חד-פעמית)</option>';
   (res.clients || []).forEach((c) => {
@@ -1127,7 +1129,24 @@ async function detectClient(paths) {
     toast("נמצא כרטיס התיק. בדוק את הפרטים ושמור", "ok");
   }
 }
+// Claude (דרך התוסף) יכול ליצור ולעדכן כרטיסים כשהאפליקציה פתוחה: מרעננים את הרשימה
+// כשחוזרים לחלון, ובבדיקה שקטה כל כמה שניות. בלי שינוי אין רינדור מחדש.
+async function refreshClients() {
+  if (!$("#client-modal").classList.contains("hidden")) return;
+  try {
+    const res = await apiGet("/api/clients");
+    if (JSON.stringify(res.clients || []) === CLIENTS_SIG) return;
+    const keep = $("#client-select").value;
+    const known = new Set([...$("#client-select").options].map((o) => o.value));
+    await loadClients(keep);
+    const added = (res.clients || []).filter((c) => !known.has(c.id));
+    if (added.length === 1) toast(`נוסף לקוח: ${added[0].full_name}`, "ok");
+  } catch (e) { /* השרת עסוק או נסגר — ננסה שוב */ }
+}
 function wireClients() {
+  window.addEventListener("focus", refreshClients);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshClients(); });
+  setInterval(() => { if (!document.hidden) refreshClients(); }, 5000);
   $("#client-select").onchange = onClientChange;
   $("#btn-client-new").onclick = () => openClientModal(null);
   $("#btn-client-edit").onclick = async () => openClientModal(await apiGet(`/api/clients/${CLIENT_ID}`));
