@@ -974,10 +974,45 @@ async function applyUpdate() {
     toast(r.msg, "ok");
     if (st) { st.className = "ocr-status ok"; st.textContent = r.msg; }
     const b = $("#update-banner"); if (b) b.remove();
+    // בהתקנת exe הסקריפט החיצוני כבר מפעיל מחדש; בהתקנת git מציעים כפתור
+    if (r.kind !== "exe") showRestartBanner(r.msg);
   } else {
     toast("העדכון נכשל", "err");
     if (st) { st.className = "ocr-status bad"; st.textContent = r.msg || "העדכון נכשל"; }
   }
+}
+
+function canRestart() {
+  return !!(window.pywebview && window.pywebview.api && window.pywebview.api.restart_app);
+}
+function showRestartBanner(msg) {
+  const upd = $("#btn-upd-apply");
+  if (upd && canRestart()) {
+    upd.disabled = false;
+    upd.textContent = "הפעל מחדש עכשיו";
+    upd.onclick = restartApp;
+  }
+  let b = $("#update-banner");
+  if (!b) {
+    b = document.createElement("div");
+    b.id = "update-banner";
+    b.className = "update-banner";
+    document.body.appendChild(b);
+  }
+  b.innerHTML = canRestart()
+    ? `✅ <b>העדכון הותקן.</b> <span class="ub-cur">צריך להפעיל מחדש כדי שייכנס לתוקף.</span>
+       <button id="ub-go" class="btn btn-gold btn-sm">הפעל מחדש עכשיו</button>
+       <button id="ub-x" class="icon-btn">✕</button>`
+    : `✅ <b>${escapeHtml(msg || "העדכון הותקן.")}</b>
+       <button id="ub-x" class="icon-btn">✕</button>`;
+  if ($("#ub-go")) $("#ub-go").onclick = restartApp;
+  $("#ub-x").onclick = () => b.remove();
+}
+async function restartApp() {
+  if (BUSY) { toast("יש עיבוד פעיל — סיים אותו לפני הפעלה מחדש", "err"); return; }
+  toast("מפעיל מחדש…");
+  try { await window.pywebview.api.restart_app(); }
+  catch (e) { toast("ההפעלה מחדש נכשלה — סגור ופתח את התוכנה ידנית", "err"); }
 }
 
 // ---------- סגירת התוכנה ----------

@@ -50,6 +50,23 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from backend import server, core  # noqa: E402
 
 PORT = 8765
+RESTART_FLAG = "--restarted"
+
+
+def _wait_port_free(timeout=15.0):
+    """אחרי הפעלה מחדש: ממתין שהעותק הקודם ישחרר את הפורט."""
+    import socket
+    end = time.time() + timeout
+    while time.time() < end:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("127.0.0.1", PORT))
+            return True
+        except OSError:
+            time.sleep(0.3)
+        finally:
+            s.close()
+    return False
 
 
 # pywebview 5+ החליף את הקבועים OPEN_DIALOG/FOLDER_DIALOG ב-FileDialog.
@@ -87,6 +104,29 @@ class Api:
             webview.windows[0].destroy()
         except Exception:  # noqa: BLE001
             os._exit(0)
+        return True
+
+    def restart_app(self):
+        """הפעלה מחדש (אחרי עדכון): מפעיל עותק חדש ואז סוגר את הנוכחי.
+
+        העותק החדש מקבל --restarted ומחכה שהפורט יתפנה לפני שהוא עולה.
+        """
+        import subprocess
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable]
+        else:
+            cmd = [sys.executable, os.path.abspath(__file__)]
+        cmd.append(RESTART_FLAG)
+        kw = {"cwd": os.path.dirname(os.path.abspath(__file__)), "close_fds": True}
+        if os.name == "nt":
+            # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP — העותק החדש לא תלוי בחלון הנוכחי
+            kw["creationflags"] = 0x00000008 | 0x00000200
+        else:
+            kw["start_new_session"] = True
+        subprocess.Popen(cmd, **kw)
+        # סוגרים אחרי שהתשובה חזרה ל-JS; אם הסגירה נתקעת — יציאה כפויה
+        threading.Timer(0.3, self.close_app).start()
+        threading.Timer(5.0, lambda: os._exit(0)).start()
         return True
 
 
@@ -158,6 +198,8 @@ def main():
                         level=logging.DEBUG,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     log = logging.getLogger("app")
+    if RESTART_FLAG in sys.argv:
+        log.info("restarted; port free: %s", _wait_port_free())
     threading.Thread(target=_serve, daemon=True).start()
     for _ in range(50):
         time.sleep(0.1)
