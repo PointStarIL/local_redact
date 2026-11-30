@@ -25,14 +25,25 @@ function readLauncher() {
 
 const launcher = readLauncher();
 if (launcher) {
+  // stdio דרך pipe ולא "inherit": ה-Node המובנה של Claude Desktop לא תמיד מחזיק handles
+  // אמיתיים של מערכת ההפעלה, ותהליך-בן שיורש אותם מקבל stdin סגור ויוצא מיד.
   const child = spawn(launcher.command, launcher.args || [], {
     cwd: launcher.cwd && fs.existsSync(launcher.cwd) ? launcher.cwd : undefined,
-    stdio: "inherit",
+    stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
-    env: Object.assign({}, process.env, { PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }),
+    env: Object.assign({}, process.env, { PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" }),
   });
+  process.stderr.write(`MarcusRedact v${EXT_VERSION}: מפעיל ${launcher.command} ${(launcher.args || []).join(" ")}\n`);
+  process.stdin.pipe(child.stdin);
+  child.stdout.pipe(process.stdout);
+  child.stderr.on("data", (d) => process.stderr.write(d));
+  child.stdin.on("error", () => {});
+  process.stdin.on("end", () => { try { child.stdin.end(); } catch (e) { /* */ } });
   child.on("error", (e) => { process.stderr.write("MarcusRedact: " + e.message + "\n"); fallback(); });
-  child.on("exit", (code) => process.exit(code == null ? 1 : code));
+  child.on("exit", (code, sig) => {
+    process.stderr.write(`MarcusRedact: השרת נסגר (code=${code}, signal=${sig})\n`);
+    process.exit(code == null ? 1 : code);
+  });
   for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill());
 } else {
   fallback();
