@@ -21,7 +21,7 @@ def test_hello_and_errors(tmp_path):
                  '{"id":3,"cmd":"job_start","paths":["/no/such.pdf"]}', 'not json'], tmp_path)
     assert out[0]["event"] == "ready"
     by_id = {m.get("id"): m for m in out[1:]}
-    assert by_id[1]["ok"] and by_id[1]["result"]["bridge"] == 2
+    assert by_id[1]["ok"] and by_id[1]["result"]["bridge"] == 3
     assert by_id[1]["result"]["appdata"].startswith(str(tmp_path))
     assert not by_id[2]["ok"]
     assert not by_id[3]["ok"] and by_id[3]["kind"] == "FileNotFoundError"
@@ -49,3 +49,16 @@ def test_local_client_store(tmp_path):
     assert [r["id"] for r in rows] == [cid]
     assert rows[0]["card"]["full_name"] == "לקוח בדוי"
     assert (tmp_path / "MarcusRedact" / "clients.db").exists()
+
+
+def test_settings_roundtrip(tmp_path):
+    """הגדרות נשמרות במחשב; מפתח חוזר ממוסך בלבד, ומסכה שחוזרת לא דורסת אותו."""
+    out = _talk(['{"id":1,"cmd":"settings_save","config":{"lang":"heb"},"secrets":{"MISTRAL_API_KEY":"secret-1234"}}',
+                 '{"id":2,"cmd":"settings_save","secrets":{"MISTRAL_API_KEY":"••••••1234"}}',
+                 '{"id":3,"cmd":"settings_get"}'], tmp_path)
+    by_id = {m.get("id"): m for m in out[1:]}
+    got = by_id[3]["result"]
+    assert got["config"]["lang"] == "heb"
+    assert got["secrets"]["MISTRAL_API_KEY"].endswith("1234") and "secret" not in got["secrets"]["MISTRAL_API_KEY"]
+    env = (tmp_path / "MarcusRedact" / ".env").read_text(encoding="utf-8")
+    assert "secret-1234" in env

@@ -50,7 +50,7 @@ try:  # כרטיסי לקוח קיימים רק בגרסאות שכוללות א
 except Exception:  # noqa: BLE001
     clients_mod = None
 
-BRIDGE_VERSION = 2
+BRIDGE_VERSION = 3
 _LOCK = threading.Lock()
 
 
@@ -296,7 +296,65 @@ def cmd_client_detect(req):
     return {"found": False}
 
 
+# ---------- הגדרות ועדכונים (כמו מסך ההגדרות של האפליקציה הרגילה) ----------
+_SECRET_KEYS = ("MISTRAL_API_KEY", "REMOTE_LLM_API_KEY", "GITHUB_TOKEN")
+
+
+def cmd_settings_get(req):
+    env = core.read_env_file()
+    out = {"config": core.load_config(), "ocr": core.ocr_status(), "remote": core.remote_status(),
+           "secrets": {k: core.mask_key(env.get(k, "")) for k in _SECRET_KEYS},
+           "env_path": core.ENV_PATH, "config_path": core.CONFIG_PATH,
+           "version": _read_version(), "app_dir": core.APP_DIR}
+    try:
+        from backend import updater
+        out["install_kind"] = updater.install_kind()
+    except Exception:  # noqa: BLE001
+        out["install_kind"] = ""
+    return out
+
+
+def cmd_settings_save(req):
+    """שומר הגדרות ומפתחות. מפתח שחזר ממוסך (מתחיל ב-•) לא משתנה. מפתחות לא חוזרים במלואם."""
+    cfg = req.get("config") or {}
+    if cfg:
+        core.save_config(cfg)
+    updates = {}
+    for k, v in (req.get("secrets") or {}).items():
+        if k in _SECRET_KEYS and isinstance(v, str) and not v.startswith("•"):
+            updates[k] = v.strip()
+    if updates:
+        core.write_env_vars(updates)
+    return cmd_settings_get(req)
+
+
+def cmd_ocr_check(req):
+    ok, info = core.check_mistral()
+    return {"ok": ok, "info": info}
+
+
+def cmd_update_check(req):
+    from backend import updater
+    return updater.check_for_update()
+
+
+def cmd_update_apply(req):
+    from backend import updater
+    logs = []
+    ok, msg = updater.apply_update(log=logs.append)
+    return {"ok": ok, "msg": msg, "log": logs, "kind": updater.install_kind()}
+
+
+def cmd_write_launcher(req):
+    """רושם את מיקום ההתקנה ב-mcp_launch.json (כמו בהפעלה של האפליקציה הרגילה)."""
+    core.write_mcp_launcher()
+    return {"ok": True, "path": core.MCP_LAUNCHER}
+
+
 COMMANDS = {
+    "settings_get": cmd_settings_get, "settings_save": cmd_settings_save,
+    "ocr_check": cmd_ocr_check, "update_check": cmd_update_check,
+    "update_apply": cmd_update_apply, "write_launcher": cmd_write_launcher,
     "clients_list": cmd_clients_list, "client_save": cmd_client_save,
     "client_delete": cmd_client_delete, "client_detect": cmd_client_detect,
     "hello": cmd_hello, "preflight": cmd_preflight,
