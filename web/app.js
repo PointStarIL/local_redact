@@ -179,6 +179,7 @@ function wireDrop() {
 // ---------- עיבוד ----------
 function resetProgress(title) {
   $("#log").innerHTML = "";
+  ENGINE_INFO = { used: "", requested: "", errors: [] };
   $("#prog-title").textContent = title || "מתחיל…";
   $("#prog-error").classList.add("hidden");
   $("#prog-spinner").classList.remove("hidden");
@@ -198,7 +199,12 @@ function markStage(stage, label) {
   $("#prog-title").textContent = STAGE_HE[stage] || label || stage;
   setFlow(stage === "burn" || stage === "verify" || stage === "done" ? "burn" : "process");
 }
+// מה המנוע דיווח בפועל (מוצג בסקירה, כדי שלא ייראה כאילו "לא זוהה כלום" בלי הסבר)
+let ENGINE_INFO = { used: "", requested: "", errors: [] };
 function logLine(msg) {
+  const m = msg.match(/מנוע:\s*(\w+)\s*\(התבקש\s*(\w+)/);
+  if (m) { ENGINE_INFO.used = m[1]; ENGINE_INFO.requested = m[2]; }
+  if (/\[שגיאה\]|Traceback|שגיאה:/.test(msg)) ENGINE_INFO.errors.push(msg);
   const el = $("#log");
   const div = document.createElement("div");
   div.dir = "auto";
@@ -256,9 +262,9 @@ function renderDocNav() {
   $("#doc-list").innerHTML = DOCS.map((d, i) => {
     const st = docStats(d);
     const ok = REVIEWED.has(d.key);
-    const warn = (d.unmapped && d.unmapped.length) || d.box_level === "line";
+    const warn = splitUnmapped(d).found.length || d.box_level === "line";
     return `<button class="doc-item ${i === CUR ? "cur" : ""} ${ok ? "ok" : ""}" data-i="${i}">
-      <span class="di-name" title="${escapeHtml(d.filename)}">${warn ? "⚠️ " : ""}${escapeHtml(d.filename)}</span>
+      <span class="di-name" title="${escapeHtml(d.filename)}">${warn ? "⚠️ " : ""}<bdi>${escapeHtml(d.filename)}</bdi></span>
       <span class="di-meta">${d.pages.length} עמ' · ${st.on} להסתרה</span>
       <span class="di-state">${ok ? "✓ נבדק" : "ממתין לבדיקה"}</span>
     </button>`;
@@ -270,18 +276,34 @@ function renderDocNav() {
 function renderDoc() {
   const doc = curDoc();
   if (!doc) return;
-  $("#vb-title").textContent = `${doc.filename} · ${doc.pages.length} עמודים`;
+  $("#vb-title").innerHTML = `<bdi>${escapeHtml(doc.filename)}</bdi> · ${doc.pages.length} עמודים`;
 
   let warns = "";
+  if (ENGINE_INFO.errors.length) {
+    warns += `<div class="unmapped-warn">⚠️ <b>חלק מהעיבוד נכשל (${ENGINE_INFO.errors.length} שגיאות),</b>
+      ולכן ייתכן שפרטים לא זוהו. <button class="link-btn" data-showlog>הצג יומן עיבוד</button></div>`;
+  }
+  if (ENGINE_INFO.used === "regex" && ENGINE_INFO.requested !== "regex") {
+    warns += `<div class="cloud-warn">ℹ️ <b>הזיהוי רץ במצב בסיסי, בלי מודל</b> (המודל לא היה זמין).
+      זוהו רק פרטים בתבנית קבועה (ת"ז, טלפון, דוא"ל, חשבון) והשמות שהזנת בשדה "שמות שחובה להסתיר".
+      <button class="link-btn" data-showlog>הצג יומן עיבוד</button></div>`;
+  }
   if (doc.box_level === "line") {
     warns += `<div class="cloud-warn">☁️ <b>מסמך זה פוענח בענן (Mistral OCR).</b>
       הדיוק שם ברמת שורה, ולכן כל שורה עם פרט מזהה מוסתרת במלואה. בטל מלבנים מיותרים לפני הצריבה.</div>`;
   }
-  if (doc.unmapped && doc.unmapped.length) {
+  const um = splitUnmapped(doc);
+  if (um.found.length) {
     warns += `<div class="unmapped-warn">⚠️ <b>זוהו פרטים שלא אותרו על העמוד, סמן אותם ידנית בגרירה:</b>
-      ${doc.unmapped.map((u) => `<span class="chip">${escapeHtml(u)}</span>`).join(" ")}</div>`;
+      ${um.found.map((u) => `<span class="chip">${escapeHtml(u)}</span>`).join(" ")}</div>`;
+  }
+  if (um.typed.length) {
+    warns += `<div class="info-note">שמות שהזנת ולא נמצאו בטקסט של המסמך הזה:
+      ${um.typed.map((u) => `<span class="chip chip-soft">${escapeHtml(u)}</span>`).join(" ")}
+      <br><span class="muted">אם הם לא מופיעים בו, אין צורך לעשות דבר. אם הם כן מופיעים (למשל בסריקה חלשה שה-OCR לא קרא), סמן אותם בגרירה.</span></div>`;
   }
   $("#doc-warns").innerHTML = warns;
+  $$("[data-showlog]").forEach((b) => b.onclick = showLog);
 
   const pagesEl = $("#pages");
   pagesEl.innerHTML = "";
@@ -350,6 +372,13 @@ function renderDocNavCounts() {
   });
 }
 
+// פרטים שלא אותרו: מה שהמודל זיהה (אזהרה) מול שמות שהמשתמש הקליד ואולי פשוט לא במסמך (מידע)
+function splitUnmapped(doc) {
+  const typed = new Set(NAMES_ACCUM.split(/\n/).map(normVal).filter(Boolean));
+  const out = { found: [], typed: [] };
+  (doc.unmapped || []).forEach((u) => (typed.has(normVal(u)) ? out.typed : out.found).push(u));
+  return out;
+}
 // ערך מנורמל: אותו שם/מספר שמופיע כמה פעמים מקובץ לשורה אחת
 const normVal = (v) => String(v || "").replace(/\s+/g, " ").trim();
 function renderBoxList(doc) {
@@ -609,7 +638,8 @@ function openConfirm() {
     </table>`;
   const warns = [];
   DOCS.forEach((d) => {
-    if (d.unmapped && d.unmapped.length) warns.push(`<b><bdi>${escapeHtml(d.filename)}</bdi></b>: ${d.unmapped.length} פרטים זוהו אך לא אותרו על העמוד. ודא שסימנת אותם ידנית.`);
+    const um = splitUnmapped(d);
+    if (um.found.length) warns.push(`<b><bdi>${escapeHtml(d.filename)}</bdi></b>: ${um.found.length} פרטים זוהו אך לא אותרו על העמוד. ודא שסימנת אותם ידנית.`);
     if (docStats(d).on === 0) warns.push(`<b><bdi>${escapeHtml(d.filename)}</bdi></b>: אין במסמך אף סימון. הוא ייצא ללא השחרה.`);
   });
   $("#confirm-warns").innerHTML = warns.length ? `<div class="unmapped-warn">${warns.join("<br>")}</div>` : "";
@@ -624,6 +654,15 @@ async function burn() {
   setFlow("burn");
   await api("/api/burn", { job_id: JOB, excluded: Array.from(EXCLUDED) });
   listen(JOB, progressHandlers(() => {}));
+}
+
+function showLog() {
+  $("#log-view").innerHTML = $("#log").innerHTML || '<div class="muted">היומן ריק.</div>';
+  $("#log-modal").classList.remove("hidden");
+}
+async function copyLog() {
+  try { await navigator.clipboard.writeText($("#log").innerText); toast("היומן הועתק", "ok"); }
+  catch (e) { toast("ההעתקה נכשלה. סמן את הטקסט והעתק ידנית.", "err"); }
 }
 
 // ---------- סיום ----------
@@ -903,6 +942,8 @@ function init() {
   $("#add-term").addEventListener("keydown", (e) => { if (e.key === "Enter") refine(); });
   $$(".findings [data-act]").forEach((b) => b.onclick = () => setAll(b.dataset.act === "all"));
   $("#btn-doc-ok").onclick = markReviewed;
+  $("#btn-log").onclick = showLog;
+  $("#btn-copy-log").onclick = copyLog;
   $("#zoom-in").onclick = () => zoomBy(0.2);
   $("#zoom-out").onclick = () => zoomBy(-0.2);
   $("#zoom-fit").onclick = () => { ZOOM = 1; applyZoom(); };

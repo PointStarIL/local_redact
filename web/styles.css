@@ -340,3 +340,8 @@ body.wide .update-banner{bottom:calc(var(--gate-h) + 12px)}
 .all-docs{display:block;background:none;border:0;color:var(--gold-hi);font-size:11.5px;cursor:pointer;
   padding:0 30px 4px 6px;text-align:right}
 .all-docs:hover{text-decoration:underline}
+
+.mini-wide{width:auto;padding:0 10px;font-size:12.5px}
+.log-full{height:auto;min-height:100%;margin:0}
+.info-note{font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;line-height:1.7}
+.chip-soft{border-color:var(--border2);background:var(--bg2)}

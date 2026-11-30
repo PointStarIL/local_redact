@@ -125,6 +125,7 @@
             <div class="vb-title" id="vb-title"></div>
             <div class="vb-tools">
               <span class="vb-hint">✎ גרור על העמוד כדי להוסיף הסתרה · לחיצה על מלבן מבטלת/מחזירה אותו</span>
+              <button class="mini-btn mini-wide" id="btn-log" title="יומן העיבוד הטכני">יומן</button>
               <div class="zoom">
                 <button class="mini-btn" id="zoom-out" title="הקטן">−</button>
                 <span id="zoom-val">100%</span>
@@ -198,6 +199,18 @@
       <div class="modal-actions">
         <button class="btn btn-ghost" data-close="confirm-modal">חזרה לסקירה</button>
         <button id="btn-burn-go" class="btn btn-gold" disabled>🔒 צרוב עכשיו</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- יומן עיבוד -->
+  <div id="log-modal" class="modal hidden">
+    <div class="modal-box modal-wide">
+      <div class="modal-head"><h3>יומן עיבוד</h3><button class="icon-btn" data-close="log-modal">✕</button></div>
+      <div class="modal-body"><div class="log log-full" id="log-view"></div></div>
+      <div class="modal-actions">
+        <button id="btn-copy-log" class="btn btn-outline btn-sm">העתק</button>
+        <button class="btn btn-ghost" data-close="log-modal">סגור</button>
       </div>
     </div>
   </div>
