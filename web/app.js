@@ -339,9 +339,7 @@ function syncBox(id) {
     ov.classList.toggle("off", off);
     ov.title = off ? "לא יוסתר (לחץ להחזרה)" : "יוסתר (לחץ לביטול)";
   });
-  const cb = $(`#boxlist input[data-id="${CSS.escape(id)}"]`);
-  if (cb) { cb.checked = !off; cb.closest(".box-item").classList.toggle("off", off); }
-  refreshCatChecks();
+  refreshChecks();
   renderDocNavCounts();
   updateGate();
 }
@@ -352,50 +350,110 @@ function renderDocNavCounts() {
   });
 }
 
+// ערך מנורמל: אותו שם/מספר שמופיע כמה פעמים מקובץ לשורה אחת
+const normVal = (v) => String(v || "").replace(/\s+/g, " ").trim();
 function renderBoxList(doc) {
   const el = $("#boxlist");
   if (!doc.boxes.length) {
     el.innerHTML = '<div class="empty">לא זוהו פרטים מזהים במסמך זה.<br>אם יש מה להסתיר, גרור מלבן על העמוד.</div>';
     return;
   }
-  const groups = {};
-  doc.boxes.forEach((b) => { (groups[b.category] = groups[b.category] || []).push(b); });
+  // קטגוריה -> ערך -> הופעות. סימון ידני בלי טקסט נשאר שורה נפרדת.
+  const cats = {};
+  doc.boxes.forEach((b) => {
+    const v = normVal(b.value);
+    const gk = v ? "v:" + v : "id:" + b.id;
+    const c = (cats[b.category] = cats[b.category] || {});
+    (c[gk] = c[gk] || []).push(b);
+  });
   let html = "";
-  for (const cat of Object.keys(groups)) {
-    html += `<div class="cat-group" data-cat="${escapeHtml(cat)}">
-      <label class="cat-h"><input type="checkbox" class="cat-cb" data-cat="${escapeHtml(cat)}">
-        <span>${escapeHtml(catHe(cat))}</span><span class="cat-n">${groups[cat].length}</span></label>`;
-    html += groups[cat].map((b) => {
-      const off = EXCLUDED.has(b.id);
-      return `<div class="box-item ${off ? "off" : ""}" data-id="${escapeHtml(b.id)}">
-        <input type="checkbox" ${off ? "" : "checked"} data-id="${escapeHtml(b.id)}" title="להסתיר?">
-        <span class="val" dir="auto">${escapeHtml(b.value) || "—"}</span>
-        <button class="pg" data-goto="${escapeHtml(b.id)}" title="הצג על העמוד">עמ' ${b.page}</button></div>`;
+  for (const cat of Object.keys(cats)) {
+    const groups = Object.values(cats[cat]);
+    const allIds = groups.flat().map((b) => b.id);
+    html += `<div class="cat-group" data-ids="${escapeHtml(JSON.stringify(allIds))}">
+      <label class="cat-h"><input type="checkbox" class="cat-cb">
+        <span>${escapeHtml(catHe(cat))}</span><span class="cat-n">${groups.length}</span></label>`;
+    html += groups.map((occ) => {
+      const ids = occ.map((b) => b.id);
+      const v = normVal(occ[0].value);
+      const pages = [...new Set(occ.map((b) => b.page))].sort((x, y) => x - y);
+      const others = v ? otherDocsWith(doc, v) : 0;
+      const multi = occ.length > 1;
+      return `<div class="val-group" data-ids="${escapeHtml(JSON.stringify(ids))}" data-val="${escapeHtml(v)}">
+        <div class="box-item">
+          <input type="checkbox" class="g-cb" title="${multi ? `להסתיר את כל ${occ.length} ההופעות?` : "להסתיר?"}">
+          <span class="val" dir="auto">${escapeHtml(occ[0].value) || "—"}</span>
+          ${multi ? `<span class="cnt" title="מספר הופעות במסמך">${occ.length} הופעות</span>` : ""}
+          ${multi
+            ? `<button class="pg exp" title="הצג כל הופעה בנפרד">עמ' ${pages.join(", ")} ▾</button>`
+            : `<button class="pg" data-goto="${escapeHtml(ids[0])}" title="הצג על העמוד">עמ' ${occ[0].page}</button>`}
+        </div>
+        ${others ? `<button class="all-docs" data-others="${others}" title="מחיל את אותה החלטה על הערך הזה בכל המסמכים"></button>` : ""}
+        ${multi ? `<div class="occ hidden">${occ.map((b) =>
+          `<div class="box-item sub" data-id="${escapeHtml(b.id)}">
+            <input type="checkbox" class="o-cb" data-id="${escapeHtml(b.id)}">
+            <span class="val">הופעה בעמוד ${b.page}</span>
+            <button class="pg" data-goto="${escapeHtml(b.id)}" title="הצג על העמוד">הצג</button></div>`).join("")}</div>` : ""}
+      </div>`;
     }).join("");
     html += `</div>`;
   }
   el.innerHTML = html;
-  $$("input[data-id]", el).forEach((cb) =>
-    cb.addEventListener("change", () => toggleBox(cb.dataset.id, cb.checked)));
-  $$(".cat-cb", el).forEach((cb) => cb.addEventListener("change", () => {
-    groups[cb.dataset.cat].forEach((b) => toggleBox(b.id, cb.checked));
-  }));
-  $$(".box-item", el).forEach((it) => {
-    const id = it.dataset.id;
-    it.addEventListener("mouseenter", () => hl(id, true));
-    it.addEventListener("mouseleave", () => hl(id, false));
-    $(".val", it).addEventListener("click", () => gotoBox(id));
+  const idsOf = (node) => JSON.parse(node.dataset.ids);
+
+  $$(".cat-group", el).forEach((g) => {
+    $(".cat-cb", g).addEventListener("change", (e) => idsOf(g).forEach((id) => toggleBox(id, e.target.checked)));
   });
-  $$(".pg", el).forEach((b) => b.onclick = () => gotoBox(b.dataset.goto));
-  refreshCatChecks();
+  $$(".val-group", el).forEach((g) => {
+    const ids = idsOf(g);
+    $(".g-cb", g).addEventListener("change", (e) => ids.forEach((id) => toggleBox(id, e.target.checked)));
+    const row = $(".box-item", g);
+    row.addEventListener("mouseenter", () => ids.forEach((id) => hl(id, true)));
+    row.addEventListener("mouseleave", () => ids.forEach((id) => hl(id, false)));
+    $(".val", row).addEventListener("click", () => gotoBox(ids[0]));
+    const exp = $(".exp", g);
+    if (exp) exp.onclick = () => $(".occ", g).classList.toggle("hidden");
+    const ad = $(".all-docs", g);
+    if (ad) ad.onclick = () => applyToAllDocs(g.dataset.val, !ids.some((id) => EXCLUDED.has(id)));
+  });
+  $$(".o-cb", el).forEach((cb) => cb.addEventListener("change", () => toggleBox(cb.dataset.id, cb.checked)));
+  $$(".box-item.sub", el).forEach((it) => {
+    it.addEventListener("mouseenter", () => hl(it.dataset.id, true));
+    it.addEventListener("mouseleave", () => hl(it.dataset.id, false));
+  });
+  $$("[data-goto]", el).forEach((b) => b.onclick = () => gotoBox(b.dataset.goto));
+  refreshChecks();
 }
-function refreshCatChecks() {
-  $$("#boxlist .cat-group").forEach((g) => {
-    const cbs = $$("input[data-id]", g);
-    const n = cbs.filter((c) => c.checked).length;
-    const cat = $(".cat-cb", g);
-    cat.checked = n === cbs.length;
-    cat.indeterminate = n > 0 && n < cbs.length;
+function otherDocsWith(doc, v) {
+  return DOCS.filter((d) => d !== doc && d.boxes.some((b) => normVal(b.value) === v)).length;
+}
+// מחיל על כל ההופעות של הערך בכל המסמכים את מצב השורה הנוכחית
+function applyToAllDocs(v, on) {
+  let n = 0;
+  DOCS.forEach((d) => d.boxes.forEach((b) => {
+    if (normVal(b.value) === v) { toggleBox(b.id, on); n++; }
+  }));
+  toast(`"${v}" ${on ? "יוסתר" : "לא יוסתר"} בכל המסמכים (${n} הופעות)`, "ok");
+}
+// מצב כל תיבות הסימון נגזר תמיד מ-EXCLUDED (כולל מצב חלקי)
+function refreshChecks() {
+  const setCb = (cb, ids) => {
+    const n = ids.filter((id) => !EXCLUDED.has(id)).length;
+    cb.checked = n === ids.length;
+    cb.indeterminate = n > 0 && n < ids.length;
+    return n;
+  };
+  $$("#boxlist .cat-group").forEach((g) => setCb($(".cat-cb", g), JSON.parse(g.dataset.ids)));
+  $$("#boxlist .val-group").forEach((g) => {
+    const n = setCb($(".g-cb", g), JSON.parse(g.dataset.ids));
+    $(".box-item", g).classList.toggle("off", n === 0);
+    const ad = $(".all-docs", g);
+    if (ad) ad.textContent = `${n === 0 ? "בטל" : "הסתר"} גם ב-${ad.dataset.others} מסמכים נוספים`;
+  });
+  $$("#boxlist .o-cb").forEach((cb) => {
+    const off = EXCLUDED.has(cb.dataset.id);
+    cb.checked = !off;
+    cb.closest(".box-item").classList.toggle("off", off);
   });
 }
 function hl(id, on) {

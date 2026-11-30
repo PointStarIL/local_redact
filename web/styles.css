@@ -329,3 +329,14 @@ body.wide .update-banner{bottom:calc(var(--gate-h) + 12px)}
   padding:11px 18px;border-radius:999px;font-size:13.5px;box-shadow:var(--shadow);z-index:30;max-width:90vw}
 .toast.err{border-color:var(--danger-border);color:var(--danger-hi)}
 .toast.ok{border-color:var(--ok-border);color:var(--ok-hi)}
+
+/* קיבוץ הופעות של אותו ערך */
+.box-item .cnt{flex:0 0 auto;font-size:11px;font-weight:700;color:var(--gold-hi);
+  background:var(--elev);border:1px solid var(--border2);border-radius:999px;padding:0 7px}
+.occ{margin:0 22px 4px 0;border-inline-start:2px solid var(--border2);padding-inline-start:6px}
+.box-item.sub{padding:3px 6px;font-size:12.5px}
+.box-item.sub .val{color:var(--muted);text-decoration:none}
+.box-item.sub.off .val{color:var(--faint);text-decoration:line-through}
+.all-docs{display:block;background:none;border:0;color:var(--gold-hi);font-size:11.5px;cursor:pointer;
+  padding:0 30px 4px 6px;text-align:right}
+.all-docs:hover{text-decoration:underline}
