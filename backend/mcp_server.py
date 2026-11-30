@@ -21,7 +21,21 @@ import traceback
 from . import clients as C
 
 SERVER_NAME = "marcus-redact-clients"
-SERVER_VERSION = "1.0.0"
+
+
+def _app_version():
+    for base in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))):
+        try:
+            with open(os.path.join(base, "VERSION"), encoding="utf-8") as f:
+                v = f.read().strip()
+                if v:
+                    return v
+        except OSError:
+            continue
+    return "0.0.0"
+
+
+SERVER_VERSION = _app_version()
 DEFAULT_PROTOCOL = "2025-06-18"
 
 

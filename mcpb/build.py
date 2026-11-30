@@ -15,13 +15,14 @@ def build(out_dir=None):
     with open(os.path.join(ROOT, "VERSION"), encoding="utf-8") as f:
         app_ver = f.read().strip()
     man = json.load(open(os.path.join(HERE, "manifest.json"), encoding="utf-8"))
+    man["version"] = app_ver  # גרסת התוסף = גרסת האפליקציה (קובץ VERSION), מקור אחד
     out = os.path.join(out_dir, "MarcusRedact.mcpb")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(man, ensure_ascii=False, indent=2))
         z.write(os.path.join(HERE, "server", "index.js"), "server/index.js")
         if os.path.isfile(os.path.join(ROOT, "icon.png")):
             z.write(os.path.join(ROOT, "icon.png"), "icon.png")
-    print(f"{out}  (app {app_ver}, extension {man['version']})")
+    print(f"{out}  (v{app_ver})")
     return out
 
 
