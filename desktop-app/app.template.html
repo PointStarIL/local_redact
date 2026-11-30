@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MarcusRedact</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications", "shortcuts", "menu-bar"]}</script>
+<style>
+:root{
+  --font-ui:"Assistant","Segoe UI",Arial,sans-serif;
+  --font-display:"Frank Ruhl Libre","David",serif;
+  --font-mono:"IBM Plex Mono",Consolas,monospace;
+  --bg:#F4F2EE; --surface:#FFFFFF; --sunken:#EBE8E2; --canvas:#DCD9D3;
+  --line:#DAD6CE; --line-strong:#7C8494;
+  --text:#1B2230; --muted:#525B6B; --faint:#5F6779;
+  --accent:#1F4E79; --on-accent:#FFFFFF; --accent-bg:#E4ECF5;
+  --danger:#A3242F; --on-danger:#FFFFFF; --danger-bg:#FBE9EA;
+  --ok:#1D6B47; --ok-bg:#E6F2EB;
+  --warn:#8A5300; --warn-bg:#FBF1DE;
+  --focus:#0B63CE;
+  --shadow-1:0 1px 2px rgba(20,28,40,.08),0 0 0 1px rgba(20,28,40,.04);
+  --shadow-2:0 8px 24px rgba(20,28,40,.12),0 2px 6px rgba(20,28,40,.08);
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+  --r-sm:4px;--r-md:6px;--r-lg:10px;
+  --topbar-h:56px; --status-h:30px; --gate-h:68px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12161D; --surface:#1A1F28; --sunken:#151A22; --canvas:#0E1116;
+  --line:#2A303B; --line-strong:#6B7586;
+  --text:#E7E9EE; --muted:#A6AEBD; --faint:#8A93A4;
+  --accent:#7FB0E0; --on-accent:#0D1726; --accent-bg:#1B2A3C;
+  --danger:#F08A8F; --on-danger:#1A0A0B; --danger-bg:#2B1618;
+  --ok:#6CC79A; --ok-bg:#132A20;
+  --warn:#E8B65A; --warn-bg:#2A2111;
+  --focus:#8CC2FF;
+  --shadow-1:0 0 0 1px rgba(255,255,255,.05);
+  --shadow-2:0 10px 30px rgba(0,0,0,.5);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#12161D; --surface:#1A1F28; --sunken:#151A22; --canvas:#0E1116;
+  --line:#2A303B; --line-strong:#6B7586;
+  --text:#E7E9EE; --muted:#A6AEBD; --faint:#8A93A4;
+  --accent:#7FB0E0; --on-accent:#0D1726; --accent-bg:#1B2A3C;
+  --danger:#F08A8F; --on-danger:#1A0A0B; --danger-bg:#2B1618;
+  --ok:#6CC79A; --ok-bg:#132A20;
+  --warn:#E8B65A; --warn-bg:#2A2111;
+  --focus:#8CC2FF;
+  --shadow-1:0 0 0 1px rgba(255,255,255,.05);
+  --shadow-2:0 10px 30px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.65 var(--font-ui);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;box-shadow:0 0 0 4px color-mix(in srgb,var(--focus) 25%,transparent)}
+.mono,.num{font:13px/1.4 var(--font-mono);direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .faint{color:var(--faint)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;margin:0}
+h2{font-size:24px;line-height:1.35} h3{font-size:18px;line-height:1.5}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-rows:var(--topbar-h) 1fr var(--status-h);height:100%}
+.topbar{display:flex;align-items:center;gap:var(--s4);padding:0 var(--s4);background:var(--surface);border-bottom:1px solid var(--line);app-region:drag}
+.topbar button,.topbar .pill,.topbar input{app-region:no-drag}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;font-size:17px;white-space:nowrap}
+.brand canvas{width:28px;height:28px;border-radius:7px}
+.brand small{font:12px var(--font-mono);color:var(--faint);font-weight:400}
+.crumbs{display:flex;align-items:center;gap:8px;color:var(--muted);min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.crumbs b{color:var(--text);font-weight:600}
+.spacer{flex:1}
+.main{display:grid;grid-template-columns:260px 1fr;min-height:0}
+.main.rail-collapsed{grid-template-columns:1fr}
+.main.rail-collapsed .rail{display:none}
+
+/* ---------- buttons ---------- */
+.btn{height:36px;padding:0 16px;border-radius:var(--r-md);border:1px solid transparent;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;transition:filter .12s,background .12s}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.quiet{background:transparent;color:var(--muted)}
+.btn.quiet:hover{background:var(--sunken);color:var(--text)}
+.btn.outline{background:var(--surface);border-color:var(--line-strong);color:var(--text)}
+.btn.outline:hover{background:var(--sunken)}
+.btn.danger{background:transparent;border-color:var(--danger);color:var(--danger)}
+.btn.danger.armed{background:var(--danger);color:var(--on-danger)}
+.btn:disabled{background:var(--sunken);color:var(--faint);border-color:transparent;cursor:not-allowed;filter:none}
+.btn.sm{height:30px;padding:0 10px;font-size:13.5px}
+.icon-btn{width:36px;height:36px;border-radius:var(--r-md);border:0;background:transparent;color:var(--muted);cursor:pointer;display:inline-grid;place-items:center;font-size:17px}
+.icon-btn:hover{background:var(--sunken);color:var(--text)}
+kbd{font:11.5px var(--font-mono);padding:1px 5px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;background:var(--surface);color:var(--muted);direction:ltr;display:inline-block}
+
+/* ---------- chips & pill ---------- */
+.chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:var(--r-sm);font-size:12px;font-weight:600;white-space:nowrap}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.danger{background:var(--danger-bg);color:var(--danger)}
+.chip.neutral{background:var(--sunken);color:var(--muted)}
+.chip.accent{background:var(--accent-bg);color:var(--accent)}
+.pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--surface);cursor:pointer;font-size:13.5px;font-weight:600;white-space:nowrap}
+.pill .glyph{font-size:12px}
+.pill.ok .glyph{color:var(--ok)} .pill.warn .glyph{color:var(--warn)} .pill.danger{border-color:var(--danger)} .pill.danger .glyph{color:var(--danger)}
+.pill .tag{font:11px var(--font-mono);color:var(--faint);border-inline-start:1px solid var(--line);padding-inline-start:8px}
+.pill.warn .glyph{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- rail ---------- */
+.rail{background:var(--sunken);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.rail-head{padding:var(--s3)}
+.search{width:100%;height:34px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);padding:0 10px}
+.rail-list{flex:1;overflow:auto;padding:0 var(--s2)}
+.rail-item{display:flex;align-items:center;gap:8px;width:100%;text-align:start;padding:9px 10px;border:0;border-radius:var(--r-md);background:transparent;cursor:pointer;position:relative}
+.rail-item:hover{background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.rail-item[aria-current="true"]{background:var(--surface);box-shadow:var(--shadow-1)}
+.rail-item[aria-current="true"]::before{content:"";position:absolute;inset-inline-start:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--accent)}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--accent-bg);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.rail-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rail-foot{padding:var(--s3);border-top:1px solid var(--line)}
+.rail-foot .btn{width:100%;justify-content:center}
+
+/* ---------- workspace ---------- */
+.work{min-height:0;overflow:auto;position:relative}
+.page-wrap{max-width:1040px;margin:0 auto;padding:var(--s5) var(--s5) var(--s7)}
+.banner{display:flex;gap:var(--s3);align-items:flex-start;padding:var(--s3) var(--s4);border-radius:var(--r-md);margin-bottom:var(--s4);border:1px solid var(--line);background:var(--surface);border-inline-start:4px solid var(--accent)}
+.banner.warn{border-inline-start-color:var(--warn);background:var(--warn-bg)}
+.banner.danger{border-inline-start-color:var(--danger);background:var(--danger-bg)}
+.banner .body{flex:1}
+.banner .actions{display:flex;gap:8px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-1)}
+.card-pad{padding:var(--s4) var(--s5)}
+.section-title{display:flex;align-items:center;gap:var(--s3);margin:var(--s5) 0 var(--s3)}
+.section-title h3{flex:1}
+.empty{text-align:center;padding:var(--s7) var(--s5);color:var(--muted)}
+.empty h2{color:var(--text);margin-bottom:8px}
+.empty .big{font-size:44px;line-height:1;margin-bottom:var(--s3)}
+
+.client-head{display:flex;gap:var(--s4);align-items:flex-start}
+.client-head .avatar{width:52px;height:52px;font-size:20px}
+.client-head .meta{flex:1;min-width:0}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;color:var(--muted);font-size:13.5px}
+.facts span b{color:var(--text);font-weight:600}
+
+.drop{border:2px dashed var(--line-strong);border-radius:var(--r-lg);padding:var(--s5);display:flex;align-items:center;gap:var(--s4);background:color-mix(in srgb,var(--surface) 50%,transparent);transition:background .12s,border-color .12s}
+.drop.over{border-color:var(--accent);background:var(--accent-bg)}
+.drop .ic{font-size:30px}
+.drop .txt{flex:1}
+.drop .txt b{display:block}
+
+table.docs{width:100%;border-collapse:collapse;font-size:14px}
+table.docs th{font-weight:600;color:var(--muted);text-align:start;font-size:12.5px;padding:8px 12px;border-bottom:1px solid var(--line)}
+table.docs td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.docs tr:last-child td{border-bottom:0}
+table.docs .fn{unicode-bidi:plaintext;font-weight:600;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.progress{height:4px;background:var(--sunken);border-radius:2px;overflow:hidden}
+.progress>i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.stages{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--faint)}
+.stages .on{color:var(--accent);font-weight:700}
+.stages .done{color:var(--ok)}
+
+/* ---------- form ---------- */
+.form{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4) var(--s5)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field.wide{grid-column:1/-1}
+.field label{font-weight:600;font-size:13.5px}
+.field .hint{font-size:12.5px;color:var(--faint)}
+.field input,.field textarea{border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);padding:7px 10px;min-height:36px}
+.field textarea{min-height:72px;resize:vertical}
+.fam-row{display:grid;grid-template-columns:2fr 1fr 1.4fr 1.4fr auto;gap:8px;margin-bottom:8px}
+.fam-row input{border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);padding:6px 9px;min-width:0}
+.form-actions{display:flex;gap:8px;margin-top:var(--s5);justify-content:flex-start}
+
+/* ---------- review ---------- */
+.review{display:grid;grid-template-columns:340px 1fr 84px;grid-template-rows:1fr var(--gate-h);height:100%;min-height:0}
+.rv-list{grid-row:1;border-inline-end:1px solid var(--line);background:var(--sunken);display:flex;flex-direction:column;min-height:0}
+.rv-list-head{padding:var(--s3) var(--s4);border-bottom:1px solid var(--line);background:var(--surface)}
+.rv-list-head .doc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.doc-tab{border:1px solid var(--line);background:var(--sunken);border-radius:var(--r-sm);padding:2px 8px;font-size:12.5px;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.doc-tab[aria-current="true"]{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);font-weight:700}
+.doc-tab.approved::before{content:"✓ ";color:var(--ok)}
+.rv-items{flex:1;overflow:auto}
+.grp-title{position:sticky;top:0;z-index:1;background:var(--sunken);padding:10px 16px 6px;font-size:12.5px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.ent{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);cursor:pointer;position:relative;min-height:40px}
+.ent:hover{background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.ent.current{background:var(--surface)}
+.ent.current::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.ent input{width:16px;height:16px;accent-color:var(--accent)}
+.ent .v{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.ent .v.off{text-decoration:line-through;color:var(--faint)}
+.ent .sub{font-size:12px;color:var(--faint)}
+.ent .seen{font-size:11px;color:var(--ok)}
+.rv-add{padding:var(--s3) var(--s4);border-top:1px solid var(--line);background:var(--surface);display:flex;gap:8px}
+.rv-add input{flex:1;min-width:0;border:1px solid var(--line-strong);border-radius:var(--r-md);padding:0 10px;height:32px;background:var(--surface)}
+
+.viewer{grid-row:1;overflow:auto;background:var(--canvas);position:relative;min-height:0}
+.viewer-tools{position:sticky;top:0;z-index:3;display:flex;gap:6px;align-items:center;padding:8px 12px;background:color-mix(in srgb,var(--canvas) 88%,transparent);backdrop-filter:blur(4px);border-bottom:1px solid var(--line)}
+.viewer-tools .btn{height:30px}
+.viewer-tools .btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.pages{padding:var(--s5);display:flex;flex-direction:column;align-items:center;gap:var(--s5)}
+.pg{position:relative;background:#fff;box-shadow:var(--shadow-2);direction:ltr;user-select:none}
+.pg img{display:block;width:100%;height:100%}
+.pg .pgnum{position:absolute;top:-22px;left:0;font:12px var(--font-mono);color:var(--muted)}
+.pg.drawing{cursor:crosshair}
+.pg .loading{position:absolute;inset:0;display:grid;place-items:center;color:#667;font-size:13px;background:repeating-linear-gradient(45deg,#f6f6f6 0 10px,#efefef 10px 20px)}
+.rx{position:absolute;box-sizing:border-box;border-radius:2px;cursor:pointer}
+.rx::after{position:absolute;inset-inline-start:-1px;top:-18px;font:600 11px/16px var(--font-ui);padding:0 4px;border-radius:3px 3px 0 0;color:#fff;white-space:nowrap;direction:rtl;display:none}
+.rx:hover::after,.rx.is-current::after,.show-labels .rx::after{display:block}
+.rx-certain{border:2px solid #1F3A8A;background:repeating-linear-gradient(45deg,rgba(31,58,138,.32) 0 3px,rgba(31,58,138,.12) 3px 7px)}
+.rx-certain::after{content:"■ יושחר";background:#1F3A8A}
+.rx-review{border:2px dashed #9A4A06;background:rgba(245,158,11,.22);outline:1px solid rgba(255,255,255,.7)}
+.rx-review::after{content:"? לבדיקה";background:#9A4A06}
+.rx-suggested{border:1.5px dotted #4B5563;background:transparent}
+.rx-suggested::after{content:"+ הצעה";background:#4B5563}
+.rx-manual{border:3px double #7E22CE;background:repeating-linear-gradient(45deg,rgba(126,34,206,.18) 0 2px,transparent 2px 6px),repeating-linear-gradient(-45deg,rgba(126,34,206,.18) 0 2px,transparent 2px 6px)}
+.rx-manual::after{content:"✎ ידני";background:#7E22CE}
+.rx.off{background:repeating-linear-gradient(-45deg,rgba(255,255,255,0) 0 5px,rgba(120,120,120,.35) 5px 6px);border-style:dotted;border-color:#6B7280;border-width:1.5px}
+.rx.off::after{content:"✕ לא יושחר";background:#6B7280}
+.rx.is-current{outline:3px solid #0B63CE;outline-offset:3px;box-shadow:0 0 0 6px rgba(255,255,255,.9)}
+.rx.flash{animation:flash .6s 2}
+@keyframes flash{50%{box-shadow:0 0 0 8px rgba(11,99,206,.45)}}
+.draft{position:absolute;border:2px dashed #7E22CE;background:rgba(126,34,206,.12);pointer-events:none}
+
+.thumbs{grid-row:1;border-inline-start:1px solid var(--line);background:var(--sunken);overflow:auto;padding:10px 8px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.thumb{width:56px;border:2px solid transparent;border-radius:4px;background:var(--surface);cursor:pointer;padding:0;position:relative;font:11px var(--font-mono);color:var(--muted)}
+.thumb .t{display:block;width:100%;aspect-ratio:1/1.41;background:#fff;border-radius:2px;overflow:hidden}
+.thumb .t img{width:100%;display:block}
+.thumb.cur{border-color:var(--accent)}
+.thumb .dot{position:absolute;top:-4px;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--warn);border:2px solid var(--sunken)}
+.thumb.seen .dot{display:none}
+
+.gate{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:var(--s4);padding:0 var(--s5);background:var(--surface);border-top:2px solid var(--accent)}
+.gate .counts{display:flex;gap:var(--s4);flex-wrap:wrap;align-items:center;font-size:13.5px}
+.gate .cov{width:160px}
+.gate .why{font-size:12.5px;color:var(--warn)}
+.gate .btn.big{height:44px;padding:0 20px;font-size:15px}
+
+/* ---------- done ---------- */
+.result-row{display:flex;align-items:center;gap:var(--s3);padding:10px 0;border-bottom:1px solid var(--line)}
+.result-row:last-child{border-bottom:0}
+.result-row .fn{flex:1;unicode-bidi:plaintext;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- status bar ---------- */
+.statusbar{display:flex;align-items:center;gap:var(--s4);padding:0 var(--s4);background:var(--surface);border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.statusbar .grow{flex:1;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- popover / modal / toast ---------- */
+.scrim{position:fixed;inset:0;background:rgba(10,14,20,.45);display:grid;place-items:center;z-index:50;padding:var(--s4)}
+.modal{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-2);width:min(720px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column}
+.modal header{padding:var(--s4) var(--s5);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:var(--s3)}
+.modal header h3{flex:1}
+.modal .mbody{padding:var(--s4) var(--s5);overflow:auto}
+.modal footer{padding:var(--s3) var(--s5);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.diag{width:100%;border-collapse:collapse;font-size:13.5px}
+.diag td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.diag td:first-child{width:28px;text-align:center}
+.diag td:nth-child(2){font-weight:600;width:190px}
+.log{font:12px/1.5 var(--font-mono);background:var(--sunken);border-radius:var(--r-md);padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:left;unicode-bidi:plaintext}
+.fb-path{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:13px}
+.fb-path button{border:0;background:var(--sunken);border-radius:4px;padding:2px 8px;cursor:pointer;direction:ltr}
+.fb-list{border:1px solid var(--line);border-radius:var(--r-md);max-height:360px;overflow:auto}
+.fb-row{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.fb-row:last-child{border-bottom:0}
+.fb-row:hover{background:var(--sunken)}
+.fb-row .n{flex:1;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toasts{position:fixed;bottom:calc(var(--status-h) + 12px);left:16px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:var(--surface);box-shadow:var(--shadow-2);border-radius:var(--r-md);padding:10px 14px;border-inline-start:4px solid var(--accent);max-width:380px;font-size:14px}
+.toast.ok{border-inline-start-color:var(--ok)} .toast.warn{border-inline-start-color:var(--warn)} .toast.danger{border-inline-start-color:var(--danger)}
+
+@media (max-width:1100px){
+  .main{grid-template-columns:1fr}
+  .main .rail{display:none}
+  .main.rail-open{grid-template-columns:240px 1fr}
+  .main.rail-open .rail{display:flex}
+  .review{grid-template-columns:280px 1fr 72px}
+}
+@media (max-width:800px){
+  .review{grid-template-columns:1fr;grid-template-rows:42vh 1fr auto}
+  .rv-list{grid-row:2}
+  .viewer{grid-row:1}
+  .thumbs{display:none}
+  .gate{grid-row:3;flex-wrap:wrap;padding:10px 16px}
+  .form{grid-template-columns:1fr}
+  .fam-row{grid-template-columns:1fr 1fr}
+  .crumbs{display:none}
+  .page-wrap{padding:16px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <button class="icon-btn" id="railToggle" title="לקוחות (Ctrl+B)" aria-label="הצג או הסתר את רשימת הלקוחות">☰</button>
+    <div class="brand"><canvas id="brandIcon" width="56" height="56" aria-hidden="true"></canvas><span>MarcusRedact</span><small id="verLabel">v0.0.5</small></div>
+    <nav class="crumbs" id="crumbs" aria-label="מיקום"></nav>
+    <div class="spacer"></div>
+    <button class="pill" id="enginePill" aria-haspopup="dialog"><span class="glyph">○</span><span class="lbl">מנוע לא מחובר</span><span class="tag">LOCAL</span></button>
+    <button class="icon-btn" id="themeBtn" title="ערכת צבעים" aria-label="החלף ערכת צבעים">◐</button>
+    <button class="icon-btn" id="keysBtn" title="קיצורי מקלדת (?)" aria-label="קיצורי מקלדת">⌨</button>
+  </header>
+  <div class="main" id="main">
+    <aside class="rail" aria-label="לקוחות">
+      <div class="rail-head"><input class="search" id="clientSearch" type="search" placeholder="חיפוש לקוח…" aria-label="חיפוש לקוח"></div>
+      <div class="rail-list" id="railList" role="list"></div>
+      <div class="rail-foot"><button class="btn outline" id="newClientBtn">＋ לקוח חדש</button></div>
+    </aside>
+    <main class="work" id="work" tabindex="-1"></main>
+  </div>
+  <footer class="statusbar" role="status" aria-live="polite">
+    <span id="sbEngine">מנוע: לא מחובר</span>
+    <span class="grow" id="sbJob"></span>
+    <span id="sbStore"></span>
+  </footer>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div id="modalRoot"></div>
+
+<script type="application/json" id="bridge-source">__BRIDGE_SOURCE__</script>
+<script type="module">
+/* =====================================================================
+   MarcusRedact — אב-טיפוס אפליקציית Claude.
+   הממשק רץ כאן; המנוע (OCR, זיהוי, צריבה) נשאר במחשב ומופעל כתהליך מקומי
+   דרך backend/bridge.py, בשורות JSON על stdin/stdout. אין שום שליחה של
+   תוכן מסמך ל-Claude: הדף לא מצהיר על sample ואינו קורא למודל.
+   ===================================================================== */
+const APP_VERSION = "0.0.5";
+const BRIDGE_SRC = JSON.parse(document.getElementById("bridge-source").textContent);
+const $ = (s, r = document) => r.querySelector(s);
+
+// ---------- DOM helper (values always as text, never markup) ----------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "style") el.setAttribute("style", v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const ltr = (t) => h("bdi", { class: "mono", dir: "ltr" }, t);
+
+// ---------- state ----------
+const S = {
+  desktop: null, db: null, uid: null, storeKind: "memory",
+  engine: { state: "off", info: null, log: [], proc: null, pending: new Map(), seq: 0, launch: null, checks: [] },
+  clients: [], currentId: null, view: "home", editing: null, search: "",
+  job: null, // {id, clientId, stage, label, status, docs, docIdx, approved:{}, excluded:Set, visited:Set, seen:{}, results, demo}
+  draw: false, showLabels: false, zoom: 1, cur: null,
+};
+
+// ---------- toasts ----------
+function toast(msg, kind = "", ms = 6000) {
+  const t = h("div", { class: "toast " + kind, role: kind === "danger" ? "alert" : "status" }, msg);
+  $("#toasts").append(t);
+  if (kind !== "danger") setTimeout(() => t.remove(), ms); else t.addEventListener("click", () => t.remove());
+}
+
+// ---------- icon ----------
+function drawIcon(size = 256, simple = false) {
+  const c = document.createElement("canvas"); c.width = c.height = size;
+  const x = c.getContext("2d"); const k = size / 256; x.scale(k, k);
+  const rr = (X, Y, W, H, R) => { x.beginPath(); x.roundRect(X, Y, W, H, R); x.fill(); };
+  x.fillStyle = "#16233A"; rr(0, 0, 256, 256, 56);
+  x.fillStyle = "#F4F2EE"; rr(60, 36, 120, 164, 8);
+  x.fillStyle = "#16233A"; x.beginPath(); x.moveTo(180, 36); x.lineTo(180, 64); x.lineTo(152, 36); x.fill();
+  x.fillStyle = "#C9CED8"; x.beginPath(); x.moveTo(152, 36); x.lineTo(152, 64); x.lineTo(180, 64); x.fill();
+  if (!simple) { x.fillStyle = "#9AA3B2"; [[76, 80, 88], [76, 104, 72], [76, 152, 80], [76, 176, 56]].forEach(([a, b, w]) => rr(a, b, w, 10, 3)); }
+  x.fillStyle = "#0A0A0A"; rr(72, 122, 96, 18, 2);
+  x.fillStyle = "#2F6FB0"; x.strokeStyle = "#16233A"; x.lineWidth = 8;
+  const p = new Path2D("M184 132 L224 146 L224 178 C224 202 206 218 184 226 C162 218 144 202 144 178 L144 146 Z");
+  x.fill(p); x.stroke(p);
+  x.strokeStyle = "#FFFFFF"; x.lineWidth = 10; x.lineCap = "round"; x.lineJoin = "round";
+  x.beginPath(); x.moveTo(166, 180); x.lineTo(180, 194); x.lineTo(204, 166); x.stroke();
+  return c;
+}
+(() => { const b = $("#brandIcon"); b.getContext("2d").drawImage(drawIcon(56), 0, 0); })();
+
+// ---------- theme ----------
+try { const t = localStorage.getItem("mr-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+$("#themeBtn").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const nx = cur === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = nx;
+  try { localStorage.setItem("mr-theme", nx); } catch {}
+};
+$("#railToggle").onclick = toggleRail;
+function toggleRail() {
+  const m = $("#main");
+  if (innerWidth <= 1100) m.classList.toggle("rail-open"); else m.classList.toggle("rail-collapsed");
+}
+
+/* =====================================================================
+   Engine: locate, install bridge, spawn, JSON-lines protocol
+   ===================================================================== */
+const LAUNCH_FILE = "AppData/Roaming/MarcusRedact/mcp_launch.json";
+const BRIDGE_DIR = "AppData/Roaming/MarcusRedact/bridge";
+const INBOX_DIR = "AppData/Roaming/MarcusRedact/inbox";
+
+function engineSet(state, extra = {}) {
+  Object.assign(S.engine, { state }, extra);
+  renderEngine();
+}
+function elog(line) {
+  S.engine.log.push(line); if (S.engine.log.length > 400) S.engine.log.splice(0, 100);
+  const el = $("#engineLog"); if (el) { el.textContent = S.engine.log.join("\n"); el.scrollTop = el.scrollHeight; }
+}
+function renderEngine() {
+  const p = $("#enginePill"), st = S.engine.state;
+  const map = {
+    off: ["danger", "○", "מנוע לא מחובר"], starting: ["warn", "◐", "מתחבר למנוע…"],
+    ok: ["ok", "●", "מנוע פעיל"], busy: ["warn", "◐", "המנוע עובד…"],
+    nobridge: ["warn", "○", "חסר רכיב גשר"], missing: ["danger", "○", "מנוע לא נמצא"],
+    error: ["danger", "✕", "המנוע נעצר"], demo: ["warn", "◇", "מצב הדגמה"], noapp: ["warn", "◇", "מצב הדגמה"],
+  }[st] || ["danger", "○", st];
+  p.className = "pill " + map[0];
+  p.querySelector(".glyph").textContent = map[1];
+  p.querySelector(".lbl").textContent = map[2];
+  const v = S.engine.info?.version;
+  $("#sbEngine").textContent = "מנוע: " + map[2] + (v ? ` · v${v}` : "");
+  if (S.view === "home" || S.view === "client") renderWork();
+  updateTray();
+}
+
+async function locateEngine() {
+  const fs = S.desktop.fs; const checks = [];
+  const add = (ok, name, detail) => checks.push({ ok, name, detail });
+  let launch = null;
+  try {
+    const plat = await S.desktop.os.platform();
+    add(plat === "win32" ? true : null, "מערכת הפעלה", plat);
+  } catch (e) { add(false, "מערכת הפעלה", e.message); }
+  try {
+    launch = JSON.parse(await fs.readFile(LAUNCH_FILE, "utf8"));
+    add(true, "קובץ הפעלה של המנוע", "%APPDATA%\\MarcusRedact\\mcp_launch.json");
+  } catch (e) {
+    add(false, "קובץ הפעלה של המנוע", e.message.startsWith("ENOENT") ? "לא נמצא. הוא נכתב כשמפעילים את MarcusRedact גרסה 0.0.2 ומעלה." : e.message);
+  }
+  if (launch) {
+    const appDir = launch.cwd || "";
+    const okPy = await fs.exists(launch.command).catch(() => false);
+    add(okPy, "פייתון של המנוע", launch.command);
+    const sp = appDir.includes("\\") ? "\\" : "/";
+    const okCore = await fs.exists(appDir + sp + "backend" + sp + "core.py").catch(() => false);
+    add(okCore, "תיקיית ההתקנה", appDir);
+    launch.appDir = appDir;
+  }
+  const bridgeHere = await fs.readFile(BRIDGE_DIR + "/bridge.py", "utf8").catch(() => null);
+  const upToDate = bridgeHere === BRIDGE_SRC;
+  add(bridgeHere ? (upToDate ? true : null) : false, "רכיב הגשר", bridgeHere ? (upToDate ? "מותקן, מעודכן" : "מותקן בגרסה אחרת") : "לא מותקן");
+  S.engine.checks = checks; S.engine.launch = launch;
+  return { launch, bridgeOk: !!bridgeHere, upToDate };
+}
+
+async function installBridge() {
+  const fs = S.desktop.fs;
+  await fs.mkdir(BRIDGE_DIR, { recursive: true });
+  await fs.writeFile(BRIDGE_DIR + "/bridge.py", BRIDGE_SRC, "utf8");
+  toast("רכיב הגשר הותקן בתיקיית הנתונים של MarcusRedact.", "ok");
+}
+
+async function connectEngine({ fromClick = false } = {}) {
+  if (!S.desktop?.fs) return;
+  try {
+    if (fromClick) await S.desktop.permissions.request(["full-access"]).catch(() => null);
+    const st = await S.desktop.permissions.state("full-access");
+    if (st !== "granted") { engineSet("off", { why: st === "denied" ? "denied" : "prompt" }); return; }
+    engineSet("starting");
+    const { launch, bridgeOk, upToDate } = await locateEngine();
+    if (!launch) { engineSet("missing"); return; }
+    if (!bridgeOk || !upToDate) {
+      if (!fromClick) { engineSet("nobridge"); return; }
+      await installBridge(); await locateEngine();
+    }
+    await spawnBridge(launch);
+  } catch (e) {
+    elog("שגיאה: " + e.message); engineSet("error", { error: e.message });
+  }
+}
+
+async function spawnBridge(launch) {
+  const home = await S.desktop.os.homedir();
+  const sep = home.includes("\\") ? "\\" : "/";
+  const bridgePath = home + sep + BRIDGE_DIR.replaceAll("/", sep) + sep + "bridge.py";
+  elog(`> ${launch.command} ${bridgePath} ${launch.appDir}`);
+  const proc = S.desktop.childProcess.spawn(launch.command, ["-u", bridgePath, launch.appDir], {
+    cwd: launch.appDir, env: { PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+  });
+  S.engine.proc = proc;
+  let buf = "";
+  const ready = new Promise((res, rej) => {
+    const timer = setTimeout(() => rej(new Error("הגשר לא ענה תוך 25 שניות")), 25000);
+    proc.stdout.on("data", (chunk) => {
+      buf += chunk; let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        let msg; try { msg = JSON.parse(line); } catch { elog(line); continue; }
+        if (msg.event === "ready") { clearTimeout(timer); res(msg); }
+        onBridgeMessage(msg);
+      }
+    });
+  });
+  proc.stderr.on("data", (c) => String(c).split(/\r?\n/).filter(Boolean).forEach((l) => elog("· " + l)));
+  proc.on("error", (e) => { elog("שגיאת תהליך: " + e.message); engineSet("error", { error: e.message }); });
+  proc.on("exit", (code) => {
+    elog(`הגשר יצא (קוד ${code})`);
+    for (const [, p] of S.engine.pending) p.rej(new Error("המנוע נעצר"));
+    S.engine.pending.clear(); S.engine.proc = null;
+    if (S.engine.state !== "off") engineSet("error", { error: `התהליך יצא עם קוד ${code}` });
+  });
+  await ready;
+  const info = await call("hello");
+  elog(`מחובר: מנוע v${info.version} · גשר ${info.bridge} · ${info.python}`);
+  engineSet("ok", { info });
+  toast("המנוע המקומי מחובר.", "ok", 3500);
+  setupDesktopExtras();
+}
+
+function call(cmd, args = {}) {
+  const proc = S.engine.proc;
+  if (!proc) return Promise.reject(new Error("המנוע לא מחובר"));
+  const id = ++S.engine.seq;
+  return new Promise((res, rej) => {
+    S.engine.pending.set(id, { res, rej });
+    proc.stdin.write(JSON.stringify({ id, cmd, ...args }) + "\n").catch(rej);
+  });
+}
+
+function onBridgeMessage(msg) {
+  if (msg.id != null && S.engine.pending.has(msg.id)) {
+    const p = S.engine.pending.get(msg.id); S.engine.pending.delete(msg.id);
+    msg.ok ? p.res(msg.result) : p.rej(new Error(msg.error || "שגיאה"));
+    return;
+  }
+  if (msg.event === "job") onJobEvent(msg.job_id, msg.msg);
+}
+
+/* =====================================================================
+   Desktop extras: icon, window, tray, shortcut, notifications
+   ===================================================================== */
+let extrasDone = false;
+async function setupDesktopExtras() {
+  const d = S.desktop; if (!d || extrasDone) return; extrasDone = true;
+  d.globalShortcut?.register("Control+Shift+M", () => d.window.show()).catch(() => {});
+  updateTray();
+}
+async function updateTray() {
+  const d = S.desktop; if (!d?.tray || !extrasDone) return;
+  const waiting = S.job?.docs?.length ? S.job.docs.filter((x) => !S.job.approved[x.key]).length : 0;
+  const tip = S.engine.state === "busy" ? (S.job?.label || "עובד…") : waiting ? `${waiting} מסמכים ממתינים לסקירה` : "מוכן";
+  d.tray.set({
+    icon: drawIcon(32, true).toDataURL("image/png"), iconIsTemplate: false, toolTip: tip,
+    menu: [
+      { label: "פתח את MarcusRedact", click: () => d.window.show() },
+      { label: waiting ? `לסקירה (${waiting})` : "אין מסמכים לסקירה", enabled: !!waiting, click: () => { d.window.show(); go("review"); } },
+      { type: "separator" },
+      { label: "בדיקת חיבור למנוע", click: () => { d.window.show(); openDiag(); } },
+    ],
+  }).catch(() => {});
+}
+async function notify(body) {
+  if (document.hasFocus()) return;
+  try { await S.desktop?.notification?.show({ body }); } catch {}
+}
+
+/* =====================================================================
+   Client cards (db: data/users/<uid>/, approved for the prototype)
+   ===================================================================== */
+const CARD_FIELDS = ["full_name", "aliases", "id_number", "birth_date", "addresses", "phones", "emails", "accounts", "family", "employers", "other_ids", "places", "case_numbers", "notes", "folder"];
+function blankCard() { return { full_name: "", aliases: [], id_number: "", birth_date: "", addresses: [], phones: [], emails: [], accounts: [], family: [], employers: [], other_ids: [], places: [], case_numbers: [], notes: "", folder: "" }; }
+let memClients = [];
+function clientsCol() { return S.db.collection("data/users/" + S.uid); }
+
+async function initStore() {
+  try {
+    const db = await claude.use("db"); const user = await claude.use("user");
+    const uid = user ? await user.id() : null;
+    if (db && uid) {
+      S.db = db; S.uid = uid; S.storeKind = "db";
+      let first = true;
+      const timer = setTimeout(() => { if (first) { $("#sbStore").textContent = "כרטיסים: הטעינה מתעכבת"; } }, 10000);
+      clientsCol().onSnapshot((snap) => {
+        first = false; clearTimeout(timer);
+        S.clients = snap.docs.map((d) => ({ id: d.id, ...structuredClone(d.data()) }));
+        sortClients(); renderRail(); if (S.view !== "review") renderWork();
+      }, (err) => { clearTimeout(timer); toast("טעינת הכרטיסים נכשלה: " + (err?.message || err), "danger"); });
+    }
+  } catch (e) { console.warn(e); }
+  $("#sbStore").textContent = S.storeKind === "db" ? "כרטיסים: אחסון האב-טיפוס (מוצפן בשרתי Anthropic)" : "כרטיסים: זמניים בזיכרון";
+  if (S.storeKind !== "db") { S.clients = memClients; renderRail(); renderWork(); }
+}
+function sortClients() { S.clients.sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
+async function saveClient(id, data) {
+  data.updated = Date.now();
+  if (S.storeKind === "db") {
+    if (!id) { const ref = await clientsCol().add(data); return ref.id; }
+    await clientsCol().doc(id).set(data); return id;
+  }
+  if (!id) { id = "m" + Date.now(); memClients.push({ id, ...data }); }
+  else { const i = memClients.findIndex((c) => c.id === id); memClients[i] = { id, ...data }; }
+  S.clients = memClients; sortClients(); renderRail(); return id;
+}
+async function deleteClient(id) {
+  if (S.storeKind === "db") await clientsCol().doc(id).delete();
+  else { memClients = memClients.filter((c) => c.id !== id); S.clients = memClients; renderRail(); }
+}
+const curClient = () => S.clients.find((c) => c.id === S.currentId) || null;
+function initials(n) { const p = (n || "").trim().split(/\s+/); return ((p[0] || "?")[0] + (p[1] ? p[1][0] : "")).toUpperCase(); }
+function cardOnly(c) { const o = {}; for (const k of CARD_FIELDS) o[k] = c?.card?.[k] ?? blankCard()[k]; return o; }
+async function updateClientDocs(clientId, fn) {
+  const c = S.clients.find((x) => x.id === clientId); if (!c) return;
+  const data = structuredClone({ card: c.card, docs: c.docs || [] });
+  data.docs = fn(data.docs) || data.docs;
+  await saveClient(clientId, data).catch((e) => toast("שמירת רשימת המסמכים נכשלה: " + e.message, "danger"));
+}
+
+/* =====================================================================
+   Rendering: rail, crumbs, workspace
+   ===================================================================== */
+function renderRail() {
+  const list = $("#railList"); list.replaceChildren();
+  const q = S.search.trim();
+  const items = S.clients.filter((c) => !q || (c.card?.full_name || "").includes(q) || (c.card?.id_number || "").includes(q));
+  if (!items.length) list.append(h("p", { class: "faint", style: "padding:12px;font-size:13.5px" }, S.clients.length ? "אין התאמות" : "עדיין אין לקוחות"));
+  for (const c of items) {
+    const waiting = (c.docs || []).filter((d) => d.status === "review").length;
+    list.append(h("button", { class: "rail-item", role: "listitem", "aria-current": c.id === S.currentId ? "true" : "false", onclick: () => { S.currentId = c.id; go("client"); } },
+      h("span", { class: "avatar", "aria-hidden": "true" }, initials(c.card?.full_name)),
+      h("span", { class: "nm" }, c.card?.full_name || "ללא שם"),
+      waiting ? h("span", { class: "chip warn" }, `${waiting} לסקירה`) : null));
+  }
+}
+$("#clientSearch").addEventListener("input", (e) => { S.search = e.target.value; renderRail(); });
+$("#newClientBtn").onclick = () => { S.editing = { id: null, card: blankCard() }; go("edit"); };
+
+function renderCrumbs() {
+  const c = curClient(); const cr = $("#crumbs"); cr.replaceChildren();
+  if (!c) return;
+  cr.append(h("span", null, "תיק לקוח"), h("span", { "aria-hidden": "true" }, "‹"), h("b", null, c.card?.full_name || ""));
+  if (S.view === "review") cr.append(h("span", { "aria-hidden": "true" }, "‹"), h("span", null, "סקירה"));
+  if (S.view === "edit") cr.append(h("span", { "aria-hidden": "true" }, "‹"), h("span", null, "עריכת כרטיס"));
+}
+
+function go(view) {
+  S.view = view;
+  $("#main").classList.toggle("rail-collapsed", view === "review" && innerWidth > 1100);
+  renderRail(); renderCrumbs(); renderWork();
+}
+
+function renderWork() {
+  const w = $("#work"); w.replaceChildren();
+  if (S.view === "review" && S.job?.docs?.length) return renderReview(w);
+  if (S.view === "edit") return renderEdit(w);
+  const wrap = h("div", { class: "page-wrap" }); w.append(wrap);
+  wrap.append(...engineBanners());
+  const c = curClient();
+  if (S.view === "client" && c) return renderClient(wrap, c);
+  renderHome(wrap);
+}
+
+function engineBanners() {
+  const out = []; const st = S.engine.state;
+  if (st === "noapp") {
+    const b = h("div", { class: "banner warn" }, h("div", { class: "body" },
+      h("b", null, "זהו מצב הדגמה. "), "המנוע המקומי נגיש רק כשהאפליקציה מותקנת ב-Claude למחשב. כאן אפשר לנסות את הממשק עם מסמך דמה."));
+    if (S.installState === "available") b.append(h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: doInstall }, "התקן כאפליקציה")));
+    else if (S.installState === "installed") b.querySelector(".body").append(h("div", { class: "faint" }, "האפליקציה כבר מותקנת במחשב הזה. פתח אותה מתפריט התחל."));
+    else b.querySelector(".body").append(h("div", { class: "faint" }, "להתקנה: פתח את הדף הזה ב-Claude למחשב ובחר בתפריט שלו Install as app."));
+    out.push(b);
+  } else if (st === "off") {
+    out.push(h("div", { class: "banner" }, h("div", { class: "body" }, h("b", null, "חיבור למנוע המקומי. "),
+      S.engine.why === "denied" ? "ההרשאה לגישה למחשב נדחתה. אפשר להפעיל אותה בהרשאות האפליקציה." : "כדי להפעיל OCR והשחרה, האפליקציה צריכה גישה למחשב. Claude יבקש אישור פעם אחת."),
+      h("div", { class: "actions" },
+        S.engine.why === "denied" ? h("button", { class: "btn outline", onclick: () => S.desktop.permissions.manage().catch(() => {}) }, "הרשאות") : h("button", { class: "btn primary", onclick: () => connectEngine({ fromClick: true }) }, "חבר את המנוע"),
+        h("button", { class: "btn quiet", onclick: startDemo }, "נסה מסמך דמה"))));
+  } else if (st === "nobridge") {
+    out.push(h("div", { class: "banner warn" }, h("div", { class: "body" }, h("b", null, "נמצאה התקנת MarcusRedact, חסר רכיב גשר. "),
+      "בלחיצה יועתק קובץ אחד, bridge.py, לתיקייה ", ltr("%APPDATA%\\MarcusRedact\\bridge"), ". ההתקנה הקיימת לא משתנה."),
+      h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => connectEngine({ fromClick: true }) }, "התקן גשר והתחבר"), h("button", { class: "btn quiet", onclick: openDiag }, "פרטים"))));
+  } else if (st === "missing") {
+    out.push(h("div", { class: "banner danger" }, h("div", { class: "body" }, h("b", null, "מנוע ההשחרה לא נמצא במחשב. "),
+      "הפעל פעם אחת את MarcusRedact הרגיל (גרסה 0.0.2 ומעלה) כדי שיירשם, ואז נסה שוב."),
+      h("div", { class: "actions" }, h("button", { class: "btn outline", onclick: () => connectEngine({ fromClick: true }) }, "נסה שוב"), h("button", { class: "btn quiet", onclick: openDiag }, "פרטים"), h("button", { class: "btn quiet", onclick: startDemo }, "מסמך דמה"))));
+  } else if (st === "error") {
+    out.push(h("div", { class: "banner danger" }, h("div", { class: "body" }, h("b", null, "המנוע נעצר. "), S.engine.error || ""),
+      h("div", { class: "actions" }, h("button", { class: "btn outline", onclick: () => connectEngine({ fromClick: true }) }, "הפעל מחדש"), h("button", { class: "btn quiet", onclick: openDiag }, "יומן"))));
+  }
+  return out;
+}
+
+function renderHome(wrap) {
+  wrap.append(h("div", { class: "card empty" },
+    h("div", { class: "big", "aria-hidden": "true" }, "🗂"),
+    h("h2", null, S.clients.length ? "בחר לקוח מהרשימה" : "מתחילים בכרטיס לקוח"),
+    h("p", null, "כל מסמך שייך ללקוח. את הפרטים שלו ממלאים פעם אחת, והמנוע משתמש בהם בכל מסמך שלו."),
+    h("div", { style: "display:flex;gap:8px;justify-content:center;flex-wrap:wrap" },
+      h("button", { class: "btn primary", onclick: () => { S.editing = { id: null, card: blankCard() }; go("edit"); } }, "＋ לקוח חדש"),
+      h("button", { class: "btn outline", onclick: makeSampleClient }, "צור לקוח לדוגמה (פרטים בדויים)"))));
+  if (S.job && !S.job.clientId) wrap.append(jobCard());
+}
+
+async function makeSampleClient() {
+  const card = Object.assign(blankCard(), {
+    full_name: "ישראל ישראלי", aliases: ["ישראלי י."], id_number: "000000018", birth_date: "1.1.1980",
+    addresses: ["רחוב הדוגמה 1, עיר הדמה"], phones: ["050-0000000"], emails: ["israel@example.com"],
+    family: [{ name: "רחל ישראלי", relation: "אשתו", id_number: "", phones: [] }],
+    case_numbers: ["ב\"ל 00000-00-00"], notes: "לקוח בדוי לבדיקת האב-טיפוס",
+  });
+  const id = await saveClient(null, { card, docs: [] });
+  S.currentId = id; go("client");
+}
+
+function renderClient(wrap, c) {
+  const card = c.card || {};
+  const facts = [];
+  if (card.id_number) facts.push(h("span", null, "ת״ז ", ltr(card.id_number)));
+  if (card.phones?.length) facts.push(h("span", null, "טלפון ", ltr(card.phones[0])));
+  if (card.family?.length) facts.push(h("span", null, h("b", null, String(card.family.length)), " בני משפחה"));
+  if (card.case_numbers?.length) facts.push(h("span", null, "תיק ", ltr(card.case_numbers[0])));
+  const terms = countTerms(card);
+  wrap.append(h("div", { class: "card card-pad client-head" },
+    h("span", { class: "avatar", "aria-hidden": "true" }, initials(card.full_name)),
+    h("div", { class: "meta" }, h("h2", null, card.full_name || "ללא שם"), h("div", { class: "facts" }, facts),
+      h("div", { class: "faint", style: "font-size:12.5px;margin-top:6px" }, `${terms} פרטים מהכרטיס יועברו למנוע המקומי בכל מסמך של הלקוח.`)),
+    h("button", { class: "btn outline sm", onclick: () => { S.editing = { id: c.id, card: structuredClone(cardOnly(c)) }; go("edit"); } }, "עריכת כרטיס")));
+
+  // drop zone
+  const dz = h("div", { class: "drop", style: "margin-top:16px", tabindex: "0", role: "group", "aria-label": "הוספת מסמכים" },
+    h("span", { class: "ic", "aria-hidden": "true" }, "⇩"),
+    h("div", { class: "txt" }, h("b", null, `גרור לכאן מסמכים של ${card.full_name || "הלקוח"}`), h("span", { class: "muted", style: "font-size:13.5px" }, "PDF או תמונות סרוקות. העיבוד מתחיל מיד, במחשב שלך.")),
+    h("button", { class: "btn primary", onclick: () => openFileBrowser() }, "בחר קבצים…"));
+  wireDrop(dz); wrap.append(dz);
+
+  if (S.job && S.job.clientId === c.id) wrap.append(jobCard());
+
+  // documents table
+  const docs = c.docs || [];
+  wrap.append(h("div", { class: "section-title" }, h("h3", null, "מסמכים בתיק"), h("span", { class: "faint", style: "font-size:13px" }, docs.length ? `${docs.length} מסמכים` : "")));
+  if (!docs.length) { wrap.append(h("div", { class: "card empty", style: "padding:24px" }, "עדיין אין מסמכים בתיק הזה.")); return; }
+  const lbl = { processing: ["neutral", "בעיבוד"], review: ["warn", "! ממתין לסקירה"], approved: ["accent", "✓ נבדק"], burned: ["ok", "■ נצרב"], error: ["danger", "✕ שגיאה"], stale: ["neutral", "נקטע"] };
+  const tb = h("tbody");
+  for (const d of [...docs].reverse()) {
+    const [k, t] = lbl[d.status] || ["neutral", d.status];
+    const actions = h("td", { style: "text-align:end;white-space:nowrap" });
+    if (d.status === "review" && S.job?.id === d.job) actions.append(h("button", { class: "btn primary sm", onclick: () => { S.job.docIdx = Math.max(0, S.job.docs.findIndex((x) => x.filename === d.name)); go("review"); } }, "לסקירה"));
+    if (d.result && S.desktop?.shell) actions.append(h("button", { class: "btn quiet sm", onclick: () => S.desktop.shell.openPath(d.result).catch((e) => toast(e.message, "danger")) }, "פתח"),
+      h("button", { class: "btn quiet sm", onclick: () => S.desktop.shell.showItemInFolder(d.result).catch(() => {}) }, "בתיקייה"));
+    tb.append(h("tr", null, h("td", null, h("div", { class: "fn", title: d.name }, d.name)), h("td", null, h("span", { class: "chip " + k }, t)),
+      h("td", { class: "faint", style: "font-size:12.5px" }, new Date(d.ts || Date.now()).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" })), actions));
+  }
+  wrap.append(h("div", { class: "card" }, h("table", { class: "docs" }, h("thead", null, h("tr", null, h("th", null, "מסמך"), h("th", null, "מצב"), h("th", null, "עודכן"), h("th", null, ""))), tb)));
+}
+
+function countTerms(card) {
+  let n = 0; for (const k of ["full_name", "id_number", "birth_date"]) if (card?.[k]) n++;
+  for (const k of ["aliases", "addresses", "phones", "emails", "accounts", "employers", "other_ids", "places"]) n += (card?.[k] || []).length;
+  for (const m of card?.family || []) n += 1 + (m.id_number ? 1 : 0) + (m.phones || []).length;
+  return n;
+}
+
+const STAGES = [["ocr", "OCR"], ["detect", "זיהוי"], ["review", "סקירה"], ["burn", "צריבה"], ["verify", "אימות"], ["done", "הושלם"]];
+function jobCard() {
+  const j = S.job;
+  const idx = { intake: 0, ocr: 0, detect: 1, refine: 1, preview: 2, review: 2, burn: 3, verify: 4, done: 5 }[j.stage] ?? 0;
+  const pct = Math.round(((idx + (j.status === "done" ? 1 : 0.5)) / STAGES.length) * 100);
+  const card = h("div", { class: "card card-pad", style: "margin-top:16px" },
+    h("div", { style: "display:flex;align-items:center;gap:12px;margin-bottom:10px" },
+      h("h3", { style: "flex:1" }, j.status === "done" ? "ההשחרה הושלמה" : j.status === "error" ? "העיבוד נכשל" : j.status === "preview_ready" ? "מוכן לסקירה" : (j.label || "מעבד…")),
+      j.demo ? h("span", { class: "chip neutral" }, "◇ דמה") : null),
+    h("div", { class: "stages", "aria-label": "שלבים" }, STAGES.map(([k, t], i) => h("span", { class: i < idx || j.status === "done" ? "done" : i === idx ? "on" : "" }, (i < idx || j.status === "done" ? "✓ " : "") + t + (i < STAGES.length - 1 ? "  ←" : "")))),
+    h("div", { class: "progress", style: "margin-top:10px" }, h("i", { style: `width:${pct}%` })));
+  if (j.status === "preview_ready") card.append(h("div", { style: "margin-top:14px;display:flex;gap:8px;align-items:center" },
+    h("button", { class: "btn primary", onclick: () => go("review") }, "פתח סקירה ", h("kbd", null, "Enter")),
+    h("span", { class: "muted", style: "font-size:13.5px" }, `${j.docs.length} מסמכים · ${j.docs.reduce((a, d) => a + d.boxes.length, 0)} סימונים`)));
+  if (j.status === "error") card.append(h("p", { style: "color:var(--danger);margin:10px 0 0" }, j.error || ""));
+  if (j.status === "done") {
+    const v = j.verify || {};
+    card.append(h("p", { style: "margin:10px 0" }, v.total_residuals ? h("span", { class: "chip warn" }, `! נמצאו ${v.total_residuals} שאריות אפשריות. מומלץ לבדוק.`) : h("span", { class: "chip ok" }, "✓ אימות: 0 שאריות")));
+    for (const p of j.results || []) {
+      const name = p.split(/[\\/]/).pop();
+      card.append(h("div", { class: "result-row" }, h("span", { "aria-hidden": "true" }, "📄"), h("span", { class: "fn", title: p }, name),
+        S.desktop?.shell && !j.demo ? [h("button", { class: "btn outline sm", onclick: () => S.desktop.shell.openPath(p).catch((e) => toast(e.message, "danger")) }, "פתח"),
+          h("button", { class: "btn quiet sm", onclick: () => S.desktop.shell.showItemInFolder(p).catch(() => {}) }, "הצג בתיקייה")] : h("span", { class: "faint" }, "בדמה לא נוצר קובץ")));
+    }
+  }
+  const lg = S.engine.log.slice(-1)[0];
+  if (lg && j.status === "running") card.append(h("div", { class: "faint mono", style: "margin-top:8px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, lg));
+  return card;
+}
+
+/* =====================================================================
+   Client card editor
+   ===================================================================== */
+function renderEdit(w) {
+  const e = S.editing; if (!e) return go("home");
+  const card = e.card;
+  const wrap = h("div", { class: "page-wrap" }); w.append(wrap);
+  const listField = (k, label, hint, dir) => h("div", { class: "field" }, h("label", { for: "f_" + k }, label),
+    h("textarea", { id: "f_" + k, dir: dir || "auto", oninput: (ev) => card[k] = ev.target.value.split("\n").map((s) => s.trim()).filter(Boolean) }, (card[k] || []).join("\n")),
+    hint ? h("span", { class: "hint" }, hint) : null);
+  const strField = (k, label, dir, type) => h("div", { class: "field" }, h("label", { for: "f_" + k }, label),
+    h("input", { id: "f_" + k, dir: dir || "auto", type: type || "text", value: card[k] || "", oninput: (ev) => card[k] = ev.target.value }));
+  const fam = h("div");
+  const drawFam = () => {
+    fam.replaceChildren(...card.family.map((m, i) => h("div", { class: "fam-row" },
+      h("input", { "aria-label": "שם", placeholder: "שם", value: m.name || "", oninput: (ev) => m.name = ev.target.value }),
+      h("input", { "aria-label": "קרבה", placeholder: "קרבה (אשתו, בנו…)", value: m.relation || "", oninput: (ev) => m.relation = ev.target.value }),
+      h("input", { "aria-label": "ת״ז", placeholder: "ת״ז", dir: "ltr", value: m.id_number || "", oninput: (ev) => m.id_number = ev.target.value }),
+      h("input", { "aria-label": "טלפון", placeholder: "טלפון", dir: "ltr", value: (m.phones || []).join(", "), oninput: (ev) => m.phones = ev.target.value.split(",").map((s) => s.trim()).filter(Boolean) }),
+      h("button", { class: "icon-btn", "aria-label": "הסר", onclick: () => { card.family.splice(i, 1); drawFam(); } }, "✕"))));
+  };
+  drawFam();
+  wrap.append(h("div", { class: "section-title" }, h("h2", { style: "flex:1" }, e.id ? "עריכת כרטיס לקוח" : "כרטיס לקוח חדש")),
+    h("div", { class: "banner" }, h("div", { class: "body", style: "font-size:13.5px" },
+      "הכרטיס נשמר באחסון האב-טיפוס, כפי שאישרת. בגרסה הסופית הוא יישמר רק במסד המוצפן המקומי. פרטי גופים ציבוריים (בית דין, ביטוח לאומי, בית חולים) לא נכנסים לכאן ולא מושחרים.")),
+    h("div", { class: "card card-pad" }, h("div", { class: "form" },
+      strField("full_name", "שם מלא"), strField("id_number", "ת״ז / דרכון", "ltr"),
+      strField("birth_date", "תאריך לידה", "ltr"), listField("aliases", "כינויים ואיותים", "שורה לכל כתיב, כולל שגיאות OCR נפוצות"),
+      listField("phones", "טלפונים", "שורה לכל מספר", "ltr"), listField("emails", "דוא״ל", null, "ltr"),
+      listField("addresses", "כתובות"), listField("accounts", "חשבונות, רכב, כרטיסים", null, "ltr"),
+      listField("employers", "מעסיקים"), listField("other_ids", "מזהים נוספים", "מספר עובד, חבר קופה וכו׳", "ltr"),
+      listField("places", "מקומות מזהים", "יישוב קטן, מקום עבודה"), listField("case_numbers", "מספרי תיק", "לשיוך בלבד, לא מושחרים", "ltr"),
+      h("div", { class: "field wide" }, h("label", null, "בני משפחה"), fam,
+        h("div", null, h("button", { class: "btn quiet sm", onclick: () => { card.family.push({ name: "", relation: "", id_number: "", phones: [] }); drawFam(); } }, "＋ בן משפחה"))),
+      h("div", { class: "field wide" }, h("label", { for: "f_notes" }, "הערות"), h("textarea", { id: "f_notes", oninput: (ev) => card.notes = ev.target.value }, card.notes || ""))),
+      h("div", { class: "form-actions" },
+        h("button", { class: "btn primary", onclick: async () => {
+          if (!card.full_name.trim()) { toast("חסר שם מלא", "warn"); $("#f_full_name").focus(); return; }
+          card.family = card.family.filter((m) => (m.name || "").trim());
+          const prev = S.clients.find((c) => c.id === e.id);
+          try { const id = await saveClient(e.id, { card, docs: prev?.docs || [] }); S.currentId = id; S.editing = null; toast("הכרטיס נשמר", "ok", 2500); go("client"); }
+          catch (err) { toast("השמירה נכשלה: " + err.message, "danger"); }
+        } }, "שמור כרטיס"),
+        h("button", { class: "btn quiet", onclick: () => { S.editing = null; go(S.currentId ? "client" : "home"); } }, "ביטול"),
+        h("span", { class: "spacer" }),
+        e.id ? h("button", { class: "btn danger", onclick: (ev) => armThen(ev.currentTarget, "לחץ שוב למחיקה", async () => { await deleteClient(e.id); S.currentId = null; S.editing = null; go("home"); }) }, "מחק לקוח") : null)));
+  setTimeout(() => $("#f_full_name")?.focus(), 0);
+}
+
+function armThen(btn, armedLabel, fn) {
+  if (btn.classList.contains("armed")) { btn.classList.remove("armed"); fn(); return; }
+  const orig = btn.textContent; btn.classList.add("armed"); btn.textContent = armedLabel;
+  setTimeout(() => { btn.classList.remove("armed"); btn.textContent = orig; }, 4000);
+}
+
+/* =====================================================================
+   Adding files: drop (written to local inbox) or a folder browser
+   ===================================================================== */
+const EXT = /\.(pdf|png|jpe?g|tiff?|bmp|webp)$/i;
+function wireDrop(el) {
+  el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("over"); });
+  el.addEventListener("dragleave", () => el.classList.remove("over"));
+  el.addEventListener("drop", async (e) => {
+    e.preventDefault(); el.classList.remove("over");
+    const files = [...(e.dataTransfer?.files || [])].filter((f) => EXT.test(f.name));
+    if (!files.length) { toast("אין כאן קבצים נתמכים (PDF או תמונה).", "warn"); return; }
+    if (!S.desktop?.fs || S.engine.state !== "ok") { startDemo(); return; }
+    try {
+      const dir = `${INBOX_DIR}/${Date.now()}`; await S.desktop.fs.mkdir(dir, { recursive: true });
+      const home = await S.desktop.os.homedir(); const sep = home.includes("\\") ? "\\" : "/";
+      const paths = [];
+      for (const f of files) {
+        const b64 = await blobToB64(f); const rel = `${dir}/${f.name.replace(/[\\/:*?"<>|]/g, "_")}`;
+        await S.desktop.fs.writeFile(rel, b64, "base64"); paths.push(home + sep + rel.replaceAll("/", sep));
+      }
+      startJob(paths);
+    } catch (err) { toast("קריאת הקבצים שנגררו נכשלה: " + err.message + ". נסה 'בחר קבצים'.", "danger"); }
+  });
+}
+function blobToB64(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); }); }
+
+async function openFileBrowser() {
+  if (!S.desktop?.fs || S.engine.state !== "ok") { startDemo(); return; }
+  const home = await S.desktop.os.homedir(); const sep = home.includes("\\") ? "\\" : "/";
+  const c = curClient();
+  let cwd = c?.card?.folder && await S.desktop.fs.exists(c.card.folder).catch(() => false) ? c.card.folder : home + sep + "Desktop";
+  if (!(await S.desktop.fs.exists(cwd).catch(() => false))) cwd = home;
+  const picked = new Set();
+  const list = h("div", { class: "fb-list", role: "listbox", "aria-multiselectable": "true" });
+  const path = h("div", { class: "fb-path" });
+  const count = h("span", { class: "muted" });
+  const pathInput = h("input", { class: "search", dir: "ltr", placeholder: "או הדבק נתיב מלא לקובץ או לתיקייה", style: "margin-top:10px" });
+  async function show(dir) {
+    cwd = dir; list.replaceChildren(h("div", { class: "fb-row faint" }, "טוען…"));
+    let ents = [];
+    try { ents = await S.desktop.fs.readdir(dir); } catch (e) { list.replaceChildren(h("div", { class: "fb-row" }, "לא ניתן לפתוח: " + e.message)); return; }
+    ents = ents.filter((e) => !e.name.startsWith(".") && (e.isDirectory || EXT.test(e.name))).sort((a, b) => (b.isDirectory - a.isDirectory) || a.name.localeCompare(b.name, "he"));
+    const parts = dir.split(/[\\/]/).filter(Boolean);
+    path.replaceChildren(h("button", { onclick: () => show(home) }, "בית"), ...parts.map((p, i) => h("button", { onclick: () => show((dir.startsWith("/") ? "/" : "") + parts.slice(0, i + 1).join(sep) + (i === 0 && /:$/.test(p) ? sep : "")) }, p)));
+    list.replaceChildren(...(ents.length ? ents.map((e) => {
+      const full = dir.replace(/[\\/]$/, "") + sep + e.name;
+      const row = h("div", { class: "fb-row", role: "option", tabindex: "0", "aria-selected": picked.has(full) ? "true" : "false" },
+        e.isDirectory ? h("span", { "aria-hidden": "true" }, "📁") : h("input", { type: "checkbox", tabindex: "-1", checked: picked.has(full) }),
+        h("span", { class: "n" }, e.name));
+      const act = () => { if (e.isDirectory) return show(full); picked.has(full) ? picked.delete(full) : picked.add(full); row.querySelector("input").checked = picked.has(full); row.setAttribute("aria-selected", picked.has(full)); count.textContent = picked.size ? `${picked.size} נבחרו` : ""; };
+      row.onclick = act; row.onkeydown = (k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); act(); } };
+      return row;
+    }) : [h("div", { class: "fb-row faint" }, "אין כאן מסמכים נתמכים")]));
+  }
+  const m = modal("בחירת מסמכים", h("div", null,
+    h("div", { style: "display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap" },
+      ["Desktop", "Documents", "Downloads"].map((n) => h("button", { class: "btn quiet sm", onclick: () => show(home + sep + n) }, { Desktop: "שולחן העבודה", Documents: "מסמכים", Downloads: "הורדות" }[n]))),
+    path, list, pathInput),
+    [h("button", { class: "btn primary", onclick: async () => {
+      const typed = pathInput.value.trim().replace(/^"|"$/g, "");
+      if (typed) {
+        const st = await S.desktop.fs.stat(typed).catch(() => null);
+        if (!st) { toast("הנתיב לא נמצא", "warn"); return; }
+        if (st.isDirectory) { show(typed); pathInput.value = ""; return; }
+        picked.add(typed);
+      }
+      if (!picked.size) { toast("לא נבחרו קבצים", "warn"); return; }
+      m.close(); startJob([...picked]);
+    } }, "השחר את הנבחרים"), count]);
+  show(cwd);
+}
+
+function modal(title, body, footer = []) {
+  const root = $("#modalRoot"); const prev = document.activeElement;
+  const box = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title },
+    h("header", null, h("h3", null, title), h("button", { class: "icon-btn", "aria-label": "סגור", onclick: () => close() }, "✕")),
+    h("div", { class: "mbody" }, body), footer.length ? h("footer", null, footer) : null);
+  const scrim = h("div", { class: "scrim", onclick: (e) => { if (e.target === scrim) close(); } }, box);
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  function close() { scrim.remove(); document.removeEventListener("keydown", onKey, true); prev?.focus?.(); }
+  document.addEventListener("keydown", onKey, true);
+  root.append(scrim); setTimeout(() => box.querySelector("button, input")?.focus(), 0);
+  return { close, box };
+}
+
+/* =====================================================================
+   Jobs
+   ===================================================================== */
+async function startJob(paths) {
+  const c = curClient();
+  if (S.job && ["running", "burning"].includes(S.job.status)) { toast("יש עבודה פעילה. המתן לסיומה.", "warn"); return; }
+  S.job = newJob({ clientId: c?.id || null });
+  engineSet("busy");
+  renderWork();
+  try {
+    const r = await call("job_start", { paths, client_card: c ? cardOnly(c) : null });
+    S.job.id = r.job_id;
+    if (c) await updateClientDocs(c.id, (docs) => { for (const p of paths) docs.push({ name: p.split(/[\\/]/).pop(), path: p, status: "processing", job: r.job_id, ts: Date.now() }); });
+    flushEarly();
+  } catch (e) { S.job.status = "error"; S.job.error = e.message; engineSet("ok"); renderWork(); toast(e.message, "danger"); }
+}
+function newJob(extra) { return Object.assign({ id: null, stage: "intake", label: "קליטת קבצים", status: "running", docs: [], docIdx: 0, approved: {}, excluded: new Set(), visited: new Set(), seen: {}, results: [] }, extra); }
+const early = [];
+function flushEarly() { const q = early.splice(0); for (const [id, m] of q) onJobEvent(id, m); }
+
+function onJobEvent(jobId, m) {
+  const j = S.job;
+  if (!j || !j.id) { early.push([jobId, m]); return; }
+  if (j.id !== jobId) return;
+  switch (m.type) {
+    case "log": elog(m.msg); throttleRender(); break;
+    case "stage": j.stage = m.stage; j.label = m.label; $("#sbJob").textContent = m.label; updateTray(); throttleRender(); break;
+    case "preview_ready": {
+      j.status = "preview_ready"; j.stage = "review"; j.docs = normalizeDocs(m.docs); j.docIdx = 0; j.approved = {};
+      j.excluded = new Set(j.docs.flatMap((d) => d.boxes.filter((b) => b.st === "suggested").map((b) => b.id)));
+      $("#sbJob").textContent = `${j.docs.length} מסמכים ממתינים לסקירה`;
+      if (j.clientId) updateClientDocs(j.clientId, (docs) => docs.forEach((d) => { if (d.job === j.id && d.status === "processing") d.status = "review"; }));
+      notify(`${j.docs.length} מסמכים מוכנים לסקירה`);
+      engineSet("ok"); if (S.view !== "review") renderWork(); else renderWork();
+      break;
+    }
+    case "done": {
+      j.status = "done"; j.stage = "done"; j.results = m.result_paths || []; j.verify = m.verify;
+      if (j.clientId) updateClientDocs(j.clientId, (docs) => docs.forEach((d) => {
+        if (d.job !== j.id) return; d.status = "burned"; d.ts = Date.now();
+        const stem = d.name.replace(/\.[^.]+$/, ""); d.result = j.results.find((r) => r.split(/[\\/]/).pop().startsWith(stem)) || j.results[0] || "";
+      }));
+      $("#sbJob").textContent = "הצריבה הושלמה"; notify("הצריבה הושלמה. הקבצים המושחרים מוכנים.");
+      engineSet("ok"); go(j.clientId ? "client" : "home"); break;
+    }
+    case "error":
+      j.status = "error"; j.error = m.msg; toast("שגיאה במנוע: " + m.msg, "danger");
+      if (j.clientId) updateClientDocs(j.clientId, (docs) => docs.forEach((d) => { if (d.job === j.id && d.status === "processing") d.status = "error"; }));
+      engineSet("ok"); renderWork(); break;
+    case "end": break;
+  }
+}
+let rT = 0;
+function throttleRender() { if (S.view === "review") return; clearTimeout(rT); rT = setTimeout(renderWork, 250); }
+
+function normalizeDocs(docs) {
+  return (docs || []).map((d) => ({
+    ...d,
+    boxes: (d.boxes || []).map((b) => ({ ...b, st: b.manual ? "manual" : (["certain", "review", "suggested"].includes(b.status) ? b.status : "certain") })),
+  }));
+}
+
+/* =====================================================================
+   Review
+   ===================================================================== */
+const imgCache = new Map();
+async function pageSrc(p) {
+  if (p.dataUrl) return p.dataUrl;
+  if (imgCache.has(p.path)) return imgCache.get(p.path);
+  const pr = S.desktop.fs.readFile(p.path, "base64").then((b) => "data:image/png;base64," + b);
+  imgCache.set(p.path, pr); return pr;
+}
+const STL = { certain: ["accent", "■ ודאי"], review: ["warn", "? לבדיקה"], suggested: ["neutral", "+ הצעה"], manual: ["accent", "✎ ידני"] };
+const CAT = { NAME: "שם", PERSON: "שם", ISRAELI_ID: "ת״ז", ID: "מזהה", PHONE: "טלפון", EMAIL: "דוא״ל", ADDRESS: "כתובת", DATE: "תאריך", BIRTH_DATE: "תאריך לידה", ACCOUNT: "חשבון", EMPLOYER: "מעסיק", CASE: "מספר תיק", MANUAL: "ידני" };
+
+function docGate(d) {
+  const j = S.job;
+  const unseen = d.pages.filter((p) => !(j.seen[d.key + ":" + p.num] >= 1200)).length;
+  const reviewLeft = d.boxes.filter((b) => b.st === "review" && !j.visited.has(b.id)).length;
+  return { unseen, reviewLeft, ok: unseen === 0 && reviewLeft === 0 };
+}
+
+let io = null, seenTimer = 0;
+function renderReview(w) {
+  const j = S.job; const d = j.docs[j.docIdx]; if (!d) return;
+  const root = h("div", { class: "review" + (S.showLabels ? " show-labels" : "") }); w.append(root);
+
+  // ---- box list (grouped by status, then by value) ----
+  const list = h("div", { class: "rv-list" });
+  list.append(h("div", { class: "rv-list-head" },
+    h("div", { style: "display:flex;align-items:center;gap:8px" }, h("b", { style: "flex:1;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, d.filename),
+      h("button", { class: "btn quiet sm", onclick: () => go(j.clientId ? "client" : "home") }, "יציאה")),
+    j.docs.length > 1 ? h("div", { class: "doc-tabs" }, j.docs.map((x, i) => h("button", { class: "doc-tab" + (j.approved[x.key] ? " approved" : ""), "aria-current": i === j.docIdx ? "true" : "false", title: x.filename, onclick: () => { j.docIdx = i; S.cur = null; renderWork(); } }, x.filename))) : null));
+  const items = h("div", { class: "rv-items", role: "list" });
+  const sections = [["review", "לבדיקה"], ["certain", "ודאי"], ["manual", "סומן ידנית"], ["suggested", "הצעות (לא מסומן כברירת מחדל)"]];
+  for (const [st, title] of sections) {
+    const bs = d.boxes.filter((b) => b.st === st); if (!bs.length) continue;
+    items.append(h("div", { class: "grp-title" }, h("span", { class: "chip " + STL[st][0] }, STL[st][1]), title, h("span", { class: "faint" }, `(${bs.length})`)));
+    const groups = new Map();
+    for (const b of bs) { const k = (b.category || "") + "|" + (b.value || b.id); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(b); }
+    for (const [, g] of groups) {
+      const b0 = g[0]; const on = g.some((b) => !j.excluded.has(b.id));
+      const pagesTxt = [...new Set(g.map((b) => b.page))].join(",");
+      const row = h("div", { class: "ent" + (g.some((b) => b.id === S.cur) ? " current" : ""), role: "listitem", "data-ids": g.map((b) => b.id).join(" ") },
+        h("input", { type: "checkbox", checked: on, "aria-label": "השחר " + (b0.value || "סימון"), onclick: (e) => { e.stopPropagation(); toggleIds(g.map((b) => b.id), !on); } }),
+        h("div", { style: "min-width:0" }, h("div", { class: "v" + (on ? "" : " off") }, b0.value || "(ללא טקסט)"),
+          h("div", { class: "sub" }, (CAT[b0.category] || b0.category || "") + ` · ${g.length > 1 ? g.length + " מופעים · " : ""}עמ׳ `, ltr(pagesTxt))),
+        st === "review" ? h("span", { class: "seen" }, g.every((b) => j.visited.has(b.id)) ? "✓ נצפה" : "") : h("span"));
+      row.onclick = () => focusBox(b0.id);
+      items.append(row);
+    }
+  }
+  if (!d.boxes.length) items.append(h("p", { class: "faint", style: "padding:16px" }, "לא נמצאו פרטים מזהים. עבור על העמודים, ואם צריך סמן ידנית עם N."));
+  list.append(items);
+  const termIn = h("input", { placeholder: "הוסף מונח וזהה מחדש (T)", id: "termInput", "aria-label": "מונח נוסף להשחרה" });
+  list.append(h("form", { class: "rv-add", onsubmit: (e) => { e.preventDefault(); addTerm(termIn.value); } }, termIn, h("button", { class: "btn outline sm" }, "הוסף")));
+  root.append(list);
+
+  // ---- viewer ----
+  const viewer = h("div", { class: "viewer", id: "viewer" });
+  viewer.append(h("div", { class: "viewer-tools" },
+    h("button", { class: "btn outline", "aria-pressed": S.draw ? "true" : "false", onclick: () => { S.draw = !S.draw; renderWork(); } }, "✎ סימון ידני ", h("kbd", null, "N")),
+    h("button", { class: "btn outline", "aria-pressed": S.showLabels ? "true" : "false", onclick: () => { S.showLabels = !S.showLabels; renderWork(); } }, "תוויות ", h("kbd", null, "L")),
+    h("span", { class: "spacer" }),
+    h("button", { class: "icon-btn", "aria-label": "הקטן", onclick: () => zoom(-0.15) }, "−"), h("span", { class: "mono" }, Math.round(S.zoom * 100) + "%"),
+    h("button", { class: "icon-btn", "aria-label": "הגדל", onclick: () => zoom(0.15) }, "+")));
+  const pages = h("div", { class: "pages" });
+  const width = Math.round(Math.min(900, Math.max(420, (innerWidth - 520))) * S.zoom);
+  for (const p of d.pages) {
+    const ratio = p.h && p.w ? p.h / p.w : 1.414;
+    const pg = h("div", { class: "pg" + (S.draw ? " drawing" : ""), id: `pg-${p.num}`, "data-key": d.key + ":" + p.num, style: `width:${width}px;height:${Math.round(width * ratio)}px` },
+      h("span", { class: "pgnum" }, `עמ׳ ${p.num} / ${d.pages.length}`), h("div", { class: "loading" }, "טוען עמוד…"));
+    pageSrc(p).then((src) => { const img = h("img", { src, alt: `עמוד ${p.num}`, draggable: "false" }); pg.querySelector(".loading")?.replaceWith(img); }).catch((e) => { const l = pg.querySelector(".loading"); if (l) l.textContent = "טעינת העמוד נכשלה: " + e.message; });
+    for (const b of d.boxes.filter((b) => b.page === p.num)) {
+      const off = j.excluded.has(b.id);
+      const el = h("div", { class: `rx rx-${b.st}${off ? " off" : ""}${b.id === S.cur ? " is-current" : ""}`, id: "rx-" + cssId(b.id), title: b.value || "",
+        style: `left:${(b.left / p.w) * 100}%;top:${(b.top / p.h) * 100}%;width:${(b.width / p.w) * 100}%;height:${(b.height / p.h) * 100}%` });
+      el.onclick = (e) => { e.stopPropagation(); if (S.draw) return; S.cur === b.id ? toggleIds([b.id], off) : focusBox(b.id); };
+      pg.append(el);
+    }
+    wireDraw(pg, d, p);
+    pages.append(pg);
+  }
+  viewer.append(pages); root.append(viewer);
+
+  // ---- thumbnails ----
+  const th = h("nav", { class: "thumbs", "aria-label": "עמודים" });
+  for (const p of d.pages) {
+    const seen = j.seen[d.key + ":" + p.num] >= 1200;
+    const t = h("button", { class: "thumb" + (seen ? " seen" : ""), id: "th-" + p.num, "aria-label": `עמוד ${p.num}${seen ? ", נצפה" : ", לא נצפה"}`, onclick: () => $("#pg-" + p.num)?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+      h("span", { class: "t" }), h("span", { class: "dot", "aria-hidden": "true" }), String(p.num));
+    pageSrc(p).then((src) => t.querySelector(".t").append(h("img", { src, alt: "" }))).catch(() => {});
+    th.append(t);
+  }
+  root.append(th);
+
+  // ---- gate ----
+  root.append(renderGate(d));
+
+  // seen tracking: a page counts as viewed after 1.2s with ≥45% visible
+  io?.disconnect(); clearInterval(seenTimer);
+  const vis = new Set();
+  io = new IntersectionObserver((ents) => ents.forEach((e) => { const k = e.target.dataset.key; e.isIntersecting && e.intersectionRatio >= 0.45 ? vis.add(k) : vis.delete(k); }), { root: viewer, threshold: [0, 0.45, 0.8] });
+  pages.querySelectorAll(".pg").forEach((p) => io.observe(p));
+  seenTimer = setInterval(() => {
+    if (S.view !== "review" || document.hidden) return;
+    let changed = false;
+    for (const k of vis) { const before = j.seen[k] || 0; j.seen[k] = before + 250; if (before < 1200 && j.seen[k] >= 1200) { changed = true; $("#th-" + k.split(":").pop())?.classList.add("seen"); } }
+    if (changed) refreshGate();
+  }, 250);
+  if (S.cur) setTimeout(() => $("#rx-" + cssId(S.cur))?.scrollIntoView({ block: "center" }), 0);
+}
+const cssId = (id) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+function renderGate(d) {
+  const j = S.job; const g = docGate(d);
+  const willBurn = d.boxes.filter((b) => !j.excluded.has(b.id)).length;
+  const seenPages = d.pages.length - g.unseen;
+  const approved = !!j.approved[d.key];
+  const allApproved = j.docs.every((x) => j.approved[x.key]);
+  const gate = h("div", { class: "gate", id: "gate" },
+    h("div", { class: "counts" },
+      h("span", null, h("b", { class: "num" }, String(willBurn)), " יושחרו"),
+      h("span", null, h("b", { class: "num" }, String(d.boxes.length - willBurn)), " לא יושחרו"),
+      h("div", null, h("div", { style: "font-size:12.5px" }, "נסקרו ", h("b", { class: "num" }, `${seenPages}/${d.pages.length}`), " עמודים"),
+        h("div", { class: "progress cov" }, h("i", { style: `width:${(seenPages / Math.max(1, d.pages.length)) * 100}%` })))),
+    h("span", { class: "spacer" }),
+    !approved && !g.ok ? h("span", { class: "why", id: "gateWhy" }, [g.unseen ? `${g.unseen} עמודים שלא נצפו` : "", g.reviewLeft ? `${g.reviewLeft} סימוני "לבדיקה" שלא נפתחו (J)` : ""].filter(Boolean).join(" · ")) : null);
+  if (!approved) gate.append(h("button", { class: "btn primary big", disabled: !g.ok, "aria-describedby": "gateWhy", onclick: approveDoc }, "✓ אשר מסמך ", h("kbd", null, "Ctrl+Enter")));
+  else gate.append(h("span", { class: "chip ok" }, "✓ המסמך אושר"), h("button", { class: "btn quiet sm", onclick: () => { delete j.approved[d.key]; renderWork(); } }, "בטל אישור"));
+  gate.append(h("button", { class: "btn danger big", id: "burnBtn", disabled: !allApproved, title: allApproved ? "" : "צריבה אפשרית רק אחרי אישור כל המסמכים",
+    onclick: (e) => armThen(e.currentTarget, "לחץ שוב לצריבה סופית", burnNow) }, `🔒 השחר לצמיתות (${Object.keys(j.approved).length}/${j.docs.length})`));
+  return gate;
+}
+function refreshGate() { const d = S.job.docs[S.job.docIdx]; const g = $("#gate"); if (g && d) g.replaceWith(renderGate(d)); updateTray(); }
+
+function toggleIds(ids, on) {
+  const j = S.job; for (const id of ids) on ? j.excluded.delete(id) : j.excluded.add(id);
+  const d = j.docs[j.docIdx]; if (j.approved[d.key]) delete j.approved[d.key];
+  renderWork();
+}
+function orderedBoxes(d) {
+  const ord = { review: 0, certain: 1, manual: 2, suggested: 3 };
+  return [...d.boxes].sort((a, b) => a.page - b.page || a.top - b.top || b.left - a.left);
+}
+function focusBox(id) {
+  const j = S.job; S.cur = id; j.visited.add(id);
+  document.querySelectorAll(".rx.is-current").forEach((x) => x.classList.remove("is-current"));
+  document.querySelectorAll(".ent.current").forEach((x) => x.classList.remove("current"));
+  const el = $("#rx-" + cssId(id)); if (el) { el.classList.add("is-current", "flash"); setTimeout(() => el.classList.remove("flash"), 1300); el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  const row = [...document.querySelectorAll(".ent")].find((r) => r.dataset.ids.split(" ").includes(id));
+  if (row) { row.classList.add("current"); row.scrollIntoView({ block: "nearest" }); const s = row.querySelector(".seen"); if (s && row.dataset.ids.split(" ").every((x) => j.visited.has(x))) s.textContent = "✓ נצפה"; }
+  refreshGate();
+}
+function stepBox(dir) {
+  const d = S.job.docs[S.job.docIdx]; const bs = orderedBoxes(d); if (!bs.length) return;
+  let i = bs.findIndex((b) => b.id === S.cur); i = i < 0 ? (dir > 0 ? 0 : bs.length - 1) : (i + dir + bs.length) % bs.length;
+  focusBox(bs[i].id);
+}
+function approveDoc() {
+  const j = S.job; const d = j.docs[j.docIdx]; if (!docGate(d).ok) return;
+  j.approved[d.key] = true;
+  if (j.clientId) updateClientDocs(j.clientId, (docs) => docs.forEach((x) => { if (x.job === j.id && x.name === d.filename) x.status = "approved"; }));
+  const next = j.docs.findIndex((x) => !j.approved[x.key]);
+  if (next >= 0) { j.docIdx = next; S.cur = null; toast("המסמך אושר. עוברים למסמך הבא.", "ok", 2500); }
+  else toast("כל המסמכים אושרו. אפשר להשחיר לצמיתות.", "ok", 3500);
+  renderWork(); updateTray();
+}
+function zoom(dz) { S.zoom = Math.min(2, Math.max(0.5, S.zoom + dz)); renderWork(); }
+
+function wireDraw(pg, d, p) {
+  let start = null, draft = null;
+  pg.addEventListener("pointerdown", (e) => {
+    if (!S.draw || e.button !== 0) return;
+    const r = pg.getBoundingClientRect(); start = { x: e.clientX - r.left, y: e.clientY - r.top, r };
+    draft = h("div", { class: "draft" }); pg.append(draft); pg.setPointerCapture(e.pointerId);
+  });
+  pg.addEventListener("pointermove", (e) => {
+    if (!start) return; const x = e.clientX - start.r.left, y = e.clientY - start.r.top;
+    Object.assign(draft.style, { left: Math.min(x, start.x) + "px", top: Math.min(y, start.y) + "px", width: Math.abs(x - start.x) + "px", height: Math.abs(y - start.y) + "px" });
+  });
+  pg.addEventListener("pointerup", async (e) => {
+    if (!start) return; const r = start.r; const x = e.clientX - r.left, y = e.clientY - r.top;
+    const sx = p.w / r.width, sy = p.h / r.height;
+    const box = { left: Math.round(Math.min(x, start.x) * sx), top: Math.round(Math.min(y, start.y) * sy), width: Math.round(Math.abs(x - start.x) * sx), height: Math.round(Math.abs(y - start.y) * sy) };
+    start = null; draft.remove();
+    if (box.width < 6 || box.height < 6) return;
+    try {
+      let nb;
+      if (S.job.demo) nb = { id: "M:demo:" + Date.now(), page: p.num, category: "MANUAL", value: "", manual: true, ...box };
+      else nb = await call("add_box", { job_id: S.job.id, key: d.key, page: p.num, ...box });
+      nb.st = "manual"; nb.page = nb.page ?? p.num; d.boxes.push(nb); S.job.visited.add(nb.id); S.cur = nb.id;
+      if (S.job.approved[d.key]) delete S.job.approved[d.key];
+      renderWork();
+    } catch (err) { toast("הוספת הסימון נכשלה: " + err.message, "danger"); }
+  });
+}
+
+async function addTerm(term) {
+  term = (term || "").trim(); if (!term) return;
+  const j = S.job; const c = curClient();
+  if (c && c.id === j.clientId) {
+    const card = cardOnly(c); if (!card.aliases.includes(term)) card.aliases.push(term);
+    await saveClient(c.id, { card, docs: c.docs || [] }).catch(() => {});
+  }
+  if (j.demo) { toast("בדמה אין זיהוי מחדש. במנוע האמיתי המונח נוסף לכרטיס והזיהוי רץ שוב.", "warn"); return; }
+  j.status = "running"; j.stage = "refine"; j.label = "זיהוי מחדש"; engineSet("busy"); go(j.clientId ? "client" : "home");
+  try { await call("refine", { job_id: j.id, client_card: c ? cardOnly(curClient()) : null, names: c ? "" : term }); }
+  catch (e) { toast(e.message, "danger"); engineSet("ok"); }
+}
+
+async function burnNow() {
+  const j = S.job;
+  if (!j.docs.every((x) => j.approved[x.key])) return;
+  j.status = "burning"; j.stage = "burn"; j.label = "צריבה בלתי-הפיכה";
+  if (j.demo) { runDemoBurn(); return; }
+  engineSet("busy"); go(j.clientId ? "client" : "home");
+  try { await call("burn", { job_id: j.id, excluded: [...j.excluded] }); }
+  catch (e) { j.status = "error"; j.error = e.message; engineSet("ok"); renderWork(); }
+}
+
+/* =====================================================================
+   Demo mode: synthetic document drawn on a canvas (no real data)
+   ===================================================================== */
+function makeDemoDoc() {
+  const W = 1240, H = 1754, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#1b1b1b"; x.direction = "rtl"; x.textBaseline = "alphabetic";
+  const boxes = []; let n = 0;
+  const line = (y, segs, size = 30, bold = false) => {
+    x.font = `${bold ? 700 : 400} ${size}px "Frank Ruhl Libre", David, serif`;
+    let right = W - 130;
+    for (const s of segs) {
+      const t = typeof s === "string" ? s : s.t; const w = x.measureText(t).width;
+      x.textAlign = "right"; x.fillText(t, right, y);
+      if (typeof s !== "string") boxes.push({ id: `D:demo:1:${n++}`, page: 1, category: s.c, value: t.trim(), status: s.s || "certain", left: Math.round(right - w - 4), top: Math.round(y - size), width: Math.round(w + 8), height: Math.round(size * 1.35) });
+      right -= w;
+    }
+  };
+  line(170, ["בית הדין האזורי לעבודה בתל אביב"], 34, true);
+  line(220, ["ב״ל ", { t: "00000-00-00", c: "CASE", s: "review" }], 28);
+  line(320, ["התובע: ", { t: "ישראל ישראלי", c: "NAME" }, ", ת״ז ", { t: "000000018", c: "ISRAELI_ID" }], 30, true);
+  line(370, ["מרחוב ", { t: "הדוגמה 1, עיר הדמה", c: "ADDRESS" }, ", טל׳ ", { t: "050-0000000", c: "PHONE" }], 30);
+  line(450, ["נגד: המוסד לביטוח לאומי, סניף הדמה"], 30, true);
+  line(560, ["כתב תביעה"], 36, true);
+  const body = [
+    ["1. התובע, יליד ", { t: "1.1.1980", c: "DATE" }, ", עבד כנהג בחברת ", { t: "הובלות הדמה בע״מ", c: "EMPLOYER", s: "review" }, "."],
+    ["2. ביום 1.1.2025 נפגע התובע בתאונת עבודה, ופונה לבית החולים."],
+    ["3. אשתו של התובע, ", { t: "רחל", c: "NAME", s: "suggested" }, " ", { t: "ישראלי", c: "NAME" }, ", ליוותה אותו לבדיקות."],
+    ["4. הנתבע דחה את התביעה למרות המסמכים הרפואיים שצורפו."],
+    ["5. לפרטים: ", { t: "israel@example.com", c: "EMAIL" }, "."],
+    ["6. אשר על כן מתבקש בית הדין לקבל את התביעה."],
+  ];
+  body.forEach((s, i) => line(650 + i * 62, s, 28));
+  x.fillStyle = "#555"; x.font = "22px Assistant, sans-serif"; x.textAlign = "center"; x.fillText("מסמך דמה. כל הפרטים בדויים.", W / 2, H - 80);
+  return { key: "demo", filename: "כתב-תביעה-דמה.pdf", pages: [{ num: 1, w: W, h: H, dataUrl: c.toDataURL("image/png") }], boxes };
+}
+function startDemo() {
+  if (S.job && ["running", "burning"].includes(S.job.status)) return;
+  const c = curClient();
+  S.job = newJob({ id: "demo", demo: true, clientId: c?.id || null });
+  const seq = [["ocr", "OCR מקומי (דמה)"], ["detect", "זיהוי פרטים מזהים (דמה)"]];
+  seq.forEach(([st, lb], i) => setTimeout(() => onJobEvent("demo", { type: "stage", stage: st, label: lb }), 300 + i * 900));
+  setTimeout(() => document.fonts.ready.then(() => onJobEvent("demo", { type: "preview_ready", docs: [makeDemoDoc()] })), 2200);
+  renderWork(); toast("נפתח מסמך דמה עם פרטים בדויים.", "", 3000);
+}
+function runDemoBurn() {
+  go(S.job.clientId ? "client" : "home");
+  setTimeout(() => onJobEvent("demo", { type: "stage", stage: "verify", label: "אימות שאריות (דמה)" }), 700);
+  setTimeout(() => onJobEvent("demo", { type: "done", result_paths: ["כתב-תביעה-דמה.redacted.pdf"], verify: { total_residuals: 0 } }), 1600);
+}
+
+/* =====================================================================
+   Diagnostics & shortcuts
+   ===================================================================== */
+async function openDiag() {
+  if (S.desktop?.fs && S.engine.state !== "noapp") { try { if ((await S.desktop.permissions.state("full-access")) === "granted") await locateEngine(); } catch {} }
+  const rows = h("tbody");
+  const put = (ok, name, detail) => rows.append(h("tr", null, h("td", null, ok === true ? "✓" : ok === false ? "✕" : "•"), h("td", null, name), h("td", null, typeof detail === "string" ? h("span", { style: "unicode-bidi:plaintext" }, detail) : detail)));
+  put(!!S.desktop?.fs, "אפליקציה מותקנת", S.desktop?.fs ? "כן, עם גישה למחשב" : "לא. הדף פתוח מחוץ לאפליקציה המותקנת");
+  for (const c of S.engine.checks) put(c.ok, c.name, c.detail);
+  const i = S.engine.info;
+  if (i) {
+    put(true, "תקשורת עם המנוע", `גשר ${i.bridge} · מנוע v${i.version || "?"}`);
+    put(!!i.ocr?.local?.available, "Tesseract מקומי", i.ocr?.local?.detail || (i.ocr?.local?.available ? "זמין" : "לא זמין"));
+    put(i.clients_module ? true : null, "מודול כרטיסי לקוח במנוע", i.clients_module ? "קיים: הכרטיס מועבר כ-client_payload" : "לא קיים: הכרטיס מועבר כרשימת מונחים");
+    put(null, "מצב זיהוי", i.detect_mode === "remote" ? "שרת מרוחק" : "מקומי");
+  }
+  put(S.storeKind === "db" ? true : null, "אחסון כרטיסים", S.storeKind === "db" ? "אחסון האב-טיפוס (באישורך)" : "זמני, בזיכרון");
+  put(true, "שליחה ל-Claude", "אין. האפליקציה לא שולחת תוכן מסמכים למודל");
+  const log = h("div", { class: "log", id: "engineLog" }, S.engine.log.join("\n") || "(ריק)");
+  const m = modal("בדיקת חיבור למנוע", h("div", null, h("table", { class: "diag" }, rows), h("h3", { style: "margin:16px 0 8px;font-size:15px" }, "יומן"), log),
+    [S.desktop?.fs ? h("button", { class: "btn primary", onclick: () => { m.close(); connectEngine({ fromClick: true }); } }, S.engine.state === "ok" ? "התחבר מחדש" : "התחבר עכשיו") : null,
+     h("button", { class: "btn quiet", onclick: () => navigator.clipboard.writeText(S.engine.log.join("\n")).then(() => toast("היומן הועתק", "ok", 2000)).catch(() => {}) }, "העתק יומן")].filter(Boolean));
+  log.scrollTop = log.scrollHeight;
+}
+$("#enginePill").onclick = openDiag;
+
+function showKeys() {
+  const rows = [["J / K", "סימון הבא / הקודם"], ["רווח", "השחר או בטל את הסימון הנוכחי"], ["Shift+רווח", "כל המופעים של אותו ערך"], ["N", "מצב סימון ידני"], ["L", "הצג תוויות על הדף"], ["T", "הוסף מונח וזהה מחדש"], ["+ / −", "הגדל / הקטן"], ["Ctrl+Enter", "אשר מסמך ועבור לבא"], ["Ctrl+B", "רשימת הלקוחות"], ["Ctrl+Shift+M", "הבא את החלון לחזית (מכל מקום במחשב)"], ["?", "חלון זה"]];
+  modal("קיצורי מקלדת", h("table", { class: "diag" }, h("tbody", null, rows.map(([k, t]) => h("tr", null, h("td", { style: "width:130px;text-align:start" }, h("kbd", null, k)), h("td", { colspan: "2" }, t))))));
+}
+$("#keysBtn").onclick = showKeys;
+
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (["input", "textarea", "select"].includes(tag) || $("#modalRoot").children.length) return;
+  if (e.ctrlKey && (e.key === "b" || e.key === "B" || e.key === "ב")) { e.preventDefault(); toggleRail(); return; }
+  if (e.key === "?") { showKeys(); return; }
+  if (S.view !== "review") { if (e.key === "Enter" && S.job?.status === "preview_ready") go("review"); return; }
+  const j = S.job; const d = j?.docs?.[j.docIdx]; if (!d) return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && e.key === "Enter") { e.preventDefault(); approveDoc(); return; }
+  if (k === "j" || k === "י") { e.preventDefault(); stepBox(1); }
+  else if (k === "k" || k === "ל") { e.preventDefault(); stepBox(-1); }
+  else if (e.key === " " && S.cur) {
+    e.preventDefault(); const b = d.boxes.find((x) => x.id === S.cur); if (!b) return;
+    const ids = e.shiftKey ? d.boxes.filter((x) => x.value && x.value === b.value).map((x) => x.id) : [b.id];
+    toggleIds(ids, j.excluded.has(b.id));
+  }
+  else if (k === "n" || k === "מ") { S.draw = !S.draw; renderWork(); }
+  else if (k === "l" || k === "ך") { S.showLabels = !S.showLabels; renderWork(); }
+  else if (k === "t" || k === "א") { e.preventDefault(); $("#termInput")?.focus(); }
+  else if (e.key === "+" || e.key === "=") zoom(0.15);
+  else if (e.key === "-") zoom(-0.15);
+  else if (e.key === "Escape") go(j.clientId ? "client" : "home");
+});
+
+/* =====================================================================
+   Boot
+   ===================================================================== */
+async function doInstall() {
+  try { const r = await S.desktop.install.request(); if (r === "installed") toast("ההתקנה החלה. פתח את MarcusRedact מתפריט התחל.", "ok"); }
+  catch (e) { toast("ההתקנה נכשלה: " + e.message, "danger"); }
+}
+async function boot() {
+  renderEngine(); renderRail(); renderWork();
+  let desktop = null;
+  try { desktop = await claude.use("desktop"); } catch {}
+  S.desktop = desktop;
+  initStore();
+  if (!desktop?.fs) {
+    S.installState = await desktop?.install?.state().catch(() => "unavailable") ?? "unavailable";
+    engineSet("noapp"); return;
+  }
+  desktop.app.dock.setIcon(drawIcon(256).toDataURL("image/png")).catch(() => {});
+  desktop.window.setOptions({ width: 1280, height: 820, minWidth: 760, minHeight: 560 }).catch(() => {});
+  extrasDone = false;
+  connectEngine({ fromClick: false });
+  // tray + shortcut work even before the engine connects
+  setupDesktopExtras();
+}
+boot();
+</script>
+</body>
+</html>
