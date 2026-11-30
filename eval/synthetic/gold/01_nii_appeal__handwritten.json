@@ -1,0 +1,401 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "01_nii_appeal",
+ "title": "ערעור ביטוח לאומי",
+ "quality": "handwritten",
+ "quality_desc": "גופן דמוי כתב יד עם רעידות שורה, בסריקה בינונית",
+ "tests": "שם לקוח שהוא גם שם של עץ (אלון/שקד), שם פרטי בלבד, מעסיק, רופאים ועו\"ד שאסור להשחיר",
+ "client_names": [
+  "אלון שקד"
+ ],
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "54321-08-25",
+   "type": "case",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.42494,
+      0.10973,
+      0.55824,
+      0.1226
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "אלון שקד",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.77071,
+      0.15234,
+      0.84888,
+      0.16917
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "031258742",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.6071,
+      0.15138,
+      0.72025,
+      0.16403
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "הדקל 17, רמת גן",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.7068,
+      0.17643,
+      0.85075,
+      0.19656
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "052-5550147",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.72046,
+      0.20395,
+      0.8578,
+      0.21688
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "alon.shaked@example.com",
+   "type": "email",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.39663,
+      0.19979,
+      0.653,
+      0.21859
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "נעמה רוזן",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.70089,
+      0.23111,
+      0.74309,
+      0.24354
+     ]
+    },
+    {
+     "page": 1,
+     "box": [
+      0.66091,
+      0.23323,
+      0.69264,
+      0.24612
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "*6050",
+   "type": "phone",
+   "label": "keep",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.49411,
+      0.28127,
+      0.55929,
+      0.29396
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "3.4.1979",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.70456,
+      0.35488,
+      0.78872,
+      0.36949
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "הובלות הצפון הדמיונית בע\"מ",
+   "type": "employer",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.23444,
+      0.34966,
+      0.47304,
+      0.36656
+     ]
+    },
+    {
+     "page": 1,
+     "box": [
+      0.36458,
+      0.35481,
+      0.40966,
+      0.36984
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "14.2.2024",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.75844,
+      0.38228,
+      0.86513,
+      0.39486
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "מרדכי אלמוג",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.51431,
+      0.40579,
+      0.62345,
+      0.41983
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "רונית גל",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.75482,
+      0.4364,
+      0.79579,
+      0.44826
+     ]
+    },
+    {
+     "page": 1,
+     "box": [
+      0.72496,
+      0.43579,
+      0.74863,
+      0.44887
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "value": "שקד",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.84811,
+      0.4651,
+      0.88267,
+      0.4783
+     ]
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "value": "הדס שקד",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.47478,
+      0.46066,
+      0.55126,
+      0.47434
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "value": "אורי",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.3991,
+      0.45783,
+      0.43278,
+      0.46761
+     ]
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "value": "שקד",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.57662,
+      0.48717,
+      0.61118,
+      0.50038
+     ]
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "value": "אלון",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.49878,
+      0.48431,
+      0.53542,
+      0.50067
+     ]
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "value": "אלון",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.36073,
+      0.50844,
+      0.39173,
+      0.52474
+     ]
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "value": "נעמה רוזן",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.13487,
+      0.54869,
+      0.22265,
+      0.56277
+     ]
+    }
+   ]
+  }
+ ]
+}

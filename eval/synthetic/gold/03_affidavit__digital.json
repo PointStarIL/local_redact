@@ -1,0 +1,428 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "03_affidavit",
+ "title": "תצהיר (שני עמודים)",
+ "quality": "digital",
+ "quality_desc": "PDF דיגיטלי עם שכבת טקסט (כמו קובץ שנוצר ב-Word)",
+ "tests": "שם לקוח שכל חלקיו מילים רגילות (שחר/טל), ילדים בשמות גפן וים, כינוי, הפצה בין עמודים",
+ "client_names": [
+  "שחר טל"
+ ],
+ "pages": 2,
+ "entities": [
+  {
+   "id": 0,
+   "value": "שחר טל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.7621,
+      0.10547,
+      0.82298,
+      0.11659
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "315784207",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.56089,
+      0.10547,
+      0.64839,
+      0.11659
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "ליאת",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.69274,
+      0.14766,
+      0.72984,
+      0.1565
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "גפן",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.5879,
+      0.14937,
+      0.60847,
+      0.15878
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "וים",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.55968,
+      0.14937,
+      0.58226,
+      0.1565
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "ברחוב השקמה 5, כפר סבא",
+   "type": "address",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.35524,
+      0.14766,
+      0.55444,
+      0.15878
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "9.1.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.78185,
+      0.16876,
+      0.84839,
+      0.17759
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "שחר",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.61129,
+      0.17047,
+      0.64758,
+      0.17987
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "טל",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.50685,
+      0.16876,
+      0.52661,
+      0.17759
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "רועי טל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.78629,
+      0.18985,
+      0.84597,
+      0.20097
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "שחרי",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.63024,
+      0.21209,
+      0.69073,
+      0.22206
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "גפן",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.70242,
+      0.23375,
+      0.72298,
+      0.24316
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "הים",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.42782,
+      0.23375,
+      0.46048,
+      0.24088
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "value": "ניר אלקלעי",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.17944,
+      0.25314,
+      0.26653,
+      0.26425
+     ]
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "value": "2.3.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.77298,
+      0.35861,
+      0.83911,
+      0.36745
+     ]
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "value": "שחר",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.80565,
+      0.4447,
+      0.84194,
+      0.4541
+     ]
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "value": "רועי",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.43468,
+      0.4447,
+      0.46411,
+      0.45268
+     ]
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "value": "שחר טל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.09315,
+      0.51682,
+      0.14879,
+      0.52566
+     ]
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "value": "20.3.2025",
+   "type": "date",
+   "label": "opt",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 2,
+     "box": [
+      0.67903,
+      0.10547,
+      0.75444,
+      0.11431
+     ]
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "value": "דנה כרמלי",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 2,
+     "box": [
+      0.45887,
+      0.10547,
+      0.53952,
+      0.11659
+     ]
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "value": "שחר טל",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 2,
+     "box": [
+      0.36653,
+      0.10547,
+      0.42742,
+      0.11659
+     ]
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "value": "315784207",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 2,
+     "box": [
+      0.13589,
+      0.10547,
+      0.22339,
+      0.11659
+     ]
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "value": "דנה כרמלי",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 2,
+     "box": [
+      0.13266,
+      0.14766,
+      0.21331,
+      0.15878
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -425,7 +425,7 @@ async function saveConfig() {
   });
   await fetch("/api/update/token", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ gitea_token: $("#cfg-gitea").value.trim() }),
+    body: JSON.stringify({ github_token: $("#cfg-github").value.trim() }),
   });
   $("#settings-modal").classList.add("hidden");
   toast("ההגדרות נשמרו", "ok");
@@ -498,8 +498,8 @@ async function checkUpdate(verbose) {
   }
   const btn = $("#btn-upd-apply");
   if (btn) btn.disabled = !u.available;
-  if (u.token_masked !== undefined && $("#cfg-gitea") && !$("#cfg-gitea").value) {
-    $("#cfg-gitea").value = u.token_masked || "";
+  if (u.token_masked !== undefined && $("#cfg-github") && !$("#cfg-github").value) {
+    $("#cfg-github").value = u.token_masked || "";
   }
   if (u.available) showUpdateBanner(u);
   else if (verbose && !u.error) toast("אין עדכון — הגרסה שלך עדכנית", "ok");

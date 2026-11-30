@@ -37,19 +37,30 @@ def render_pdf_page(page, dpi):
     return cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
 
 
+# ביטחון מינימלי של Tesseract OSD לביצוע סיבוב 90/180/270
+OSD_MIN_CONFIDENCE = 5.0
+
+
 def correct_orientation(gray):
     """מזהה סיבוב באמצעות Tesseract OSD ומחזיר (gray_rotated, rotation_deg)."""
     import cv2
     pt = resolve_tesseract()
     rotation = 0
+    confidence = 0.0
     try:
         osd = pt.image_to_osd(gray)
         for line in osd.splitlines():
             if line.startswith("Rotate:"):
                 rotation = int(line.split(":")[1].strip())
-                break
+            elif line.startswith("Orientation confidence:"):
+                confidence = float(line.split(":")[1].strip())
     except Exception as e:  # noqa: BLE001
         eprint(f"[preprocess] OSD נכשל, ממשיך ללא סיבוב: {e}")
+        rotation = 0
+    # OSD אינו אמין על עברית בסריקה גרועה: הוא "מזהה" עמוד הפוך בביטחון 1-3,
+    # בעוד שעמוד הפוך באמת מקבל 20 ומעלה. סיבוב בביטחון נמוך הורס את ה-OCR כולו.
+    if rotation and confidence < OSD_MIN_CONFIDENCE:
+        eprint(f"[preprocess] OSD הציע סיבוב {rotation}° בביטחון נמוך ({confidence:.1f}) — מתעלם")
         rotation = 0
 
     if rotation == 90:
@@ -61,34 +72,73 @@ def correct_orientation(gray):
     return gray, rotation
 
 
-def deskew(gray):
-    """יישור הטיה עדינה באמצעות minAreaRect. מיושם רק לזוויות קטנות וסבירות."""
+def _skew_score(small_bin, angle):
+    """שונות סכומי השורות אחרי סיבוב: שורות טקסט ישרות = פסים חדים = שונות גבוהה."""
     import cv2
-    inv = cv2.bitwise_not(gray)
-    thr = cv2.threshold(inv, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
-    coords = np.column_stack(np.where(thr > 0))
-    if coords.shape[0] < 50:
-        return gray, 0.0
-    angle = cv2.minAreaRect(coords)[-1]
-    if angle < -45:
-        angle = 90 + angle
-    # יישור רק להטיות עדינות (מנע over-rotation על עמודים דלילים)
-    if abs(angle) < 0.3 or abs(angle) > 15:
-        return gray, 0.0
+    h, w = small_bin.shape
+    m = cv2.getRotationMatrix2D((w / 2, h / 2), angle, 1.0)
+    rot = cv2.warpAffine(small_bin, m, (w, h), flags=cv2.INTER_NEAREST,
+                         borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    return float(np.var(rot.sum(axis=1, dtype=np.float64)))
+
+
+def deskew(gray, max_angle=6.0):
+    """יישור הטיה עדינה בשיטת פרופיל הטלה (projection profile).
+
+    הגרסה הקודמת הסתמכה על minAreaRect, שמוסכמת הזווית שלו השתנתה ב-OpenCV 4.5
+    (טווח (0,90] במקום [-90,0)), ולכן בפועל דילגה על הטיות או סובבה לכיוון הלא נכון.
+    כאן מחפשים את הזווית שממקסמת את חדות השורות: חיפוש גס ואז עדין, על תמונה מוקטנת.
+    """
+    import cv2
     h, w = gray.shape
+    scale = 1000.0 / max(h, w)
+    small = cv2.resize(gray, (max(1, int(w * scale)), max(1, int(h * scale))),
+                       interpolation=cv2.INTER_AREA)
+    # סף אדפטיבי: עמיד לתאורה לא אחידה ולרקע אפור של סריקות גרועות
+    small_bin = cv2.adaptiveThreshold(cv2.medianBlur(small, 3), 1, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                      cv2.THRESH_BINARY_INV, 25, 12)
+    # פסים אופקיים דקים (פקס, קווי טופס, קו תחתון) מושכים את החיפוש לזווית 0.
+    # משאירים רק רכיבים קשירים בגובה של אות (3 פיקסלים ומעלה, לא ברוחב חצי עמוד).
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(small_bin, connectivity=8)
+    keep = (stats[:, cv2.CC_STAT_HEIGHT] >= 3) & (stats[:, cv2.CC_STAT_WIDTH] < small.shape[1] // 2)
+    keep[0] = False
+    small_bin = keep[lab].astype(np.uint8)
+    if int(small_bin.sum()) < 200:
+        return gray, 0.0
+    coarse = np.arange(-max_angle, max_angle + 0.01, 0.5)
+    best = max(coarse, key=lambda a: _skew_score(small_bin, a))
+    fine = np.arange(best - 0.5, best + 0.51, 0.1)
+    angle = float(max(fine, key=lambda a: _skew_score(small_bin, a)))
+    # יישור רק להטיות עדינות וסבירות (מנע over-rotation על עמודים דלילים)
+    if abs(angle) < 0.2 or abs(angle) > max_angle - 0.05:
+        return gray, 0.0
     m = cv2.getRotationMatrix2D((w / 2, h / 2), angle, 1.0)
     rotated = cv2.warpAffine(gray, m, (w, h),
                              flags=cv2.INTER_CUBIC,
                              borderMode=cv2.BORDER_REPLICATE)
-    return rotated, round(float(angle), 3)
+    return rotated, round(angle, 3)
+
+
+def flatten_background(gray):
+    """נרמול תאורה: מחלקים בהערכת הרקע (סגירה מורפולוגית שמעלימה את הדיו).
+    בלי זה סף Otsu גלובלי הופך צד כהה של סריקה/צילום לגוש שחור ומוחק את הטקסט."""
+    import cv2
+    h, w = gray.shape
+    k = max(15, (min(h, w) // 60) | 1)
+    small = cv2.resize(gray, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    bg = cv2.morphologyEx(small, cv2.MORPH_CLOSE,
+                          cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k // 4 | 1, k // 4 | 1)))
+    bg = cv2.GaussianBlur(cv2.resize(bg, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 8)
+    return cv2.divide(gray, np.maximum(bg, 1), scale=255)
 
 
 def clean_page(bgr):
-    """אפור -> תיקון כיוון -> deskew -> הסרת רעש -> בינריזציה Otsu. מחזיר (binary, meta)."""
+    """אפור -> תיקון כיוון -> deskew -> נרמול תאורה -> הסרת רעש -> בינריזציה Otsu. מחזיר (binary, meta)."""
     import cv2
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     gray, rotation = correct_orientation(gray)
     gray, skew = deskew(gray)
+    gray = flatten_background(gray)
     gray = cv2.fastNlMeansDenoising(gray, h=10)
     binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
     return binary, {"rotation": rotation, "skew": skew}
