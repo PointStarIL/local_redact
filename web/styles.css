@@ -351,3 +351,4 @@ body.wide .update-banner{bottom:calc(var(--gate-h) + 12px)}
 .flow li.nav:hover{background:var(--elev);color:var(--text)}
 .resume-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding:10px 14px;border-radius:var(--radius-sm);background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn);font-size:14px}
 #prog-back{margin-top:10px}
+.app-version{font-family:"Consolas","Courier New",monospace;font-size:11px;color:var(--muted)}

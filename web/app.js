@@ -998,6 +998,16 @@ async function quitApp() {
   window.close();
 }
 
+// ---------- גרסה בכותרת ----------
+async function loadVersion() {
+  try {
+    const v = await (await fetch("/api/version")).json();
+    const el = $("#app-version");
+    el.textContent = "v" + v.version + (v.commit ? " · " + v.commit : "");
+    el.title = [v.branch ? "ענף: " + v.branch : "", v.commit ? "commit: " + v.commit : ""].filter(Boolean).join("\n");
+  } catch (e) { /* בלי גרסה — לא קריטי */ }
+}
+
 // ---------- חיבור אירועים ----------
 function init() {
   $("#btn-pick-files").onclick = () => pick("files");
@@ -1054,6 +1064,7 @@ function init() {
 
   setFlow("intake");
   renderPicked();
+  loadVersion();
   loadCfgQuiet().then(() => {
     checkGemma();
     // בדיקת עדכון ברקע בעת הפעלה (אם מופעל בהגדרות)
