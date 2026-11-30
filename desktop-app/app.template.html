@@ -296,7 +296,7 @@ table.docs .fn{unicode-bidi:plaintext;font-weight:600;max-width:340px;overflow:h
 <div class="app" id="app">
   <header class="topbar">
     <button class="icon-btn" id="railToggle" title="לקוחות (Ctrl+B)" aria-label="הצג או הסתר את רשימת הלקוחות">☰</button>
-    <div class="brand"><canvas id="brandIcon" width="56" height="56" aria-hidden="true"></canvas><span>MarcusRedact</span><small id="verLabel">v0.0.5</small></div>
+    <div class="brand"><canvas id="brandIcon" width="56" height="56" aria-hidden="true"></canvas><span>MarcusRedact</span><small id="verLabel">v0.0.6</small></div>
     <nav class="crumbs" id="crumbs" aria-label="מיקום"></nav>
     <div class="spacer"></div>
     <button class="pill" id="enginePill" aria-haspopup="dialog"><span class="glyph">○</span><span class="lbl">מנוע לא מחובר</span><span class="tag">LOCAL</span></button>
@@ -328,7 +328,7 @@ table.docs .fn{unicode-bidi:plaintext;font-weight:600;max-width:340px;overflow:h
    דרך backend/bridge.py, בשורות JSON על stdin/stdout. אין שום שליחה של
    תוכן מסמך ל-Claude: הדף לא מצהיר על sample ואינו קורא למודל.
    ===================================================================== */
-const APP_VERSION = "0.0.5";
+const APP_VERSION = "0.0.6";
 const BRIDGE_SRC = JSON.parse(document.getElementById("bridge-source").textContent);
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -350,7 +350,7 @@ const ltr = (t) => h("bdi", { class: "mono", dir: "ltr" }, t);
 
 // ---------- state ----------
 const S = {
-  desktop: null, db: null, uid: null, storeKind: "memory",
+  desktop: null, storeKind: "memory",
   engine: { state: "off", info: null, log: [], proc: null, pending: new Map(), seq: 0, launch: null, checks: [] },
   clients: [], currentId: null, view: "home", editing: null, search: "",
   job: null, // {id, clientId, stage, label, status, docs, docIdx, approved:{}, excluded:Set, visited:Set, seen:{}, results, demo}
@@ -522,6 +522,7 @@ async function spawnBridge(launch) {
   elog(`מחובר: מנוע v${info.version} · גשר ${info.bridge} · ${info.python}`);
   engineSet("ok", { info });
   toast("המנוע המקומי מחובר.", "ok", 3500);
+  useLocalStore(info);
   setupDesktopExtras();
 }
 
@@ -573,55 +574,79 @@ async function notify(body) {
 }
 
 /* =====================================================================
-   Client cards (db: data/users/<uid>/, approved for the prototype)
+   Client cards: the local encrypted DB (clients.db) through the engine.
+   The same cards the regular app and Claude Desktop (the .mcpb) use.
+   Without an engine (demo), cards live only in memory for this session.
    ===================================================================== */
 const CARD_FIELDS = ["full_name", "aliases", "id_number", "birth_date", "addresses", "phones", "emails", "accounts", "family", "employers", "other_ids", "places", "case_numbers", "notes", "folder"];
 function blankCard() { return { full_name: "", aliases: [], id_number: "", birth_date: "", addresses: [], phones: [], emails: [], accounts: [], family: [], employers: [], other_ids: [], places: [], case_numbers: [], notes: "", folder: "" }; }
 let memClients = [];
-function clientsCol() { return S.db.collection("data/users/" + S.uid); }
+const docState = new Map(); // path -> {status, result, job, ts}: status of documents in this session
 
-async function initStore() {
-  try {
-    const db = await claude.use("db"); const user = await claude.use("user");
-    const uid = user ? await user.id() : null;
-    if (db && uid) {
-      S.db = db; S.uid = uid; S.storeKind = "db";
-      let first = true;
-      const timer = setTimeout(() => { if (first) { $("#sbStore").textContent = "כרטיסים: הטעינה מתעכבת"; } }, 10000);
-      clientsCol().onSnapshot((snap) => {
-        first = false; clearTimeout(timer);
-        S.clients = snap.docs.map((d) => ({ id: d.id, ...structuredClone(d.data()) }));
-        sortClients(); renderRail(); if (S.view !== "review") renderWork();
-      }, (err) => { clearTimeout(timer); toast("טעינת הכרטיסים נכשלה: " + (err?.message || err), "danger"); });
-    }
-  } catch (e) { console.warn(e); }
-  $("#sbStore").textContent = S.storeKind === "db" ? "כרטיסים: אחסון האב-טיפוס (מוצפן בשרתי Anthropic)" : "כרטיסים: זמניים בזיכרון";
-  if (S.storeKind !== "db") { S.clients = memClients; renderRail(); renderWork(); }
+function storeLabel() {
+  $("#sbStore").textContent = S.storeKind === "local" ? "כרטיסים: מסד מקומי מוצפן" : S.storeKind === "nolocal" ? "כרטיסים: אין מסד מקומי בגרסת המנוע" : "כרטיסים: זמניים (הדגמה)";
 }
+function useMemoryStore() { S.storeKind = "memory"; S.clients = memClients; storeLabel(); renderRail(); renderWork(); }
+async function useLocalStore(info) {
+  if (!info?.clients_module || !(info.bridge >= 2)) { S.storeKind = "nolocal"; storeLabel(); return; }
+  S.storeKind = "local"; storeLabel();
+  await loadLocalClients();
+}
+let loadingClients = false;
+async function loadLocalClients() {
+  if (S.storeKind !== "local" || !S.engine.proc || loadingClients) return;
+  loadingClients = true;
+  try {
+    const rows = await call("clients_list");
+    const next = rows.map((r) => ({
+      id: r.id, card: r.card, updated: (r.updated || 0) * 1000,
+      docs: (r.documents || []).map((d) => ({ name: (d.path || "").split(/[\\/]/).pop(), path: d.path, job: d.job_id, ts: (d.added || 0) * 1000, status: "added", ...(docState.get(d.path) || {}) })).reverse(),
+    }));
+    const sig = JSON.stringify(next);
+    if (sig !== S._clientsSig) {
+      S._clientsSig = sig; S.clients = next; sortClients();
+      if (S.currentId && !curClient()) S.currentId = null;
+      renderRail(); if (S.view === "home" || S.view === "client") renderWork();
+    }
+  } catch (e) { elog("טעינת הלקוחות נכשלה: " + e.message); }
+  finally { loadingClients = false; }
+}
+// a card that Claude Desktop or the regular app added shows up without a restart
+setInterval(() => { if (!document.hidden) loadLocalClients(); }, 5000);
+addEventListener("focus", () => loadLocalClients());
+
 function sortClients() { S.clients.sort((a, b) => (b.updated || 0) - (a.updated || 0)); }
 async function saveClient(id, data) {
-  data.updated = Date.now();
-  if (S.storeKind === "db") {
-    if (!id) { const ref = await clientsCol().add(data); return ref.id; }
-    await clientsCol().doc(id).set(data); return id;
+  if (S.storeKind === "local") {
+    const r = await call("client_save", { client_id: id || null, card: data.card });
+    await loadLocalClients(); return r.id;
   }
+  if (S.storeKind === "nolocal") throw new Error("גרסת המנוע במחשב לא כוללת כרטיסי לקוח. עדכן את MarcusRedact.");
+  data.updated = Date.now();
   if (!id) { id = "m" + Date.now(); memClients.push({ id, ...data }); }
   else { const i = memClients.findIndex((c) => c.id === id); memClients[i] = { id, ...data }; }
   S.clients = memClients; sortClients(); renderRail(); return id;
 }
 async function deleteClient(id) {
-  if (S.storeKind === "db") await clientsCol().doc(id).delete();
-  else { memClients = memClients.filter((c) => c.id !== id); S.clients = memClients; renderRail(); }
+  if (S.storeKind === "local") { await call("client_delete", { client_id: id }); await loadLocalClients(); return; }
+  memClients = memClients.filter((c) => c.id !== id); S.clients = memClients; renderRail();
 }
-const curClient = () => S.clients.find((c) => c.id === S.currentId) || null;
-function initials(n) { const p = (n || "").trim().split(/\s+/); return ((p[0] || "?")[0] + (p[1] ? p[1][0] : "")).toUpperCase(); }
-function cardOnly(c) { const o = {}; for (const k of CARD_FIELDS) o[k] = c?.card?.[k] ?? blankCard()[k]; return o; }
 async function updateClientDocs(clientId, fn) {
   const c = S.clients.find((x) => x.id === clientId); if (!c) return;
+  if (S.storeKind === "local") {
+    // the document list itself lives in the local DB; only the session status is kept here
+    const docs = structuredClone(c.docs || []); fn(docs);
+    for (const d of docs) if (d.path) docState.set(d.path, { status: d.status, result: d.result, job: d.job, ts: d.ts });
+    c.docs = docs; renderRail(); if (S.view !== "review") renderWork();
+    return;
+  }
   const data = structuredClone({ card: c.card, docs: c.docs || [] });
   data.docs = fn(data.docs) || data.docs;
   await saveClient(clientId, data).catch((e) => toast("שמירת רשימת המסמכים נכשלה: " + e.message, "danger"));
 }
+const curClient = () => S.clients.find((c) => c.id === S.currentId) || null;
+function initials(n) { const p = (n || "").trim().split(/\s+/); return ((p[0] || "?")[0] + (p[1] ? p[1][0] : "")).toUpperCase(); }
+function cardOnly(c) { const o = {}; for (const k of CARD_FIELDS) o[k] = c?.card?.[k] ?? blankCard()[k]; return o; }
 
 /* =====================================================================
    Rendering: rail, crumbs, workspace
@@ -746,7 +771,7 @@ function renderClient(wrap, c) {
   const docs = c.docs || [];
   wrap.append(h("div", { class: "section-title" }, h("h3", null, "מסמכים בתיק"), h("span", { class: "faint", style: "font-size:13px" }, docs.length ? `${docs.length} מסמכים` : "")));
   if (!docs.length) { wrap.append(h("div", { class: "card empty", style: "padding:24px" }, "עדיין אין מסמכים בתיק הזה.")); return; }
-  const lbl = { processing: ["neutral", "בעיבוד"], review: ["warn", "! ממתין לסקירה"], approved: ["accent", "✓ נבדק"], burned: ["ok", "■ נצרב"], error: ["danger", "✕ שגיאה"], stale: ["neutral", "נקטע"] };
+  const lbl = { added: ["neutral", "בתיק"], processing: ["neutral", "בעיבוד"], review: ["warn", "! ממתין לסקירה"], approved: ["accent", "✓ נבדק"], burned: ["ok", "■ נצרב"], error: ["danger", "✕ שגיאה"], stale: ["neutral", "נקטע"] };
   const tb = h("tbody");
   for (const d of [...docs].reverse()) {
     const [k, t] = lbl[d.status] || ["neutral", d.status];
@@ -821,7 +846,7 @@ function renderEdit(w) {
   drawFam();
   wrap.append(h("div", { class: "section-title" }, h("h2", { style: "flex:1" }, e.id ? "עריכת כרטיס לקוח" : "כרטיס לקוח חדש")),
     h("div", { class: "banner" }, h("div", { class: "body", style: "font-size:13.5px" },
-      "הכרטיס נשמר באחסון האב-טיפוס, כפי שאישרת. בגרסה הסופית הוא יישמר רק במסד המוצפן המקומי. פרטי גופים ציבוריים (בית דין, ביטוח לאומי, בית חולים) לא נכנסים לכאן ולא מושחרים.")),
+      S.storeKind === "local" ? "הכרטיס נשמר במסד המוצפן המקומי במחשב, אותו מסד שהאפליקציה הרגילה ו-Claude למחשב משתמשים בו. פרטי גופים ציבוריים (בית דין, ביטוח לאומי, בית חולים) לא נכנסים לכאן ולא מושחרים." : "מצב הדגמה: הכרטיס נשמר רק עד שהחלון נסגר. כשהמנוע מחובר, הכרטיסים נשמרים במסד המוצפן המקומי.")),
     h("div", { class: "card card-pad" }, h("div", { class: "form" },
       strField("full_name", "שם מלא"), strField("id_number", "ת״ז / דרכון", "ltr"),
       strField("birth_date", "תאריך לידה", "ltr"), listField("aliases", "כינויים ואיותים", "שורה לכל כתיב, כולל שגיאות OCR נפוצות"),
@@ -947,9 +972,11 @@ async function startJob(paths) {
   engineSet("busy");
   renderWork();
   try {
-    const r = await call("job_start", { paths, client_card: c ? cardOnly(c) : null });
+    const r = await call("job_start", S.storeKind === "local" && c ? { paths, client_id: c.id } : { paths, client_card: c ? cardOnly(c) : null });
     S.job.id = r.job_id;
-    if (c) await updateClientDocs(c.id, (docs) => { for (const p of paths) docs.push({ name: p.split(/[\\/]/).pop(), path: p, status: "processing", job: r.job_id, ts: Date.now() }); });
+    for (const p of paths) docState.set(p, { status: "processing", job: r.job_id, ts: Date.now() });
+    if (c && S.storeKind === "local") await loadLocalClients();
+    else if (c) await updateClientDocs(c.id, (docs) => { for (const p of paths) docs.push({ name: p.split(/[\\/]/).pop(), path: p, status: "processing", job: r.job_id, ts: Date.now() }); });
     flushEarly();
   } catch (e) { S.job.status = "error"; S.job.error = e.message; engineSet("ok"); renderWork(); toast(e.message, "danger"); }
 }
@@ -1198,13 +1225,14 @@ function wireDraw(pg, d, p) {
 async function addTerm(term) {
   term = (term || "").trim(); if (!term) return;
   const j = S.job; const c = curClient();
-  if (c && c.id === j.clientId) {
+  if (c && c.id === j.clientId && S.storeKind !== "local") {
     const card = cardOnly(c); if (!card.aliases.includes(term)) card.aliases.push(term);
     await saveClient(c.id, { card, docs: c.docs || [] }).catch(() => {});
   }
   if (j.demo) { toast("בדמה אין זיהוי מחדש. במנוע האמיתי המונח נוסף לכרטיס והזיהוי רץ שוב.", "warn"); return; }
   j.status = "running"; j.stage = "refine"; j.label = "זיהוי מחדש"; engineSet("busy"); go(j.clientId ? "client" : "home");
-  try { await call("refine", { job_id: j.id, client_card: c ? cardOnly(curClient()) : null, names: c ? "" : term }); }
+  try { await call("refine", S.storeKind === "local" && j.clientId ? { job_id: j.id, added_term: term } : { job_id: j.id, client_card: c ? cardOnly(curClient()) : null, names: c ? "" : term });
+    if (S.storeKind === "local") loadLocalClients(); }
   catch (e) { toast(e.message, "danger"); engineSet("ok"); }
 }
 
@@ -1285,7 +1313,7 @@ async function openDiag() {
     put(i.clients_module ? true : null, "מודול כרטיסי לקוח במנוע", i.clients_module ? "קיים: הכרטיס מועבר כ-client_payload" : "לא קיים: הכרטיס מועבר כרשימת מונחים");
     put(null, "מצב זיהוי", i.detect_mode === "remote" ? "שרת מרוחק" : "מקומי");
   }
-  put(S.storeKind === "db" ? true : null, "אחסון כרטיסים", S.storeKind === "db" ? "אחסון האב-טיפוס (באישורך)" : "זמני, בזיכרון");
+  put(S.storeKind === "local" ? true : S.storeKind === "nolocal" ? false : null, "כרטיסי לקוח", S.storeKind === "local" ? `מסד מקומי מוצפן · ${S.clients.length} לקוחות` : S.storeKind === "nolocal" ? "גרסת המנוע לא כוללת מסד לקוחות" : "זמניים (הדגמה)");
   put(true, "שליחה ל-Claude", "אין. האפליקציה לא שולחת תוכן מסמכים למודל");
   const log = h("div", { class: "log", id: "engineLog" }, S.engine.log.join("\n") || "(ריק)");
   const m = modal("בדיקת חיבור למנוע", h("div", null, h("table", { class: "diag" }, rows), h("h3", { style: "margin:16px 0 8px;font-size:15px" }, "יומן"), log),
@@ -1337,7 +1365,7 @@ async function boot() {
   let desktop = null;
   try { desktop = await claude.use("desktop"); } catch {}
   S.desktop = desktop;
-  initStore();
+  useMemoryStore();
   if (!desktop?.fs) {
     S.installState = await desktop?.install?.state().catch(() => "unavailable") ?? "unavailable";
     engineSet("noapp"); return;

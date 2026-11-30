@@ -50,7 +50,7 @@ try:  # כרטיסי לקוח קיימים רק בגרסאות שכוללות א
 except Exception:  # noqa: BLE001
     clients_mod = None
 
-BRIDGE_VERSION = 1
+BRIDGE_VERSION = 2
 _LOCK = threading.Lock()
 
 
@@ -126,6 +126,40 @@ def _client_args(fn, card):
     return "\n".join(v.strip() for v in vals if v and v.strip()), {}
 
 
+_STORE = None
+
+
+def _store():
+    """מסד כרטיסי הלקוח המוצפן המקומי (אותו מסד שהאפליקציה הרגילה ו-Claude Desktop משתמשים בו)."""
+    global _STORE
+    if clients_mod is None:
+        raise RuntimeError("בגרסת המנוע הזו אין כרטיסי לקוח מקומיים")
+    if _STORE is None:
+        _STORE = clients_mod.ClientStore(core.APPDATA)
+    return _STORE
+
+
+def _with_public(allowlist_text):
+    """טלפונים/דוא"ל ציבוריים שהמשתמש לימד את המערכת: לא מושחרים בשום תיק."""
+    if clients_mod is None:
+        return allowlist_text or ""
+    try:
+        pub = _store().public_values()
+    except Exception:  # noqa: BLE001
+        pub = []
+    return "\n".join([x for x in [(allowlist_text or "").strip()] + pub if x])
+
+
+def _local_payload(fn, client_id):
+    """client_payload מהמסד המקומי (כולל כללי 'לא להשחיר' שנלמדו), כמו בשרת."""
+    rec = _store().get(client_id)
+    if not rec:
+        raise LookupError("הלקוח לא נמצא במסד המקומי")
+    if "client_payload" in inspect.signature(fn).parameters:
+        return "", {"client_payload": clients_mod.engine_payload(rec["card"], _store().keep_rules(client_id))}
+    return clients_mod.terms_text(rec["card"]), {}
+
+
 def _join(*texts):
     return "\n".join(t for t in texts if t and t.strip())
 
@@ -176,27 +210,49 @@ def cmd_job_start(req):
     cfg = core.load_config()
     job_id = str(int(time.time() * 1000))
     job = core.new_job(job_id)
-    names, extra = _client_args(core.run_pipeline, req.get("client_card"))
+    client_id = req.get("client_id") or None
+    if client_id:
+        names, extra = _local_payload(core.run_pipeline, client_id)
+        _store().add_documents(client_id, paths, job_id)
+    else:
+        names, extra = _client_args(core.run_pipeline, req.get("client_card"))
+    job.client_id = client_id
     _pump(job)
     core.run_pipeline(job, paths, cfg, names_text=_join(names, req.get("names", "")),
-                      allowlist_text=req.get("allowlist", ""), **extra)
+                      allowlist_text=_with_public(req.get("allowlist", "")), **extra)
     return {"job_id": job_id}
 
 
 def cmd_refine(req):
     job = _job(req)
-    names, extra = _client_args(core.refine, req.get("client_card"))
+    client_id = getattr(job, "client_id", None)
+    if client_id:
+        added = (req.get("added_term") or "").strip()
+        if added:
+            clients_mod.add_alias(_store(), client_id, added)
+        names, extra = _local_payload(core.refine, client_id)
+    else:
+        names, extra = _client_args(core.refine, req.get("client_card"))
     _pump(job)
     core.refine(job, core.load_config(), names_text=_join(names, req.get("names", "")),
-                allowlist_text=req.get("allowlist", ""), **extra)
+                allowlist_text=_with_public(req.get("allowlist", "")), **extra)
     return {"ok": True}
 
 
 def cmd_burn(req):
     job = _job(req)
+    excluded = req.get("excluded") or []
+    learned = {}
+    if clients_mod is not None:
+        try:  # למידה מהסקירה, כמו באפליקציה הרגילה. לעולם לא עוצרת צריבה.
+            boxes = [b for d in (job.docs or []) for b in d.get("boxes", [])]
+            learned = clients_mod.learn_from_review(_store(), getattr(job, "client_id", None),
+                                                    boxes, excluded)
+        except Exception as e:  # noqa: BLE001
+            job.log(f"אזהרה: שמירת התיקונים נכשלה ({e})")
     _pump(job)
-    core.burn(job, core.load_config(), req.get("excluded") or [])
-    return {"ok": True}
+    core.burn(job, core.load_config(), excluded)
+    return {"ok": True, "learned": learned}
 
 
 def cmd_add_box(req):
@@ -212,7 +268,37 @@ def cmd_add_box(req):
     return core.add_manual_box(job, key, page, left, top, width, height, value)
 
 
+def cmd_clients_list(req):
+    out = []
+    for row in _store().list():
+        rec = _store().get(row["id"]) or {}
+        out.append({"id": row["id"], "card": rec.get("card") or {}, "updated": row.get("updated"),
+                    "documents": _store().documents(row["id"])})
+    return out
+
+
+def cmd_client_save(req):
+    # שים לב: "id" הוא מזהה הבקשה בפרוטוקול; מזהה הלקוח נשלח כ-client_id
+    return {"id": _store().save(req.get("card") or {}, req.get("client_id") or None)}
+
+
+def cmd_client_delete(req):
+    return {"ok": _store().delete(req["client_id"])}
+
+
+def cmd_client_detect(req):
+    """מאתר את כרטיס התיק (כרטיס התיק.md) ליד המסמכים שנבחרו."""
+    for p in req.get("paths") or []:
+        card, src = clients_mod.import_from_path(p)
+        if card:
+            return {"found": True, "client_id": _store().find_match(card), "card": card,
+                    "source": os.path.basename(src)}
+    return {"found": False}
+
+
 COMMANDS = {
+    "clients_list": cmd_clients_list, "client_save": cmd_client_save,
+    "client_delete": cmd_client_delete, "client_detect": cmd_client_detect,
     "hello": cmd_hello, "preflight": cmd_preflight,
     "config_get": cmd_config_get, "config_set": cmd_config_set,
     "job_start": cmd_job_start, "refine": cmd_refine, "burn": cmd_burn,
