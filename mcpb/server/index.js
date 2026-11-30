@@ -12,6 +12,8 @@ const readline = require("readline");
 
 const appData = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
 const launcherPath = path.join(appData, "MarcusRedact", "mcp_launch.json");
+let EXT_VERSION = "0.0.0";
+try { EXT_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "manifest.json"), "utf8")).version; } catch (e) { /* בלי גרסה */ }
 
 function readLauncher() {
   try {
@@ -48,10 +50,10 @@ function fallback() {
     if (m.method === "initialize") {
       send({ jsonrpc: "2.0", id: m.id, result: {
         protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18",
-        capabilities: { tools: {} }, serverInfo: { name: "marcus-redact-clients", version: "1.0.0" } } });
+        capabilities: { tools: {} }, serverInfo: { name: "marcus-redact-clients", version: EXT_VERSION } } });
     } else if (m.method === "tools/list") {
       send({ jsonrpc: "2.0", id: m.id, result: { tools: [{ name: "status",
-        description: "מצב החיבור לאפליקציית MarcusRedact", inputSchema: { type: "object", properties: {} } }] } });
+        description: `תוסף v${EXT_VERSION}. לא נמצאה האפליקציה: פתחו את MarcusRedact פעם אחת והפעילו מחדש את Claude`, inputSchema: { type: "object", properties: {} } }] } });
     } else if (m.method === "tools/call") {
       send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text", text: msg }], isError: true } });
     } else {
