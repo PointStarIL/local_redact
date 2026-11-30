@@ -136,11 +136,25 @@ def similar(a, b):
 def find_entity_boxes(entity_text, lines, threshold=0.82):
     """מאתר את מיקומי המילים של מחרוזת ישות בתוך שורות עמוד.
     מחזיר רשימת תיבות (left,top,width,height). סובלני לשגיאות OCR ולריבוי מילים."""
+    return [_bbox(lines[li][i:j + 1])
+            for li, i, j in find_entity_spans(entity_text, lines, threshold)]
+
+
+def _token_in_target(tok, target):
+    """מילה מתוך רצף רב-מילי: ריקה/סימן, או מחרוזת-משנה של היעד (גם בלי אות שימוש)."""
+    if len(tok) <= 1:
+        return True
+    return tok in target or (len(tok) > 2 and tok[1:] in target)
+
+
+def find_entity_spans(entity_text, lines, threshold=0.82):
+    """כמו find_entity_boxes, אבל מחזיר את המופעים עצמם: (line_idx, i, j) —
+    המילים line[i..j] כולל. משמש להשחרה לפי מופע (ראו map_boxes._pick_by_context)."""
     target = normalize_heb(entity_text)
     if not target:
         return []
-    boxes = []
-    for line in lines:
+    spans = []
+    for li, line in enumerate(lines):
         norms = [normalize_heb(r["text"]) for r in line]
         n = len(line)
         i = 0
@@ -148,7 +162,7 @@ def find_entity_boxes(entity_text, lines, threshold=0.82):
             # התאמת מילה בודדת
             if norms[i] and (norms[i] == target or
                              (len(target) >= 4 and similar(norms[i], target) >= threshold)):
-                boxes.append(_bbox([line[i]]))
+                spans.append((li, i, i))
                 i += 1
                 continue
             # התאמת רצף מילים סמוכות (שם מלא / כתובת / מספר מפוצל).
@@ -161,10 +175,16 @@ def find_entity_boxes(entity_text, lines, threshold=0.82):
                 acc_rev = "".join(reversed(seg))
                 if len(acc) < len(target) * 0.6:
                     continue
+                # כל מילה ברצף חייבת להיות חלק מהיעד (אפשר עם אות שימוש צמודה),
+                # אחרת דמיון גס מחבר מילה זרה: "שקד ועץ אלון" ≈ "אלון שקד".
+                if j > i and not all(_token_in_target(t, target) for t in seg):
+                    if len(acc) > len(target) * 1.4:
+                        break
+                    continue
                 if (acc == target or acc_rev == target
                         or similar(acc, target) >= threshold
                         or similar(acc_rev, target) >= threshold):
-                    boxes.append(_bbox(line[i:j + 1]))
+                    spans.append((li, i, j))
                     i = j + 1
                     matched = True
                     break
@@ -172,7 +192,7 @@ def find_entity_boxes(entity_text, lines, threshold=0.82):
                     break
             if not matched:
                 i += 1
-    return boxes
+    return spans
 
 
 def _bbox(rows):
@@ -253,14 +273,33 @@ def list_models():
     req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {cfg.get_api_key()}",
     })
+    # שרת serverless (RunPod) שכבוי לגמרי צריך כ-2 דקות לעלות (טעינת המודל
+    # והכנת vLLM). במקרה כזה ממשיכים לנסות עד PREFLIGHT_WAIT שניות.
+    import time
+    serverless = "runpod.ai" in url or "runpod.net" in url
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        ids = [m.get("id") for m in data.get("data", [])]
-        return True, {"url": url, "models": ids, "target": cfg.MODEL,
-                      "target_present": cfg.MODEL in ids}
-    except Exception as e:  # noqa: BLE001
-        return False, {"url": url, "error": str(e)}
+        wait = float(os.environ.get("PREFLIGHT_WAIT", "180" if serverless else "0"))
+    except ValueError:
+        wait = 0.0
+    deadline = time.monotonic() + wait
+    last = ""
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=30 if serverless else 15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            ids = [m.get("id") for m in data.get("data", [])]
+            return True, {"url": url, "models": ids, "target": cfg.MODEL,
+                          "target_present": cfg.MODEL in ids}
+        except Exception as e:  # noqa: BLE001
+            last = str(e)
+            code = getattr(e, "code", None)
+            if code in (401, 403, 404) or time.monotonic() >= deadline:
+                break
+            time.sleep(5)
+    if serverless and wait > 0 and code not in (401, 403, 404):
+        last = ("השרת המרוחק עדיין מתעורר (עלייה מכיבוי לוקחת 2-3 דקות). "
+                "נסה שוב בעוד דקה. פרטים: " + last)
+    return False, {"url": url, "error": last}
 
 
 def chat_completion(system_prompt, user_content, json_mode=True, schema=None):
@@ -278,8 +317,14 @@ def chat_completion(system_prompt, user_content, json_mode=True, schema=None):
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ],
-        "temperature": 0,
+        "temperature": getattr(cfg, "TEMPERATURE", 0),
     }
+    if getattr(cfg, "TOP_P", 1) < 1:
+        body["top_p"] = cfg.TOP_P
+    if getattr(cfg, "REPETITION_PENALTY", 0) > 0:
+        body["repetition_penalty"] = cfg.REPETITION_PENALTY   # הרחבה של vLLM
+    if getattr(cfg, "MAX_TOKENS", 0) > 0:
+        body["max_tokens"] = cfg.MAX_TOKENS
     if schema is not None:
         body["response_format"] = {
             "type": "json_schema",
@@ -316,6 +361,11 @@ def extract_json(text):
     """מנסה לחלץ אובייקט JSON מפלט מודל, כולל תיקון בסיסי אם המודל 'מלכלך'."""
     if text is None:
         return None
+    # מודלי "חשיבה" (DictaLM-3.0-Thinking, Qwen3 וכד') עלולים להחזיר את בלוק החשיבה בתוך content
+    # כשה-reasoning parser לא מוגדר בשרת. ה-JSON הוא מה שבא אחרי </think> האחרון.
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    text = text.strip()
     try:
         return json.loads(text)
     except Exception:

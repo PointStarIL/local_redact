@@ -394,6 +394,7 @@ def generate(only=None, qualities=None, out_root=HERE):
                 "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
                 "doc": doc["id"], "title": doc["title"], "quality": q, "quality_desc": q_desc,
                 "tests": doc["tests"], "client_names": doc["client_names"],
+                "client_card": doc.get("client_card"),
                 "pages": len(pages), "entities": gold_entities(pages, entities, M),
             }
             with open(os.path.join(gold_dir, name + ".json"), "w", encoding="utf-8") as f:

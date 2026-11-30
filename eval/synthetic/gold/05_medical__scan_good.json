@@ -8,6 +8,17 @@
  "client_names": [
   "ברק עוזיאל"
  ],
+ "client_card": {
+  "full_name": "ברק עוזיאל",
+  "id_number": "066241571",
+  "birth_date": "22/11/1985",
+  "phones": [
+   "050-5551871"
+  ],
+  "addresses": [
+   "מושב בית עזרא, משק 23"
+  ]
+ },
  "pages": 1,
  "entities": [
   {

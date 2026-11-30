@@ -29,6 +29,15 @@ RETRY_BACKOFF = float(os.environ.get("REDACT_HTTP_BACKOFF", "4"))
 if REMOTE and "GEMMA_TIMEOUT" not in os.environ:
     REQUEST_TIMEOUT = 300
 
+# --- דגימה ---
+# מודל "חשיבה" (DictaLM-3.0-Thinking) נכנס ללולאה אינסופית בבלוק החשיבה עם temperature=0
+# (נמדד ב-RunPod: 4096 טוקנים של חזרה על אותו משפט). לכן במצב מרוחק: 0.6 / top_p 0.95 /
+# repetition_penalty 1.05 ותקרת max_tokens. במצב מקומי (Gemma) נשאר 0, כמו קודם.
+TEMPERATURE = float(os.environ.get("REDACT_TEMPERATURE", "0.6" if REMOTE else "0"))
+TOP_P = float(os.environ.get("REDACT_TOP_P", "0.95" if REMOTE else "1"))
+REPETITION_PENALTY = float(os.environ.get("REDACT_REPETITION_PENALTY", "1.05" if REMOTE else "0"))
+MAX_TOKENS = int(os.environ.get("REDACT_MAX_TOKENS", "4096" if REMOTE else "0"))
+
 
 def _load_dotenv():
     """טוען .env מקומי אם קיים (תיקיית העבודה או תיקיית הפרויקט), בלי תלות חיצונית.

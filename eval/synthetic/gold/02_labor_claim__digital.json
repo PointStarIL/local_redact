@@ -8,6 +8,16 @@
  "client_names": [
   "מיכל אברהמי-כץ"
  ],
+ "client_card": {
+  "full_name": "מיכל אברהמי-כץ",
+  "id_number": "204563183",
+  "phones": [
+   "054-5550912"
+  ],
+  "addresses": [
+   "שד' הנשיא 88 דירה 4, חיפה"
+  ]
+ },
  "pages": 1,
  "entities": [
   {

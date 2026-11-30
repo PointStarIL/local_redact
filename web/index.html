@@ -38,6 +38,15 @@
   <main id="main">
     <!-- שלב 1: קליטה -->
     <section id="view-intake" class="view active">
+      <div class="client-bar">
+        <label class="client-pick">
+          <span>לקוח</span>
+          <select id="client-select"><option value="">ללא לקוח (הזנה חד-פעמית)</option></select>
+        </label>
+        <button id="btn-client-new" class="btn btn-outline">+ לקוח חדש</button>
+        <button id="btn-client-edit" class="btn btn-ghost hidden">ערוך כרטיס</button>
+        <div id="client-summary" class="muted client-summary"></div>
+      </div>
       <div id="resume-banner" class="resume-banner hidden">
         <span>יש סקירה פתוחה שעוד לא נצרבה.</span>
         <button id="btn-resume" class="btn btn-gold btn-sm">חזרה לסקירה</button>
@@ -221,6 +230,40 @@
   </div>
 
   <!-- הגדרות -->
+  <div id="client-modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head"><h3 id="client-modal-title">כרטיס לקוח</h3><button id="btn-close-client" class="icon-btn">✕</button></div>
+      <div class="modal-body">
+        <p class="muted">הפרטים נשמרים מוצפנים במחשב הזה ומושחרים בכל המסמכים של הלקוח. אפשר גם לבקש מ-Claude לעדכן את הכרטיס (מכרטיס התיק, מקלייר או ממסמך) דרך התוסף MarcusRedact.mcpb.</p>
+        <label class="field"><span>שם מלא *</span><input id="cc-full_name" type="text"></label>
+        <label class="field"><span>כינויים וכתיבים נוספים (שורה לכל אחד)</span><textarea id="cc-aliases" rows="2" placeholder="שחרי&#10;אברהמי-כץ"></textarea></label>
+        <div class="field-row">
+          <label class="field"><span>ת"ז / דרכון</span><input id="cc-id_number" type="text" dir="ltr"></label>
+          <label class="field"><span>תאריך לידה</span><input id="cc-birth_date" type="text" dir="ltr" placeholder="3.4.1979"></label>
+        </div>
+        <label class="field"><span>כתובות (שורה לכל כתובת)</span><textarea id="cc-addresses" rows="2"></textarea></label>
+        <div class="field-row">
+          <label class="field"><span>טלפונים</span><textarea id="cc-phones" rows="2" dir="ltr"></textarea></label>
+          <label class="field"><span>דוא"ל</span><textarea id="cc-emails" rows="2" dir="ltr"></textarea></label>
+        </div>
+        <label class="field"><span>חשבון בנק / אשראי / רכב</span><textarea id="cc-accounts" rows="2" dir="ltr"></textarea></label>
+        <label class="field"><span>בני משפחה (שורה לכל אחד: שם, קרבה, ת"ז או טלפון אם ידוע)</span><textarea id="cc-family" rows="3" placeholder="הדס שקד, אשתו&#10;אורי, בנו, 054-5557716"></textarea></label>
+        <div class="field-row">
+          <label class="field"><span>מעסיקים</span><textarea id="cc-employers" rows="2"></textarea></label>
+          <label class="field"><span>מזהים נוספים (דרכון, מס' חבר בקופה, מס' עובד)</span><textarea id="cc-other_ids" rows="2" dir="ltr"></textarea></label>
+        </div>
+        <label class="field"><span>מקומות שמזהים את הלקוח (מקום עבודה, יישוב קטן)</span><textarea id="cc-places" rows="1"></textarea></label>
+        <label class="field"><span>מספרי תיק (לשיוך בלבד, לא מושחרים)</span><textarea id="cc-case_numbers" rows="1" dir="ltr"></textarea></label>
+        <div id="client-docs" class="muted"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-client-delete" class="btn btn-ghost hidden">מחק לקוח</button>
+        <button id="btn-client-cancel" class="btn btn-outline">ביטול</button>
+        <button id="btn-client-save" class="btn btn-gold">שמור</button>
+      </div>
+    </div>
+  </div>
+
   <div id="settings-modal" class="modal hidden">
     <div class="modal-box modal-wide">
       <div class="modal-head"><h3>הגדרות</h3><button id="btn-close-settings" class="icon-btn">✕</button></div>

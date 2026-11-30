@@ -200,8 +200,10 @@ function renderPicked() {
   });
 }
 function addPicked(paths) {
-  (paths || []).forEach((p) => { if (p && !PICKED.includes(p)) PICKED.push(p); });
+  const fresh = (paths || []).filter((p) => p && !PICKED.includes(p));
+  fresh.forEach((p) => PICKED.push(p));
   renderPicked();
+  if (fresh.length && !CLIENT_ID) detectClient(fresh);
 }
 async function pick(kind) {
   if (!window.pywebview || !window.pywebview.api) {
@@ -308,11 +310,12 @@ async function runJob() {
   setFlow("process");
   const res = await api("/api/job", {
     paths: PICKED, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(),
+    client_id: CLIENT_ID || undefined,
   });
   if (res.error) { toast(res.error, "err"); show("view-intake"); return; }
   JOB = res.job_id;
   EXCLUDED = new Set(); REVIEWED = new Set(); CUR = 0;
-  listen(JOB, progressHandlers((docs) => { DOCS = docs; enterReview(); }));
+  listen(JOB, progressHandlers((docs) => { DOCS = docs; excludeSuggested(DOCS); enterReview(); }));
 }
 
 // ---------- סקירה ----------
@@ -407,7 +410,7 @@ function layoutPage(pw, doc) {
   const pnum = parseInt(pw.dataset.page, 10);
   doc.boxes.filter((b) => b.page === pnum).forEach((b) => {
     const ov = document.createElement("div");
-    ov.className = "ov " + (b.manual ? "man" : "det") + (EXCLUDED.has(b.id) ? " off" : "");
+    ov.className = "ov " + (b.manual ? "man" : "det st-" + (b.status || "review")) + (EXCLUDED.has(b.id) ? " off" : "");
     ov.dataset.id = b.id;
     ov.style.left = (b.left / w * 100) + "%";
     ov.style.top = (b.top / h * 100) + "%";
@@ -449,6 +452,23 @@ function splitUnmapped(doc) {
   (doc.unmapped || []).forEach((u) => (typed.has(normVal(u)) ? out.typed : out.found).push(u));
   return out;
 }
+// מצב הזיהוי: ודאי (מהכרטיס או ממה שהוזן), לבדיקה (נמצא ולא בכרטיס), הצעה (כנראה לא של הלקוח)
+const ST_LABEL = {
+  certain: ["ודאי", "מכרטיס הלקוח או ממה שהזנת"],
+  review: ["לבדיקה", "נמצא, אבל לא בכרטיס הלקוח"],
+  suggested: ["הצעה", "כנראה לא של הלקוח. לא יוסתר אלא אם תסמן"],
+};
+const statusOf = (b) => (b.manual ? "certain" : (b.status || "review"));
+function stBadge(occ) {
+  const st = statusOf(occ[0]);
+  if (st === "review" && !occ[0].status) return "";   // מנוע בלי כרטיס: אין מה להציג
+  const [t, hint] = ST_LABEL[st] || ST_LABEL.review;
+  return `<span class="st-badge st-${st}" title="${hint}">${t}</span>`;
+}
+// הצעות מתחילות כלא-מסומנות: הן יושחרו רק אם המשתמש יסמן
+function excludeSuggested(docs) {
+  docs.forEach((d) => d.boxes.forEach((b) => { if (statusOf(b) === "suggested") EXCLUDED.add(b.id); }));
+}
 // ערך מנורמל: אותו שם/מספר שמופיע כמה פעמים מקובץ לשורה אחת
 const normVal = (v) => String(v || "").replace(/\s+/g, " ").trim();
 function renderBoxList(doc) {
@@ -482,6 +502,7 @@ function renderBoxList(doc) {
         <div class="box-item">
           <input type="checkbox" class="g-cb" title="${multi ? `להסתיר את כל ${occ.length} ההופעות?` : "להסתיר?"}">
           <span class="val" dir="auto">${escapeHtml(occ[0].value) || "—"}</span>
+          ${stBadge(occ)}
           ${multi ? `<span class="cnt" title="מספר הופעות במסמך">${occ.length} הופעות</span>` : ""}
           ${multi
             ? `<button class="pg exp" title="הצג כל הופעה בנפרד">עמ' ${pages.join(", ")} ▾</button>`
@@ -672,13 +693,17 @@ async function refine() {
   RETURN_VIEW = "view-review";
   resetProgress("מעדכן זיהוי…");
   await api("/api/refine", {
-    job_id: JOB, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(),
+    job_id: JOB, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(), added_term: term,
   });
   listen(JOB, progressHandlers((docs) => {
     DOCS = docs;
     EXCLUDED = new Set();
     DOCS.forEach((d) => {
-      d.boxes.forEach((b) => { if (offSigs.has(sig(d, b))) EXCLUDED.add(b.id); });
+      const prev = new Set(before[d.key].split("\n"));
+      d.boxes.forEach((b) => {
+        const k = sig(d, b);
+        if (offSigs.has(k) || (!prev.has(k) && b.status === "suggested" && !b.manual)) EXCLUDED.add(b.id);
+      });
       const after = d.boxes.map((b) => sig(d, b)).sort().join("\n");
       if (after !== before[d.key]) REVIEWED.delete(d.key);   // השתנה => צריך לבדוק שוב
     });
@@ -893,7 +918,9 @@ async function testOcrCloud() {
 }
 async function testConn() {
   const st = $("#test-status");
-  setStatus(st, "בודק…");
+  setStatus(st, modeVal() === "remote"
+    ? "בודק… אם השרת המרוחק כבוי, הוא מתעורר עכשיו וזה יכול לקחת 2-3 דקות."
+    : "בודק…");
   await saveRemoteKey();
   const res = await api("/api/preflight", {
     gemma_base_url: $("#cfg-url").value.trim(),
@@ -1033,6 +1060,139 @@ async function quitApp() {
   window.close();
 }
 
+
+// ---------- כרטיסי לקוח ----------
+let CLIENT_ID = "";
+let EDITING_CLIENT = null;
+let EDITING_FOLDER = "";
+const CC_LIST = ["aliases", "addresses", "phones", "emails", "accounts", "employers", "other_ids", "places", "case_numbers"];
+const CC_TEXT = ["full_name", "id_number", "birth_date"];
+
+async function apiGet(path) { return (await fetch(path)).json(); }
+async function apiDelete(path) { return (await fetch(path, { method: "DELETE" })).json(); }
+
+let CLIENTS_SIG = "";
+async function loadClients(selectId) {
+  const res = await apiGet("/api/clients");
+  CLIENTS_SIG = JSON.stringify(res.clients || []);
+  const sel = $("#client-select");
+  sel.innerHTML = '<option value="">ללא לקוח (הזנה חד-פעמית)</option>';
+  (res.clients || []).forEach((c) => {
+    const o = document.createElement("option");
+    o.value = c.id;
+    o.textContent = c.full_name + (c.case_numbers.length ? ` · ${c.case_numbers[0]}` : "") +
+      (c.documents ? ` · ${c.documents} מסמכים` : "");
+    sel.appendChild(o);
+  });
+  sel.value = selectId || "";
+  onClientChange();
+}
+async function onClientChange() {
+  CLIENT_ID = $("#client-select").value;
+  $("#btn-client-edit").classList.toggle("hidden", !CLIENT_ID);
+  const sum = $("#client-summary");
+  if (!CLIENT_ID) { sum.textContent = ""; return; }
+  const rec = await apiGet(`/api/clients/${CLIENT_ID}`);
+  const t = rec.terms || { certain: [], ambiguous: [] };
+  sum.textContent = `${t.certain.length + t.ambiguous.length} פרטים מהכרטיס יושחרו בכל המסמכים של הלקוח.`;
+}
+function openClientModal(rec) {
+  EDITING_CLIENT = rec ? (rec.id || null) : null;
+  const card = rec ? rec.card : {};
+  EDITING_FOLDER = card.folder || "";
+  CC_TEXT.forEach((k) => { $("#cc-" + k).value = card[k] || ""; });
+  CC_LIST.forEach((k) => { $("#cc-" + k).value = (card[k] || []).join("\n"); });
+  $("#cc-family").value = (card.family || []).map((m) =>
+    [m.name, m.relation || "", m.id_number || "", ...(m.phones || [])]
+      .filter((x, i) => x || i === 1).join(", ").replace(/, $/, "")).join("\n");
+  $("#client-modal-title").textContent = EDITING_CLIENT ? "עריכת כרטיס לקוח"
+    : (rec && rec.source ? "לקוח חדש, מולא מכרטיס התיק. בדוק ואשר" : "לקוח חדש");
+  $("#btn-client-delete").classList.toggle("hidden", !EDITING_CLIENT);
+  const docs = (rec && rec.documents) || [];
+  $("#client-docs").textContent = docs.length ? `${docs.length} מסמכים משויכים ללקוח.` : "";
+  $("#client-modal").classList.remove("hidden");
+  $("#cc-full_name").focus();
+}
+function readClientForm() {
+  const card = {};
+  CC_TEXT.forEach((k) => { card[k] = $("#cc-" + k).value.trim(); });
+  CC_LIST.forEach((k) => { card[k] = $("#cc-" + k).value.split("\n").map((x) => x.trim()).filter(Boolean); });
+  card.folder = EDITING_FOLDER;
+  // "שם, קרבה, ת"ז/טלפון..." — חלק עם ספרות הוא ת"ז (9 ספרות) או טלפון
+  card.family = $("#cc-family").value.split("\n").map((x) => x.trim()).filter(Boolean).map((line) => {
+    const parts = line.split(",").map((x) => x.trim());
+    const m = { name: parts[0], relation: "", id_number: "", phones: [] };
+    parts.slice(1).forEach((p) => {
+      const d = p.replace(/\D/g, "");
+      if (d.length >= 7) {
+        if (d.length === 9 && !/^0[5-9]/.test(d) && !/[-+]/.test(p)) m.id_number = p; else m.phones.push(p);
+      } else if (p && !m.relation) m.relation = p;
+    });
+    return m;
+  });
+  return card;
+}
+async function saveClient() {
+  const card = readClientForm();
+  if (!card.full_name) { toast("חסר שם הלקוח", "err"); return; }
+  const res = await api("/api/clients", { id: EDITING_CLIENT, card });
+  if (res.error) { toast(res.error, "err"); return; }
+  $("#client-modal").classList.add("hidden");
+  toast("הכרטיס נשמר", "ok");
+  loadClients(res.id);
+}
+async function deleteClient() {
+  if (!EDITING_CLIENT) return;
+  if ($("#btn-client-delete").dataset.armed !== "1") {
+    $("#btn-client-delete").dataset.armed = "1";
+    $("#btn-client-delete").textContent = "לחץ שוב למחיקה סופית";
+    return;
+  }
+  await apiDelete(`/api/clients/${EDITING_CLIENT}`);
+  $("#btn-client-delete").dataset.armed = "";
+  $("#btn-client-delete").textContent = "מחק לקוח";
+  $("#client-modal").classList.add("hidden");
+  toast("הלקוח נמחק");
+  loadClients("");
+}
+async function detectClient(paths) {
+  const res = await api("/api/clients/detect", { paths });
+  if (!res.found) return;
+  if (res.client_id) {
+    await loadClients(res.client_id);
+    toast("זוהה לקוח קיים מתיקיית הלקוח", "ok");
+  } else {
+    openClientModal({ card: res.card, source: res.source });
+    toast("נמצא כרטיס התיק. בדוק את הפרטים ושמור", "ok");
+  }
+}
+// Claude (דרך התוסף) יכול ליצור ולעדכן כרטיסים כשהאפליקציה פתוחה: מרעננים את הרשימה
+// כשחוזרים לחלון, ובבדיקה שקטה כל כמה שניות. בלי שינוי אין רינדור מחדש.
+async function refreshClients() {
+  if (!$("#client-modal").classList.contains("hidden")) return;
+  try {
+    const res = await apiGet("/api/clients");
+    if (JSON.stringify(res.clients || []) === CLIENTS_SIG) return;
+    const keep = $("#client-select").value;
+    const known = new Set([...$("#client-select").options].map((o) => o.value));
+    await loadClients(keep);
+    const added = (res.clients || []).filter((c) => !known.has(c.id));
+    if (added.length === 1) toast(`נוסף לקוח: ${added[0].full_name}`, "ok");
+  } catch (e) { /* השרת עסוק או נסגר — ננסה שוב */ }
+}
+function wireClients() {
+  window.addEventListener("focus", refreshClients);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshClients(); });
+  setInterval(() => { if (!document.hidden) refreshClients(); }, 5000);
+  $("#client-select").onchange = onClientChange;
+  $("#btn-client-new").onclick = () => openClientModal(null);
+  $("#btn-client-edit").onclick = async () => openClientModal(await apiGet(`/api/clients/${CLIENT_ID}`));
+  $("#btn-close-client").onclick = $("#btn-client-cancel").onclick = () => $("#client-modal").classList.add("hidden");
+  $("#btn-client-save").onclick = saveClient;
+  $("#btn-client-delete").onclick = deleteClient;
+  loadClients("");
+}
+
 // ---------- גרסה בכותרת ----------
 async function loadVersion() {
   try {
@@ -1100,6 +1260,7 @@ function init() {
   setFlow("intake");
   renderPicked();
   loadVersion();
+  wireClients();
   loadCfgQuiet().then(() => {
     checkGemma();
     // בדיקת עדכון ברקע בעת הפעלה (אם מופעל בהגדרות)

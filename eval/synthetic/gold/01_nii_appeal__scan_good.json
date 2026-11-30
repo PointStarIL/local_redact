@@ -8,6 +8,19 @@
  "client_names": [
   "אלון שקד"
  ],
+ "client_card": {
+  "full_name": "אלון שקד",
+  "id_number": "031258742",
+  "phones": [
+   "052-5550147"
+  ],
+  "emails": [
+   "alon.shaked@example.com"
+  ],
+  "addresses": [
+   "הדקל 17, רמת גן"
+  ]
+ },
  "pages": 1,
  "entities": [
   {

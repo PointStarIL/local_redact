@@ -1,0 +1,1484 @@
+{
+ "engine": "llm-remote+card",
+ "summary": {
+  "digital": {
+   "docs": 9,
+   "must": 78,
+   "recall": 0.6923076923076923,
+   "partial": 0,
+   "ocr": 1.0,
+   "over": 0.0625,
+   "keep": 48,
+   "review": 1.7777777777777777,
+   "precision": 0.890625,
+   "pattern": 0.9130434782608695,
+   "context": 0.75,
+   "ambig": 0.4838709677419355
+  },
+  "סה\"כ": {
+   "docs": 9,
+   "must": 78,
+   "recall": 0.6923076923076923,
+   "partial": 0,
+   "ocr": 1.0,
+   "over": 0.0625,
+   "keep": 48,
+   "review": 1.7777777777777777,
+   "precision": 0.890625,
+   "pattern": 0.9130434782608695,
+   "context": 0.75,
+   "ambig": 0.4838709677419355
+  }
+ },
+ "per_doc": [
+  {
+   "key": "01_nii_appeal__digital__557f80",
+   "doc": "01_nii_appeal",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 9,
+   "boxes_on_target": 7,
+   "statuses": {
+    "certain": 9,
+    "review": 0,
+    "suggested": 1
+   },
+   "unmapped": 3,
+   "entities": [
+    {
+     "value": "54321-08-25",
+     "type": "case",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אלון שקד",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "031258742",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "הדקל 17, רמת גן",
+     "type": "address",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "052-5550147",
+     "type": "phone",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "alon.shaked@example.com",
+     "type": "email",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "נעמה רוזן",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "*6050",
+     "type": "phone",
+     "label": "keep",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "3.4.1979",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "הובלות הצפון הדמיונית בע\"מ",
+     "type": "employer",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "14.2.2024",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "מרדכי אלמוג",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "רונית גל",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "שקד",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "הדס שקד",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.97,
+     "max_cov": 0.97,
+     "ocr_ok": true
+    },
+    {
+     "value": "אורי",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "שקד",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.948,
+     "max_cov": 0.948,
+     "ocr_ok": true
+    },
+    {
+     "value": "אלון",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אלון",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "נעמה רוזן",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  },
+  {
+   "key": "02_labor_claim__digital__4b7380",
+   "doc": "02_labor_claim",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 6,
+   "boxes_on_target": 5,
+   "statuses": {
+    "certain": 4,
+    "review": 2,
+    "suggested": 3
+   },
+   "unmapped": 2,
+   "entities": [
+    {
+     "value": "12345-06-25",
+     "type": "case",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "מיכל אברהמי-כץ",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "204563183",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "שד' הנשיא 88 דירה 4, חיפה",
+     "type": "address",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.867,
+     "max_cov": 0.867,
+     "ocr_ok": true
+    },
+    {
+     "value": "054-5550912",
+     "type": "phone",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "מאפיית לחם הבית הדמיונית בע\"מ",
+     "type": "employer",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "515550123",
+     "type": "company_id",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "1.9.2019",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "30.4.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "IL91 0109 1200 0034 5678 912",
+     "type": "iban",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "יוסי ברקוביץ",
+     "type": "name",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "למיכל",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אברהמי-כץ",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אסף בירנבאום",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  },
+  {
+   "key": "03_affidavit__digital__bc6495",
+   "doc": "03_affidavit",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 15,
+   "boxes_on_target": 13,
+   "statuses": {
+    "certain": 10,
+    "review": 5,
+    "suggested": 1
+   },
+   "unmapped": 3,
+   "entities": [
+    {
+     "value": "שחר טל",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.96,
+     "max_cov": 0.96,
+     "ocr_ok": true
+    },
+    {
+     "value": "315784207",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.982,
+     "max_cov": 0.982,
+     "ocr_ok": true
+    },
+    {
+     "value": "ליאת",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.957,
+     "max_cov": 0.957,
+     "ocr_ok": true
+    },
+    {
+     "value": "גפן",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "וים",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "ברחוב השקמה 5, כפר סבא",
+     "type": "address",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "9.1.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "שחר",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "טל",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "רועי טל",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "שחרי",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.927,
+     "max_cov": 0.927,
+     "ocr_ok": true
+    },
+    {
+     "value": "גפן",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "הים",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "ניר אלקלעי",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "2.3.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.976,
+     "max_cov": 0.976,
+     "ocr_ok": true
+    },
+    {
+     "value": "שחר",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.912,
+     "max_cov": 0.912,
+     "ocr_ok": true
+    },
+    {
+     "value": "רועי",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "שחר טל",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "20.3.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.995,
+     "max_cov": 0.995,
+     "ocr_ok": true
+    },
+    {
+     "value": "דנה כרמלי",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "שחר טל",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "315784207",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "דנה כרמלי",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  },
+  {
+   "key": "04_hearing_en__digital__91d4b7",
+   "doc": "04_hearing_en",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 6,
+   "boxes_on_target": 6,
+   "statuses": {
+    "certain": 5,
+    "review": 1,
+    "suggested": 3
+   },
+   "unmapped": 1,
+   "entities": [
+    {
+     "value": "דניאל רוזנפלד",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.969,
+     "max_cov": 0.969,
+     "ocr_ok": true
+    },
+    {
+     "value": "Daniel Rosenfeld",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.99,
+     "max_cov": 0.99,
+     "ocr_ok": true
+    },
+    {
+     "value": "C4K7P2M91",
+     "type": "passport",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "daniel.rosenfeld@example.com",
+     "type": "email",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.99,
+     "max_cov": 0.99,
+     "ocr_ok": true
+    },
+    {
+     "value": "+972-58-5550331",
+     "type": "phone",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.997,
+     "max_cov": 0.997,
+     "ocr_ok": true
+    },
+    {
+     "value": "נובה-בייט מערכות הדמיונית בע\"מ",
+     "type": "employer",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "5.6.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "EMP-20417",
+     "type": "employee_id",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "Mr. Rosenfeld",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "קרן לוי",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "03-5550123",
+     "type": "phone",
+     "label": "keep",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "hr@example.org",
+     "type": "email",
+     "label": "keep",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "דניאל",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.939,
+     "max_cov": 0.939,
+     "ocr_ok": true
+    },
+    {
+     "value": "1.6.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "Karen Levi",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  },
+  {
+   "key": "05_medical__digital__d5a19a",
+   "doc": "05_medical",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 7,
+   "boxes_on_target": 7,
+   "statuses": {
+    "certain": 5,
+    "review": 2,
+    "suggested": 4
+   },
+   "unmapped": 1,
+   "entities": [
+    {
+     "value": "ברק עוזיאל",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.989,
+     "max_cov": 0.989,
+     "ocr_ok": true
+    },
+    {
+     "value": "066241571",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "22/11/1985",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.991,
+     "max_cov": 0.991,
+     "ocr_ok": true
+    },
+    {
+     "value": "7720146",
+     "type": "member_id",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "מושב בית עזרא, משק 23",
+     "type": "address",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.998,
+     "max_cov": 0.998,
+     "ocr_ok": true
+    },
+    {
+     "value": "050-5551871",
+     "type": "phone",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "לאורית",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.967,
+     "max_cov": 0.967,
+     "ocr_ok": true
+    },
+    {
+     "value": "במוסך עוזיאל ובניו",
+     "type": "employer",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "ברק",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "ברק",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "סיגל אהרוני",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "12345",
+     "type": "license",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "04-6660000",
+     "type": "phone",
+     "label": "keep",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  },
+  {
+   "key": "06_power_of_attorney__digital__bfc742",
+   "doc": "06_power_of_attorney",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 8,
+   "boxes_on_target": 6,
+   "statuses": {
+    "certain": 3,
+    "review": 5,
+    "suggested": 3
+   },
+   "unmapped": 1,
+   "entities": [
+    {
+     "value": "רונית שמש",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "058732165",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.991,
+     "max_cov": 0.991,
+     "ocr_ok": true
+    },
+    {
+     "value": "מרחוב הרימון 9, באר שבע",
+     "type": "address",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "עידו שמש",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "321478950",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.917,
+     "max_cov": 0.917,
+     "ocr_ok": true
+    },
+    {
+     "value": "10-912-34567890",
+     "type": "account",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "4580 1234 5678 9015",
+     "type": "card",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "12-345-67",
+     "type": "plate",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.936,
+     "max_cov": 0.936,
+     "ocr_ok": true
+    },
+    {
+     "value": "שמש",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "רונית",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אביגדור נוי",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "11.11.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  },
+  {
+   "key": "07_protocol__digital__99ea4f",
+   "doc": "07_protocol",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 4,
+   "boxes_on_target": 4,
+   "statuses": {
+    "certain": 3,
+    "review": 1,
+    "suggested": 4
+   },
+   "unmapped": 1,
+   "entities": [
+    {
+     "value": "40404-03-25",
+     "type": "case",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "18.9.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "ענבל ברק",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "משה אורן",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "דוד אורן",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "גיל שחם",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "יעל לוי",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אורן",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "ברחוב העצמאות 40 דירה 12, אשדוד",
+     "type": "address",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "סימה",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "053-5550288",
+     "type": "phone",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.953,
+     "max_cov": 0.953,
+     "ocr_ok": true
+    },
+    {
+     "value": "אביב",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "האורן",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "ברק",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "1.12.2025",
+     "type": "date",
+     "label": "opt",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אורן",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  },
+  {
+   "key": "08_nii_committee__digital__47f616",
+   "doc": "08_nii_committee",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 4,
+   "boxes_on_target": 4,
+   "statuses": {
+    "certain": 4,
+    "review": 0,
+    "suggested": 7
+   },
+   "unmapped": 0,
+   "entities": [
+    {
+     "value": "נתניה",
+     "type": "place",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אור כהן",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.984,
+     "max_cov": 0.984,
+     "ocr_ok": true
+    },
+    {
+     "value": "246813570",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "רחוב הגפן 12, נתניה",
+     "type": "address",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "052-5553904",
+     "type": "phone",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "יעל כהן",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "עמוס דגן",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "שמחה",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "נועה",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "054-5557716",
+     "type": "phone",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "כהן",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אור",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "כהן",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "בשמחה",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אבי גפן",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "אור",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "ים",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "09-8600000",
+     "type": "phone",
+     "label": "keep",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "הרצל 15, נתניה",
+     "type": "address",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  },
+  {
+   "key": "09_employer_letter__digital__d8b8e9",
+   "doc": "09_employer_letter",
+   "quality": "digital",
+   "method": "native",
+   "boxes": 5,
+   "boxes_on_target": 5,
+   "statuses": {
+    "certain": 5,
+    "review": 0,
+    "suggested": 6
+   },
+   "unmapped": 0,
+   "entities": [
+    {
+     "value": "מפעלי הדמה לפלסטיק בע\"מ",
+     "type": "employer",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "03-5551234",
+     "type": "phone",
+     "label": "keep",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "office@example.org",
+     "type": "email",
+     "label": "keep",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "חיים לביא",
+     "type": "name",
+     "label": "must",
+     "difficulty": "context",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "135724680",
+     "type": "id",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "לביא",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "חיים",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "חיים",
+     "type": "name",
+     "label": "must",
+     "difficulty": "ambig",
+     "min_cov": 0.929,
+     "max_cov": 0.929,
+     "ocr_ok": true
+    },
+    {
+     "value": "חיים פרץ",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "050-5559921",
+     "type": "phone",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "haim.lavi@example.com",
+     "type": "email",
+     "label": "must",
+     "difficulty": "pattern",
+     "min_cov": 1.0,
+     "max_cov": 1.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "לביא",
+     "type": "word",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    },
+    {
+     "value": "רינה שגב",
+     "type": "name",
+     "label": "keep",
+     "difficulty": "context",
+     "min_cov": 0.0,
+     "max_cov": 0.0,
+     "ocr_ok": true
+    }
+   ]
+  }
+ ]
+}

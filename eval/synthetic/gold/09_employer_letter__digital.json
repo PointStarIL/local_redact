@@ -1,0 +1,255 @@
+{
+ "note": "מסמך דמה — כל השמות, המספרים והכתובות בדויים.",
+ "doc": "09_employer_letter",
+ "title": "מכתב מהמעסיק",
+ "quality": "digital",
+ "quality_desc": "PDF דיגיטלי עם שכבת טקסט (כמו קובץ שנוצר ב-Word)",
+ "tests": "שם שהוא גם מילה (חיים, לביא), עובד אחר עם אותו שם פרטי, טלפון ודוא\"ל של המעסיק, טלפון של הלקוח שלא בכרטיס",
+ "client_names": [
+  "חיים לביא"
+ ],
+ "client_card": {
+  "full_name": "חיים לביא",
+  "id_number": "135724680",
+  "emails": [
+   "haim.lavi@example.com"
+  ]
+ },
+ "pages": 1,
+ "entities": [
+  {
+   "id": 0,
+   "value": "מפעלי הדמה לפלסטיק בע\"מ",
+   "type": "employer",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.37742,
+      0.07754,
+      0.62258,
+      0.09094
+     ]
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "value": "03-5551234",
+   "type": "phone",
+   "label": "keep",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.51613,
+      0.10547,
+      0.60403,
+      0.11431
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "value": "office@example.org",
+   "type": "email",
+   "label": "keep",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.34919,
+      0.10376,
+      0.50161,
+      0.11716
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "value": "חיים לביא",
+   "type": "name",
+   "label": "must",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.77177,
+      0.13712,
+      0.85202,
+      0.14823
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "value": "135724680",
+   "type": "id",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.64798,
+      0.13712,
+      0.72944,
+      0.14595
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "value": "לביא",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.74315,
+      0.19498,
+      0.77742,
+      0.20382
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "value": "חיים",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.57581,
+      0.21779,
+      0.61008,
+      0.22491
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "value": "חיים",
+   "type": "name",
+   "label": "must",
+   "difficulty": "ambig",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.80242,
+      0.23888,
+      0.83669,
+      0.24601
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "value": "חיים פרץ",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.45484,
+      0.2386,
+      0.52621,
+      0.24829
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "value": "050-5559921",
+   "type": "phone",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.53306,
+      0.25827,
+      0.62984,
+      0.2671
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "value": "haim.lavi@example.com",
+   "type": "email",
+   "label": "must",
+   "difficulty": "pattern",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.2504,
+      0.25684,
+      0.44516,
+      0.26995
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "value": "לביא",
+   "type": "word",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.4629,
+      0.27936,
+      0.5121,
+      0.2882
+     ]
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "value": "רינה שגב",
+   "type": "name",
+   "label": "keep",
+   "difficulty": "context",
+   "boxes": [
+    {
+     "page": 1,
+     "box": [
+      0.24355,
+      0.31271,
+      0.3121,
+      0.32212
+     ]
+    }
+   ]
+  }
+ ]
+}
