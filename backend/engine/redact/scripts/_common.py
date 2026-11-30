@@ -133,6 +133,13 @@ def find_entity_boxes(entity_text, lines, threshold=0.82):
             for li, i, j in find_entity_spans(entity_text, lines, threshold)]
 
 
+def _token_in_target(tok, target):
+    """מילה מתוך רצף רב-מילי: ריקה/סימן, או מחרוזת-משנה של היעד (גם בלי אות שימוש)."""
+    if len(tok) <= 1:
+        return True
+    return tok in target or (len(tok) > 2 and tok[1:] in target)
+
+
 def find_entity_spans(entity_text, lines, threshold=0.82):
     """כמו find_entity_boxes, אבל מחזיר את המופעים עצמם: (line_idx, i, j) —
     המילים line[i..j] כולל. משמש להשחרה לפי מופע (ראו map_boxes._pick_by_context)."""
@@ -160,6 +167,12 @@ def find_entity_spans(entity_text, lines, threshold=0.82):
                 acc = "".join(seg)
                 acc_rev = "".join(reversed(seg))
                 if len(acc) < len(target) * 0.6:
+                    continue
+                # כל מילה ברצף חייבת להיות חלק מהיעד (אפשר עם אות שימוש צמודה),
+                # אחרת דמיון גס מחבר מילה זרה: "שקד ועץ אלון" ≈ "אלון שקד".
+                if j > i and not all(_token_in_target(t, target) for t in seg):
+                    if len(acc) > len(target) * 1.4:
+                        break
                     continue
                 if (acc == target or acc_rev == target
                         or similar(acc, target) >= threshold
@@ -278,8 +291,14 @@ def chat_completion(system_prompt, user_content, json_mode=True, schema=None):
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ],
-        "temperature": 0,
+        "temperature": getattr(cfg, "TEMPERATURE", 0),
     }
+    if getattr(cfg, "TOP_P", 1) < 1:
+        body["top_p"] = cfg.TOP_P
+    if getattr(cfg, "REPETITION_PENALTY", 0) > 0:
+        body["repetition_penalty"] = cfg.REPETITION_PENALTY   # הרחבה של vLLM
+    if getattr(cfg, "MAX_TOKENS", 0) > 0:
+        body["max_tokens"] = cfg.MAX_TOKENS
     if schema is not None:
         body["response_format"] = {
             "type": "json_schema",

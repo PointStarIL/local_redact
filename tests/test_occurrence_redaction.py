@@ -85,6 +85,13 @@ def main():
     p2, _ = _boxes(out, 2)
     assert len(p2) == 1, p2
 
+    # 5. רצף רב-מילי לא "בולע" מילה זרה: "שקד ועץ אלון" אינו "אלון שקד"
+    from _common import find_entity_spans
+    line = [{"text": w} for w in reversed("עץ שקד ועץ אלון".split())]
+    assert find_entity_spans("אלון שקד", [line]) == [], find_entity_spans("אלון שקד", [line])
+    line = [{"text": w} for w in reversed("העורר אלון שקד טען".split())]
+    assert len(find_entity_spans("אלון שקד", [line])) == 1
+
     print("OK — השחרה לפי מופע: context, נפילה בטוחה לכל המופעים, ופרופגציה רק לצורות חד-משמעיות.")
 
 
