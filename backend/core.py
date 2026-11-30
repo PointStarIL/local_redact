@@ -45,7 +45,7 @@ DEFAULT_CONFIG = {
     # במצב remote הטקסט יוצא מהמחשב אחרי חיטוי מקומי. מפתח השרת נשמר ב-.env (REMOTE_LLM_API_KEY).
     "detect_mode": "local",
     "remote_base_url": "",   # למשל https://api.runpod.ai/v2/<ENDPOINT_ID>/openai/v1
-    "remote_model": "",
+    "remote_model": "dicta-il/DictaLM-3.0-24B-Thinking-FP8",   # ראו server/README.md
     # גיבוי ענן ל-OCR (Mistral). כבוי כברירת מחדל: הפעלתו מעלה מסמכים לשרת חיצוני.
     "ocr_cloud_fallback": False,
     # עדכונים מ-Gitea

@@ -40,7 +40,11 @@ class H(BaseHTTPRequestHandler):
         else:
             out = {"entities": [{"text": "רחל כהן", "type": "name"},
                                 {"text": "[טלפון]", "type": "phone"}]}
-        resp = json.dumps({"choices": [{"message": {"content": json.dumps(out, ensure_ascii=False)}}]})
+        content = json.dumps(out, ensure_ascii=False)
+        if "entities" in out:
+            # מודל חשיבה בלי reasoning parser: בלוק <think> עם סוגריים מסולסלים לפני ה-JSON
+            content = "<think>אולי {\"entities\":[{\"text\":\"שגוי\"}]}</think>\n" + content
+        resp = json.dumps({"choices": [{"message": {"content": content}}]})
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -82,11 +86,11 @@ def main():
     ents = json.load(open(os.path.join(out_dir, key, "entities.json"), encoding="utf-8"))
     texts = [e["text"] for p in ents["pages"].values() for e in p]
     assert "[טלפון]" not in texts, "ישות-תגית לא סוננה"
-    assert "רחל כהן" in texts
+    assert "רחל כהן" in texts and "שגוי" not in texts, "בלוק <think> לא הוסר"
     forms = [f for p in ents["profile"] for f in p["forms"]]
     assert "[שם-1]" not in forms and "דוד" in forms, "פרופיל לא סונן כראוי"
     assert FAIL_FIRST["n"] == 0 and meta["sanitized"]["name"] >= 2, meta
-    print("OK — חיטוי, פרופיל, סינון תגיות ו-retry עברו.", meta)
+    print("OK — חיטוי, פרופיל, סינון תגיות הסרת <think> ו-retry עברו.", meta)
 
 
 if __name__ == "__main__":

@@ -309,6 +309,11 @@ def extract_json(text):
     """מנסה לחלץ אובייקט JSON מפלט מודל, כולל תיקון בסיסי אם המודל 'מלכלך'."""
     if text is None:
         return None
+    # מודלי "חשיבה" (DictaLM-3.0-Thinking, Qwen3 וכד') עלולים להחזיר את בלוק החשיבה בתוך content
+    # כשה-reasoning parser לא מוגדר בשרת. ה-JSON הוא מה שבא אחרי </think> האחרון.
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    text = text.strip()
     try:
         return json.loads(text)
     except Exception:
