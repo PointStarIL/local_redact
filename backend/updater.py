@@ -172,8 +172,19 @@ def update_via_git(log=None):
     if rc != 0:
         return False, f"fetch נכשל: {out.strip()[:300]}"
 
+    # ענף בלי upstream (למשל ענף בדיקה שנוצר מ-FETCH_HEAD) — 'git pull' לבד נכשל.
+    # על main מושכים ישירות מ-origin/main; על ענף אחר מסבירים מה לעשות.
+    rc_u, _ = _run_git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], root)
+    pull = ["pull", "--ff-only"]
+    if rc_u != 0:
+        _, branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"], root)
+        if branch.strip() != "main":
+            return False, (f"העדכון האוטומטי עובד מהענף main, וכרגע פעיל הענף '{branch.strip()}'.\n"
+                           "כדי לעבור: git checkout main")
+        pull = ["pull", "--ff-only", "origin", "main"]
+
     say("מחיל עדכון…")
-    rc, out = _run_git(["pull", "--ff-only"], root)
+    rc, out = _run_git(pull, root)
     if rc != 0:
         return False, f"pull נכשל: {out.strip()[:300]}"
 
