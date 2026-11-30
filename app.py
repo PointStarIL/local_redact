@@ -169,7 +169,7 @@ def main():
     if x is not None:
         kwargs.update(x=x, y=y)
     window = webview.create_window(
-        "השחרת מסמכים — מרקוס-לו",
+        "השחרת מסמכים",
         f"http://127.0.0.1:{PORT}/",
         **kwargs,
     )

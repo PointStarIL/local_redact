@@ -1,4 +1,4 @@
-# השחרת מסמכים — מרקוס־לו (אפליקציית Windows)
+# השחרת מסמכים (אפליקציית Windows)
 
 אפליקציית דסקטופ מקומית ל־Windows 11 להשחרת פרטים מזהים במסמכי לקוחות (שמות, ת״ז, כתובות, טלפונים) **לפני** שמעבירים אותם לניתוח חיצוני.
 
@@ -111,7 +111,7 @@ app.py                     # משגר: Flask ברקע + חלון pywebview + מ�
 backend/core.py            # תצורה + תזמור המנוע (subprocess, התקדמות, exclusions)
 backend/server.py          # Flask: API + SSE + הגשת preview
 backend/engine/            # מנוע marcus-law-privacy (ocr + redact) — מועתק, עצמאי
-web/                       # ממשק (HTML/CSS/JS) בעיצוב מרקוס-לו
+web/                       # ממשק (HTML/CSS/JS)
 ```
 
 הגדרות נשמרות ב-`%APPDATA%\MarcusRedact\config.json`; מפתחות API ב-`%APPDATA%\MarcusRedact\.env`; עבודות זמניות ב-`%APPDATA%\MarcusRedact\jobs\`.
