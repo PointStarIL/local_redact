@@ -918,7 +918,9 @@ async function testOcrCloud() {
 }
 async function testConn() {
   const st = $("#test-status");
-  setStatus(st, "בודק…");
+  setStatus(st, modeVal() === "remote"
+    ? "בודק… אם השרת המרוחק כבוי, הוא מתעורר עכשיו וזה יכול לקחת 2-3 דקות."
+    : "בודק…");
   await saveRemoteKey();
   const res = await api("/api/preflight", {
     gemma_base_url: $("#cfg-url").value.trim(),

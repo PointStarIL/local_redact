@@ -253,7 +253,7 @@ def preflight(cfg):
     try:
         p = subprocess.run(_python_prefix() + [PREFLIGHT_MAIN], env=env, cwd=REDACT_DIR,
                            capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=25)
+                           errors="replace", timeout=240)
     except Exception as e:  # noqa: BLE001
         return False, {"error": str(e)}
     out = (p.stdout or "") + (p.stderr or "")

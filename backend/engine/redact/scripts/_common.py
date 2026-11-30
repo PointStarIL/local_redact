@@ -273,14 +273,33 @@ def list_models():
     req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {cfg.get_api_key()}",
     })
+    # שרת serverless (RunPod) שכבוי לגמרי צריך כ-2 דקות לעלות (טעינת המודל
+    # והכנת vLLM). במקרה כזה ממשיכים לנסות עד PREFLIGHT_WAIT שניות.
+    import time
+    serverless = "runpod.ai" in url or "runpod.net" in url
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        ids = [m.get("id") for m in data.get("data", [])]
-        return True, {"url": url, "models": ids, "target": cfg.MODEL,
-                      "target_present": cfg.MODEL in ids}
-    except Exception as e:  # noqa: BLE001
-        return False, {"url": url, "error": str(e)}
+        wait = float(os.environ.get("PREFLIGHT_WAIT", "180" if serverless else "0"))
+    except ValueError:
+        wait = 0.0
+    deadline = time.monotonic() + wait
+    last = ""
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=30 if serverless else 15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            ids = [m.get("id") for m in data.get("data", [])]
+            return True, {"url": url, "models": ids, "target": cfg.MODEL,
+                          "target_present": cfg.MODEL in ids}
+        except Exception as e:  # noqa: BLE001
+            last = str(e)
+            code = getattr(e, "code", None)
+            if code in (401, 403, 404) or time.monotonic() >= deadline:
+                break
+            time.sleep(5)
+    if serverless and wait > 0 and code not in (401, 403, 404):
+        last = ("השרת המרוחק עדיין מתעורר (עלייה מכיבוי לוקחת 2-3 דקות). "
+                "נסה שוב בעוד דקה. פרטים: " + last)
+    return False, {"url": url, "error": last}
 
 
 def chat_completion(system_prompt, user_content, json_mode=True, schema=None):

@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "marcus-redact-clients",
   "display_name": "MarcusRedact – כרטיסי לקוח",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "קריאה ועדכון של כרטיסי הלקוח באפליקציית ההשחרה MarcusRedact, מתוך שיחה עם Claude.",
   "long_description": "מחבר את Claude לכרטיסי הלקוח המוצפנים של MarcusRedact שבמחשב הזה. אפשר לבקש מ-Claude לעדכן כרטיס לקוח מכרטיס התיק, מקלייר או ממסמך שצורף לשיחה. הכרטיסים נשארים מוצפנים במחשב; אין צורך במפתח API או בטוקן. דורש שאפליקציית MarcusRedact מותקנת והופעלה לפחות פעם אחת.",
   "author": {
