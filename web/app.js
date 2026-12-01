@@ -1091,7 +1091,8 @@ async function onClientChange() {
   CLIENT_ID = $("#client-select").value;
   $("#btn-client-edit").classList.toggle("hidden", !CLIENT_ID);
   const sum = $("#client-summary");
-  if (!CLIENT_ID) { sum.textContent = ""; return; }
+  if (!CLIENT_ID) { sum.textContent = ""; CDOCS = []; updateDocsButton(); return; }
+  loadClientDocs().then(updateDocsButton).catch(() => updateDocsButton());
   const rec = await apiGet(`/api/clients/${CLIENT_ID}`);
   const t = rec.terms || { certain: [], ambiguous: [] };
   sum.textContent = `${t.certain.length + t.ambiguous.length} פרטים מהכרטיס יושחרו בכל המסמכים של הלקוח.`;
@@ -1109,7 +1110,8 @@ function openClientModal(rec) {
     : (rec && rec.source ? "לקוח חדש, מולא מכרטיס התיק. בדוק ואשר" : "לקוח חדש");
   $("#btn-client-delete").classList.toggle("hidden", !EDITING_CLIENT);
   const docs = (rec && rec.documents) || [];
-  $("#client-docs").textContent = docs.length ? `${docs.length} מסמכים משויכים ללקוח.` : "";
+  $("#client-docs").textContent = docs.length
+    ? `${docs.length} עיבודים משויכים ללקוח. לצפייה, השחרה מחדש או מחיקה: כפתור "מסמכים קיימים".` : "";
   $("#client-modal").classList.remove("hidden");
   $("#cc-full_name").focus();
 }
@@ -1146,6 +1148,8 @@ async function deleteClient() {
   if ($("#btn-client-delete").dataset.armed !== "1") {
     $("#btn-client-delete").dataset.armed = "1";
     $("#btn-client-delete").textContent = "לחץ שוב למחיקה סופית";
+    if (EDITING_CLIENT === CLIENT_ID && CDOCS.length)
+      toast(`ללקוח ${CDOCS.length} מסמכים בדיסק. כדי לפנות מקום, מחק אותם קודם ב"מסמכים קיימים": מחיקת הכרטיס לא מוחקת אותם.`, "err");
     return;
   }
   await apiDelete(`/api/clients/${EDITING_CLIENT}`);
@@ -1190,7 +1194,169 @@ function wireClients() {
   $("#btn-close-client").onclick = $("#btn-client-cancel").onclick = () => $("#client-modal").classList.add("hidden");
   $("#btn-client-save").onclick = saveClient;
   $("#btn-client-delete").onclick = deleteClient;
+  wireClientDocs();
   loadClients("");
+}
+
+// ---------- מסמכים קיימים של הלקוח ----------
+let CDOCS = [];                 // המסמכים שכבר עובדו ללקוח הנבחר
+let CDOCS_SEL = new Set();      // מזהים שנבחרו ("<job>:<key>")
+const DOC_ST_HE = { redacted: "מושחר", ocr: "OCR שמור, לא נצרב", failed: "העיבוד לא הושלם", missing: "חסרים קבצים" };
+
+function fmtSize(b) {
+  if (!b) return "";
+  if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + " KB";
+  if (b < 1024 * 1024 * 1024) return (b / 1024 / 1024).toFixed(1) + " MB";
+  return (b / 1024 / 1024 / 1024).toFixed(2) + " GB";
+}
+function fmtDate(t) {
+  const d = new Date(t * 1000);
+  return d.toLocaleDateString("he-IL") + " " + d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+}
+async function loadClientDocs() {
+  if (!CLIENT_ID) { CDOCS = []; return; }
+  const res = await apiGet(`/api/clients/${CLIENT_ID}/documents`);
+  CDOCS = res.documents || [];
+  const ids = new Set(CDOCS.map((d) => d.id));
+  CDOCS_SEL = new Set([...CDOCS_SEL].filter((i) => ids.has(i)));
+}
+function updateDocsButton() {
+  const b = $("#btn-client-docs");
+  b.classList.toggle("hidden", !CLIENT_ID);
+  b.textContent = CDOCS.length ? `📂 מסמכים קיימים (${CDOCS.length})` : "📂 מסמכים קיימים";
+}
+async function openDocsModal() {
+  if (!CLIENT_ID) return;
+  CDOCS_SEL = new Set();
+  $("#docs-confirm").classList.add("hidden");
+  const opt = $("#client-select").selectedOptions[0];
+  $("#docs-title").textContent = "מסמכי הלקוח" + (opt ? `: ${opt.textContent.split(" · ")[0]}` : "");
+  $("#docs-list").innerHTML = '<div class="docs-empty">טוען…</div>';
+  $("#docs-modal").classList.remove("hidden");
+  await loadClientDocs();
+  updateDocsButton();
+  renderClientDocs();
+}
+function renderClientDocs() {
+  const list = $("#docs-list");
+  const total = CDOCS.reduce((s, d) => s + (d.size || 0), 0);
+  $("#docs-total").textContent = CDOCS.length ? `${CDOCS.length} מסמכים · ${fmtSize(total)} בדיסק` : "";
+  if (!CDOCS.length) {
+    list.innerHTML = '<div class="docs-empty">עוד לא עובדו מסמכים ללקוח הזה.</div>';
+    updateDocsSel(); return;
+  }
+  list.innerHTML = CDOCS.map((d, i) => {
+    const meta = [fmtDate(d.added), d.pages ? `${d.pages} עמ'` : "", fmtSize(d.size),
+      d.rerun ? "השחרה חוזרת" : "", d.busy ? "בעיבוד עכשיו" : ""].filter(Boolean);
+    return `<label class="doc-row">
+      <input type="checkbox" data-doc="${i}" ${CDOCS_SEL.has(d.id) ? "checked" : ""}>
+      <span class="doc-main">
+        <span class="doc-name" dir="auto" title="${escapeHtml(d.source || d.filename)}">📄 ${escapeHtml(d.filename)}</span>
+        <span class="doc-meta"><span class="doc-st ${d.state}">${DOC_ST_HE[d.state] || d.state}</span>${meta.map((m) => `<span>${escapeHtml(m)}</span>`).join("")}</span>
+      </span>
+      <span class="doc-act">
+        ${d.redacted ? `<button class="btn btn-sm btn-gold" data-open-red="${i}">פתח מושחר</button>` : ""}
+        ${d.source_exists ? `<button class="btn btn-sm btn-outline" data-open-src="${i}">פתח מקור</button>` : ""}
+        ${d.redacted || d.source_exists ? `<button class="btn btn-sm btn-ghost" data-reveal-doc="${i}" title="הצג בתיקייה">📁</button>` : ""}
+      </span>
+    </label>`;
+  }).join("");
+  $$("#docs-list [data-doc]").forEach((cb) => cb.onchange = () => {
+    const id = CDOCS[+cb.dataset.doc].id;
+    if (cb.checked) CDOCS_SEL.add(id); else CDOCS_SEL.delete(id);
+    $("#docs-confirm").classList.add("hidden");
+    updateDocsSel();
+  });
+  const stop = (fn) => (e) => { e.preventDefault(); e.stopPropagation(); fn(); };
+  $$("#docs-list [data-open-red]").forEach((b) => b.onclick = stop(() =>
+    api("/api/open", { path: CDOCS[+b.dataset.openRed].redacted })));
+  $$("#docs-list [data-open-src]").forEach((b) => b.onclick = stop(() =>
+    api("/api/open", { path: CDOCS[+b.dataset.openSrc].source })));
+  $$("#docs-list [data-reveal-doc]").forEach((b) => b.onclick = stop(() => {
+    const d = CDOCS[+b.dataset.revealDoc];
+    api("/api/open", { path: d.redacted || d.source, reveal: true });
+  }));
+  updateDocsSel();
+}
+function selectedDocs() { return CDOCS.filter((d) => CDOCS_SEL.has(d.id)); }
+function updateDocsSel() {
+  const sel = selectedDocs();
+  const all = $("#docs-all");
+  all.checked = CDOCS.length > 0 && sel.length === CDOCS.length;
+  all.indeterminate = sel.length > 0 && sel.length < CDOCS.length;
+  const canRerun = sel.length > 0 && sel.every((d) => d.has_ocr && !d.busy);
+  $("#btn-docs-rerun").disabled = !canRerun;
+  $("#btn-docs-rerun").title = sel.length && !canRerun
+    ? "חלק מהמסמכים שנבחרו אין להם OCR שמור. עבד אותם מחדש מהקובץ המקורי." : "";
+  $("#btn-docs-delete").disabled = !sel.length || sel.some((d) => d.busy);
+  $("#docs-sel").textContent = sel.length
+    ? `נבחרו ${sel.length} · ${fmtSize(sel.reduce((s, d) => s + (d.size || 0), 0))}` : "";
+}
+function toggleAllDocs() {
+  CDOCS_SEL = $("#docs-all").checked ? new Set(CDOCS.map((d) => d.id)) : new Set();
+  $("#docs-confirm").classList.add("hidden");
+  renderClientDocs();
+}
+function askDeleteDocs() {
+  const sel = selectedDocs();
+  if (!sel.length) return;
+  const hasRed = sel.some((d) => d.redacted);
+  $("#docs-confirm-text").innerHTML =
+    `<b>למחוק ${sel.length === 1 ? "מסמך אחד" : sel.length + " מסמכים"} (${fmtSize(sel.reduce((s, d) => s + (d.size || 0), 0))})?</b>
+     <ul>${sel.slice(0, 20).map((d) => `<li dir="auto">${escapeHtml(d.filename)}</li>`).join("")}${sel.length > 20 ? `<li>…ועוד ${sel.length - 20}</li>` : ""}</ul>
+     יימחקו מתיקיית האפליקציה: העותק, ה-OCR השמור${hasRed ? " <b>והקובץ המושחר</b>" : ""}. הפעולה אינה הפיכה.
+     הקובץ המקורי בתיקיית הלקוח לא יימחק.${hasRed ? " אם צריך את הקובץ המושחר, העתק אותו קודם (📁 הצג בתיקייה)." : ""}`;
+  $("#docs-confirm").classList.remove("hidden");
+  $("#btn-docs-del-yes").focus();
+}
+async function doDeleteDocs() {
+  const ids = [...CDOCS_SEL];
+  $("#btn-docs-del-yes").disabled = true;
+  try {
+    const res = await api(`/api/clients/${CLIENT_ID}/documents/delete`, { ids });
+    if (res.error) { toast(res.error, "err"); return; }
+    toast(`נמחקו ${res.deleted} מסמכים · פונו ${fmtSize(res.freed) || "0 KB"}`, "ok");
+    CDOCS = res.documents || [];
+    CDOCS_SEL = new Set();
+    $("#docs-confirm").classList.add("hidden");
+    renderClientDocs();
+    updateDocsButton();
+    loadClients(CLIENT_ID);
+  } finally {
+    $("#btn-docs-del-yes").disabled = false;
+  }
+}
+async function rerunDocs() {
+  const ids = [...CDOCS_SEL];
+  if (!ids.length) return;
+  if (DOCS.length && !BURNED && !RUN_ARMED) {
+    RUN_ARMED = true;
+    toast("יש סקירה פתוחה שעוד לא נצרבה. לחץ שוב כדי להתחיל השחרה חדשה במקומה.", "err");
+    setTimeout(() => { RUN_ARMED = false; }, 5000);
+    return;
+  }
+  RUN_ARMED = false;
+  $("#docs-modal").classList.add("hidden");
+  FLOW_MAX = 0; BURNED = false; PROCESS_LOG = ""; DOCS = [];
+  NAMES_ACCUM = $("#names").value.trim();
+  RETURN_VIEW = "view-intake";
+  resetProgress("משתמש ב-OCR השמור…");
+  setFlow("process");
+  const res = await api("/api/job/rerun", {
+    client_id: CLIENT_ID, ids, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(),
+  });
+  if (res.error) { toast(res.error, "err"); show("view-intake"); return; }
+  JOB = res.job_id;
+  EXCLUDED = new Set(); REVIEWED = new Set(); CUR = 0;
+  listen(JOB, progressHandlers((docs) => { DOCS = docs; excludeSuggested(DOCS); enterReview(); }));
+}
+function wireClientDocs() {
+  $("#btn-client-docs").onclick = openDocsModal;
+  $("#docs-all").onchange = toggleAllDocs;
+  $("#btn-docs-rerun").onclick = rerunDocs;
+  $("#btn-docs-delete").onclick = askDeleteDocs;
+  $("#btn-docs-del-no").onclick = () => $("#docs-confirm").classList.add("hidden");
+  $("#btn-docs-del-yes").onclick = doDeleteDocs;
 }
 
 // ---------- גרסה בכותרת ----------
