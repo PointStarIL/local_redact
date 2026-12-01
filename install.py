@@ -71,18 +71,25 @@ def step(num, text):
 
 
 def ok(text):
-    print(f"  \u2713 {text}")
+    print(f"  [OK] {text}")
 
 
 def warn(text):
-    print(f"  ! {text}")
+    print(f"  [!]  {text}")
 
 
 def fail(text):
-    print(f"  \u2717 {text}")
+    print(f"  [X]  {text}")
 
 
 INTERACTIVE = True
+
+
+def mask(val):
+    """Like core.mask_key, but ASCII only (the Windows console may not show other characters)."""
+    if not val:
+        return ""
+    return ("*" * max(4, len(val) - 4)) + val[-4:]
 
 
 def ask(prompt, default=""):
@@ -108,11 +115,11 @@ def ask_yes_no(prompt, default=True):
             return default
         if not val:
             return default
-        if val in ("y", "yes", "כ", "כן", "1"):
+        if val in ("y", "yes", "1"):
             return True
-        if val in ("n", "no", "ל", "לא", "0"):
+        if val in ("n", "no", "0"):
             return False
-        print("     ענה y או n.")
+        print("     Please answer y or n.")
 
 
 def ask_secret(prompt, current_masked=""):
@@ -121,9 +128,9 @@ def ask_secret(prompt, current_masked=""):
         return ""
     import getpass
     if current_masked:
-        hint = f" (קיים: {current_masked} — Enter כדי להשאיר)"
+        hint = f" (current: {current_masked} - press Enter to keep it)"
     else:
-        hint = " (Enter כדי לדלג)"
+        hint = " (press Enter to skip)"
     try:
         return getpass.getpass(f"  {prompt}{hint}\n  > ").strip()
     except EOFError:
@@ -191,28 +198,28 @@ def pick_base_python(allow_switch):
     ver_str = "%d.%d" % current
 
     if MIN_PY <= current <= MAX_PY:
-        ok(f"Python {ver_str} — נתמך  ({sys.executable})")
+        ok(f"Python {ver_str} - supported  ({sys.executable})")
         return sys.executable
 
     if current < MIN_PY:
-        warn(f"Python {ver_str} ישן מדי (נדרש {MIN_PY[0]}.{MIN_PY[1]} ומעלה).")
+        warn(f"Python {ver_str} is too old ({MIN_PY[0]}.{MIN_PY[1]} or newer is required).")
     else:
-        warn(f"Python {ver_str} חדש מהגרסה שנבדקה ({MAX_PY[0]}.{MAX_PY[1]}); "
-             "ייתכן שאין חבילות מוכנות ל-opencv/pymupdf.")
+        warn(f"Python {ver_str} is newer than the tested version ({MAX_PY[0]}.{MAX_PY[1]}); "
+             "ready-made opencv/pymupdf packages may be missing.")
 
     others = [(v, p) for v, p in find_interpreters() if MIN_PY <= v <= MAX_PY]
     if others:
         best_ver, best_path = max(others)
-        ok("נמצאה גרסה מתאימה: Python %d.%d  (%s)" % (best_ver + (best_path,)))
+        ok("Found a suitable version: Python %d.%d  (%s)" % (best_ver + (best_path,)))
         if allow_switch:
             return best_path
         return best_path
 
-    fail("לא נמצאה במחשב גרסת Python נתמכת.")
-    print(f"     התקן Python {MIN_PY[0]}.{MIN_PY[1]}–{MAX_PY[0]}.{MAX_PY[1]} מ:")
+    fail("No supported Python version was found on this computer.")
+    print(f"     Install Python {MIN_PY[0]}.{MIN_PY[1]}-{MAX_PY[0]}.{MAX_PY[1]} from:")
     print(f"     {PY_DOWNLOAD}")
-    print('     בהתקנה סמן "Add python.exe to PATH".')
-    if current > MAX_PY and ask_yes_no(f"להמשיך בכל זאת עם Python {ver_str}?", default=False):
+    print('     and tick "Add python.exe to PATH" during setup.')
+    if current > MAX_PY and ask_yes_no(f"Continue anyway with Python {ver_str}?", default=False):
         return sys.executable
     return None
 
@@ -232,27 +239,27 @@ def ensure_venv(base_python):
     if os.path.isfile(vpy):
         ver = _py_version(vpy)
         if ver and MIN_PY <= ver <= MAX_PY:
-            ok("סביבה וירטואלית קיימת: .venv  (Python %d.%d)" % ver)
+            ok("Virtual environment exists: .venv  (Python %d.%d)" % ver)
             return vpy
-        warn(".venv קיימת אך פגומה או בגרסה לא נתמכת.")
-        if not ask_yes_no("למחוק ולבנות אותה מחדש?", default=True):
+        warn(".venv exists but is broken or uses an unsupported Python.")
+        if not ask_yes_no("Delete and rebuild it?", default=True):
             return None
         shutil.rmtree(VENV_DIR, ignore_errors=True)
     elif os.path.isdir(VENV_DIR):
-        warn(".venv קיימת אך חסרה בה תיקיית Scripts — נבנה מחדש.")
-        if not ask_yes_no("למחוק ולבנות אותה מחדש?", default=True):
+        warn(".venv exists but has no Scripts folder - it will be rebuilt.")
+        if not ask_yes_no("Delete and rebuild it?", default=True):
             return None
         shutil.rmtree(VENV_DIR, ignore_errors=True)
 
-    print("  בונה סביבה וירטואלית ב-.venv … (עשוי לקחת כמה שניות)")
+    print("  Creating virtual environment in .venv ... (a few seconds)")
     p = subprocess.run([base_python, "-m", "venv", VENV_DIR],
                        capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     if p.returncode != 0 or not os.path.isfile(vpy):
-        fail("יצירת הסביבה הווירטואלית נכשלה.")
+        fail("Creating the virtual environment failed.")
         print((p.stderr or p.stdout or "").strip()[:1500])
         return None
-    ok("נוצרה סביבה וירטואלית: .venv")
+    ok("Virtual environment created: .venv")
     return vpy
 
 
@@ -282,24 +289,24 @@ def missing_modules(vpy):
 def install_requirements(vpy):
     missing = missing_modules(vpy)
     if not missing:
-        ok("כל התלויות כבר מותקנות.")
+        ok("All dependencies are already installed.")
         return True
 
     pkgs = [pkg for pkg, imp in MODULES if imp in missing]
-    print(f"  חסרות תלויות: {', '.join(pkgs)}")
-    print("  מתקין מ-requirements.txt … (הורדה ראשונה עשויה לקחת כמה דקות)\n")
+    print(f"  Missing dependencies: {', '.join(pkgs)}")
+    print("  Installing from requirements.txt ... (the first download may take a few minutes)\n")
     p = subprocess.run([vpy, "-m", "pip", "install", "--disable-pip-version-check",
                         "-r", REQ_PATH])
     print()
     if p.returncode != 0:
-        fail("pip נכשל. בדוק חיבור לאינטרנט / הרשאות ונסה שוב.")
+        fail("pip failed. Check the internet connection / permissions and try again.")
         return False
 
     still = missing_modules(vpy)
     if still:
-        fail(f"עדיין חסרים המודולים: {', '.join(still)}")
+        fail(f"Still missing modules: {', '.join(still)}")
         return False
-    ok("כל התלויות הותקנו בהצלחה.")
+    ok("All dependencies installed successfully.")
     return True
 
 
@@ -322,16 +329,16 @@ def check_tesseract(vpy):
     try:
         info = json.loads((p.stdout or "").strip().splitlines()[-1])
     except (ValueError, IndexError):
-        warn("לא ניתן לבדוק את Tesseract: " + ((p.stderr or "").strip()[:200] or "שגיאה לא ידועה"))
+        warn("Could not check Tesseract: " + ((p.stderr or "").strip()[:200] or "unknown error"))
         return False
 
     if not info.get("ok"):
-        warn("OCR מקומי לא זמין — " + (info.get("detail") or ""))
-        print("     בלי Tesseract לא ניתן לקרוא מסמכים סרוקים.")
-        print(f"     הורדה (סמן בהתקנה גם Hebrew): {TESSERACT_DOWNLOAD}")
+        warn("Local OCR is not available.")
+        print("     Without Tesseract, scanned documents cannot be read.")
+        print(f"     Download (also tick Hebrew during setup): {TESSERACT_DOWNLOAD}")
         return False
 
-    ok(info.get("detail") or "Tesseract זמין")
+    ok("Tesseract is available: " + (info.get("exe") or ""))
 
     # שפת עברית — בלעדיה ה-OCR ירוץ אך יחזיר ג'יבריש על מסמכים בעברית
     exe = info.get("exe") or ""
@@ -339,10 +346,10 @@ def check_tesseract(vpy):
         os.path.join(os.path.dirname(exe), "tessdata") if exe else "")
     if tessdata and os.path.isdir(tessdata):
         if os.path.isfile(os.path.join(tessdata, "heb.traineddata")):
-            ok("חבילת השפה העברית (heb.traineddata) מותקנת.")
+            ok("Hebrew language pack (heb.traineddata) is installed.")
         else:
-            warn("חסרה חבילת השפה העברית heb.traineddata.")
-            print(f"     התקן מחדש את Tesseract וסמן Hebrew, או הורד את הקובץ אל {tessdata}")
+            warn("Hebrew language pack heb.traineddata is missing.")
+            print(f"     Reinstall Tesseract with Hebrew ticked, or download the file into {tessdata}")
     return True
 
 
@@ -411,63 +418,63 @@ def configure_gemma(cfg):
     base_url = current_url
 
     while True:
-        raw = ask("כתובת שרת ה-Gemma — מספיק כתובת IP (הפורט 1234 ו-/v1 יתווספו לבד):",
+        raw = ask("LM Studio server address - an IP is enough (port 1234 and /v1 are added):",
                   default=current_url)
         candidate = normalize_base_url(raw)
         if not candidate:
-            fail("כתובת לא תקינה. דוגמה: 192.168.10.216")
+            fail("Invalid address. Example: 192.168.10.216")
             continue
         base_url = candidate
-        print(f"  בודק חיבור אל {base_url}/models …")
+        print(f"  Checking connection to {base_url}/models ...")
         reachable, models, err = probe_models(base_url, token)
         if reachable:
-            ok(f"השרת עונה. מודלים טעונים: {', '.join(models) or '(אין)'}")
+            ok(f"Server responds. Loaded models: {', '.join(models) or '(none)'}")
             break
 
-        fail(f"אין מענה: {err}")
+        fail(f"No response: {err}")
         if "401" in err or "403" in err:
-            print("     נראה שהשרת דורש טוקן — נמשיך, והבדיקה תחזור אחרי הזנת הטוקן.")
+            print("     The server seems to require a token - continuing; it will be checked again after the token.")
             break
-        print("     ודא ש-LM Studio פועל על השרת, שהמודל טעון,")
-        print("     ושהשרת מאזין ל-LAN (Server → Serve on Local Network) ושהפורט פתוח בחומת האש.")
-        if not ask_yes_no("לנסות כתובת אחרת?", default=True):
-            warn("ממשיכים עם הכתובת הזו בלי אימות.")
+        print("     Make sure LM Studio is running on the server with the model loaded,")
+        print("     serving on the LAN (Server -> Serve on Local Network), and the port is open in the firewall.")
+        if not ask_yes_no("Try another address?", default=True):
+            warn("Continuing with this address without verification.")
             break
         current_url = base_url
 
     # --- טוקן ---
     print()
-    print("  טוקן הגישה לשרת (LM Studio מקבל בדרך כלל כל מחרוזת; אם לא הוגדר טוקן — Enter).")
-    new_token = ask_secret("טוקן:", core.mask_key(token))
+    print("  Server access token (LM Studio usually accepts any string; if none is set, press Enter).")
+    new_token = ask_secret("Token:", mask(token))
     if new_token:
         token = new_token
-        print(f"  בודק שוב עם הטוקן החדש …")
+        print("  Checking again with the new token ...")
         reachable, models2, err = probe_models(base_url, token)
         if reachable:
             models = models2
-            ok("הטוקן התקבל.")
+            ok("Token accepted.")
         else:
-            fail(f"הבדיקה עם הטוקן נכשלה: {err}")
+            fail(f"Check with the token failed: {err}")
 
     # --- מודל ---
     print()
     current_model = cfg.get("gemma_model") or core.DEFAULT_CONFIG["gemma_model"]
     if models:
         if current_model in models:
-            ok(f"מודל היעד '{current_model}' טעון בשרת.")
+            ok(f"Target model '{current_model}' is loaded on the server.")
         else:
-            warn(f"מודל היעד '{current_model}' אינו ברשימת המודלים הטעונים.")
-        print("  מודלים זמינים:")
+            warn(f"Target model '{current_model}' is not among the loaded models.")
+        print("  Available models:")
         for i, m in enumerate(models, 1):
             print(f"     {i}. {m}")
-        choice = ask("בחר מספר, או הקלד שם מודל:", default=current_model)
+        choice = ask("Choose a number, or type a model name:", default=current_model)
         if choice.isdigit() and 1 <= int(choice) <= len(models):
             current_model = models[int(choice) - 1]
         elif choice:
             current_model = choice
     else:
-        current_model = ask("שם המודל:", default=current_model)
-    ok(f"מודל: {current_model}")
+        current_model = ask("Model name:", default=current_model)
+    ok(f"Model: {current_model}")
 
     return {"gemma_base_url": base_url, "gemma_model": current_model, "token": token}
 
@@ -504,30 +511,31 @@ def configure_remote(cfg):
     """שואל כתובת/מזהה Endpoint, מודל ומפתח API. מחזיר dict עדכון לקונפיג."""
     env = core.read_env_file()
     current_url = cfg.get("remote_base_url") or ""
-    print("  ⚠️  במצב זה טקסט מחוטא יוצא מהמחשב לשרת המרוחק (ההשחרה עצמה תמיד מקומית).")
-    print("  את מזהה ה-Endpoint מוצאים ב-RunPod → Serverless → שם ה-Endpoint (מחרוזת כמו 6abc12xyz).")
+    print("  NOTE: in this mode sanitized text leaves the computer for the remote server")
+    print("  (the redaction itself always happens locally).")
+    print("  Find the Endpoint ID in RunPod -> Serverless -> your endpoint (a string like 6abc12xyz).")
     while True:
-        raw = ask("מזהה ה-Endpoint ב-RunPod, או כתובת https מלאה:", default=current_url)
+        raw = ask("RunPod Endpoint ID, or a full https address:", default=current_url)
         if not raw:
-            warn("לא הוזנה כתובת — השרת המרוחק לא הוגדר. אפשר להגדיר אחר כך (set_secrets.bat).")
+            warn("No address entered - remote server not configured. You can set it later (set_secrets.bat).")
             return {}
         url = normalize_remote_url(raw)
         if url:
             break
-        fail("קלט לא תקין. דוגמה: 6abc12xyz  או  https://api.runpod.ai/v2/6abc12xyz/openai/v1")
-    ok(f"כתובת: {url}")
+        fail("Invalid input. Example: 6abc12xyz  or  https://api.runpod.ai/v2/6abc12xyz/openai/v1")
+    ok(f"Address: {url}")
 
-    model = ask("שם המודל בשרת:", default=cfg.get("remote_model")
+    model = ask("Model name on the server:", default=cfg.get("remote_model")
                 or core.DEFAULT_CONFIG["remote_model"])
 
     print()
-    print("  מפתח ה-API של RunPod (Settings → API Keys). ההקלדה מוסתרת ולא תוצג על המסך.")
-    key = ask_secret("מפתח RunPod:", core.mask_key(env.get("REMOTE_LLM_API_KEY", "")))
+    print("  RunPod API key (Settings -> API Keys). Typing is hidden and will not show on screen.")
+    key = ask_secret("RunPod API key:", mask(env.get("REMOTE_LLM_API_KEY", "")))
     if key:
         core.write_env_vars({"REMOTE_LLM_API_KEY": key})
-        ok("המפתח נשמר בקובץ ה-.env המקומי.")
+        ok("Key saved to the local .env file.")
     elif not env.get("REMOTE_LLM_API_KEY"):
-        warn("לא הוזן מפתח. אפשר להוסיף אותו אחר כך דרך set_secrets.bat או מסך ההגדרות.")
+        warn("No key entered. You can add it later with set_secrets.bat or in the app settings.")
     return {"detect_mode": "remote", "remote_base_url": url, "remote_model": model}
 
 
@@ -537,22 +545,22 @@ def configure_detection(cfg):
     has_remote = bool(cfg.get("remote_base_url"))
     default = "2" if (current == "local" and not has_remote and os.path.isfile(core.CONFIG_PATH)
                       and cfg.get("gemma_base_url") != core.DEFAULT_CONFIG["gemma_base_url"]) else "1"
-    print("  איפה ירוץ זיהוי הפרטים המזהים?")
-    print("     1. שרת מרוחק (RunPod) — מומלץ")
-    print("     2. שרת מקומי ברשת המשרד (LM Studio)")
-    print("     3. לא עכשיו (אפשר להגדיר אחר כך במסך ההגדרות)")
+    print("  Where should identifying details be detected?")
+    print("     1. Remote server (RunPod) - recommended")
+    print("     2. Local server on the office network (LM Studio)")
+    print("     3. Not now (can be set later in the app settings)")
     while True:
-        choice = ask("בחר 1, 2 או 3:", default=default)
+        choice = ask("Choose 1, 2 or 3:", default=default)
         if choice in ("1", "2", "3"):
             break
-        print("     ענה 1, 2 או 3.")
+        print("     Please answer 1, 2 or 3.")
     if choice == "1":
         return configure_remote(cfg)
     if choice == "2":
         upd = configure_gemma(cfg)
         upd["detect_mode"] = "local"
         return upd
-    warn("דילגנו. בלי שרת זיהוי ההשחרה תיפול לזיהוי לפי תבניות ורשימת שמות בלבד.")
+    warn("Skipped. Without a detection server, redaction falls back to patterns and the names list only.")
     return {}
 
 
@@ -563,25 +571,25 @@ def configure_keys():
     env = core.read_env_file()
     updates = {}
 
-    print("  גיבוי ענן ל-OCR (Mistral) — אופציונלי.")
-    print("  שים לב: הפעלתו מעלה מסמכים לשרת חיצוני, ולכן הוא כבוי כברירת מחדל")
-    print("  וניתן להדליק אותו רק ממסך ההגדרות באפליקציה.")
-    key = ask_secret("מפתח Mistral API:", core.mask_key(env.get("MISTRAL_API_KEY", "")))
+    print("  Cloud OCR fallback (Mistral) - optional.")
+    print("  Note: it uploads documents to an external server, so it is off by default")
+    print("  and can only be turned on in the app settings.")
+    key = ask_secret("Mistral API key:", mask(env.get("MISTRAL_API_KEY", "")))
     if key:
         updates["MISTRAL_API_KEY"] = key
 
     print()
-    print("  טוקן GitHub — לא נדרש: הריפו ציבורי והעדכון האוטומטי עובד בלעדיו.")
-    print("  (הזינו רק אם הריפו יהפוך לפרטי; fine-grained עם Contents: read.)")
-    tok = ask_secret("טוקן GitHub:", core.mask_key(env.get("GITHUB_TOKEN", "")))
+    print("  GitHub token - not needed: the repo is public and auto-update works without it.")
+    print("  (Enter one only if the repo becomes private; fine-grained with Contents: read.)")
+    tok = ask_secret("GitHub token:", mask(env.get("GITHUB_TOKEN", "")))
     if tok:
         updates["GITHUB_TOKEN"] = tok
 
     # נכתב גם כשאין עדכונים — כדי שהקובץ יווצר עם הכותרת שלו
     core.write_env_vars(updates)
-    ok(f"קובץ המפתחות: {core.ENV_PATH}")
+    ok(f"Secrets file: {core.ENV_PATH}")
     if updates:
-        ok("נשמרו: " + ", ".join(sorted(updates)))
+        ok("Saved: " + ", ".join(sorted(updates)))
     return updates
 
 
@@ -623,14 +631,14 @@ def write_run_bat():
     try:
         with open(RUN_BAT, encoding="ascii", newline="") as f:
             if f.read().replace("\r\n", "\n") == RUN_BAT_CONTENT:
-                ok("run.bat מצביע ל-.venv שבתיקיית הפרויקט")
+                ok("run.bat points to the .venv in the project folder")
                 return
     except (OSError, UnicodeDecodeError):
         pass
     # בלי BOM: cmd.exe היה מפרש אותו כחלק מהפקודה הראשונה ונופל
     with open(RUN_BAT, "w", encoding="ascii", newline="\r\n") as f:
         f.write(RUN_BAT_CONTENT)
-    ok("run.bat מצביע ל-.venv שבתיקיית הפרויקט")
+    ok("run.bat points to the .venv in the project folder")
 
 
 def create_shortcut(vpyw):
@@ -638,7 +646,7 @@ def create_shortcut(vpyw):
     if not os.path.isdir(desktop):
         desktop = os.path.join(os.environ.get("USERPROFILE", ""), "OneDrive", "Desktop")
     if not os.path.isdir(desktop):
-        warn("לא נמצאה תיקיית שולחן העבודה — מדלג על קיצור הדרך.")
+        warn("Desktop folder not found - skipping the shortcut.")
         return
     lnk = os.path.join(desktop, "השחרת מסמכים.lnk")
 
@@ -664,11 +672,11 @@ def create_shortcut(vpyw):
                             "-File", ps], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=60)
         if p.returncode == 0 and os.path.isfile(lnk):
-            ok(f"נוצר קיצור דרך: {lnk}")
+            ok("Desktop shortcut created.")
         else:
-            warn("יצירת קיצור הדרך נכשלה: " + ((p.stderr or "").strip()[:200]))
+            warn("Creating the shortcut failed: " + ((p.stderr or "").strip()[:200]))
     except (OSError, subprocess.SubprocessError) as e:
-        warn(f"יצירת קיצור הדרך נכשלה: {e}")
+        warn(f"Creating the shortcut failed: {e}")
     finally:
         try:
             os.remove(ps)
@@ -698,20 +706,20 @@ def final_check(vpy):
     try:
         res = json.loads((p.stdout or "").strip().splitlines()[-1])
     except (ValueError, IndexError):
-        warn("בדיקת ה-preflight לא החזירה תשובה:")
+        warn("The preflight check returned no answer:")
         print((p.stderr or "").strip()[:800])
         return False
 
     info = res.get("info") or {}
     if res.get("ok"):
-        ok("preflight עבר: המנוע מדבר עם שרת הזיהוי.")
+        ok("Preflight passed: the engine talks to the detection server.")
         if info.get("target_present") is False:
-            warn(f"אבל מודל היעד '{info.get('target')}' אינו טעון בשרת כרגע.")
+            warn(f"But the target model '{info.get('target')}' is not loaded on the server right now.")
         return True
 
-    fail(f"preflight נכשל: {info.get('error') or 'שגיאה לא ידועה'}")
-    print(f"     כתובת שנבדקה: {info.get('url')}")
-    print("     האפליקציה תיפתח, אבל ההשחרה החכמה לא תעבוד עד שהשרת יהיה זמין.")
+    fail("Preflight failed (details are shown in the app: Settings -> Test connection).")
+    print(f"     Address checked: {info.get('url')}")
+    print("     The app will open, but smart redaction will not work until the server is reachable.")
     return False
 
 
@@ -720,17 +728,17 @@ def final_check(vpy):
 def main():
     global INTERACTIVE
 
-    parser = argparse.ArgumentParser(description="התקנה והגדרה של MarcusRedact")
+    parser = argparse.ArgumentParser(description="MarcusRedact setup")
     parser.add_argument("--skip-deps", action="store_true",
-                        help="דלג על יצירת venv והתקנת תלויות")
+                        help="skip creating the venv and installing dependencies")
     parser.add_argument("--skip-config", action="store_true",
-                        help="דלג על שאלות ההגדרה (רק התקנת תלויות)")
+                        help="skip the configuration questions (dependencies only)")
     parser.add_argument("--no-input", action="store_true",
-                        help="בלי שאלות — משתמש בערכים הקיימים")
+                        help="no questions - use the existing values")
     parser.add_argument("--secrets", action="store_true",
-                        help="רק שרת הזיהוי והסודות (.env) — בלי התקנה")
+                        help="only the detection server and secrets (.env) - no install")
     parser.add_argument("--no-switch", action="store_true",
-                        help="פנימי: אל תעבור למפרש Python אחר")
+                        help="internal: do not switch to another Python interpreter")
     args = parser.parse_args()
 
     INTERACTIVE = not args.no_input and sys.stdin is not None and sys.stdin.isatty()
@@ -738,25 +746,25 @@ def main():
     # SSLKEYLOGFILE שמצביע לנתיב ללא הרשאת כתיבה מפיל כל חיבור HTTPS בתהליך
     os.environ.pop("SSLKEYLOGFILE", None)
 
-    title("התקנת MarcusRedact — השחרת מסמכים")
-    print(f"תיקיית הפרויקט: {HERE}")
+    title("MarcusRedact setup - document redaction")
+    print(f"Project folder: {HERE}")
 
     if args.secrets:
-        step(1, "שרת הזיהוי")
+        step(1, "Detection server")
         cfg = core.save_config(configure_detection(core.load_config()))
-        ok(f"נשמר: {core.CONFIG_PATH}")
-        step(2, "סודות (.env)")
+        ok(f"Saved: {core.CONFIG_PATH}")
+        step(2, "Secrets (.env)")
         configure_keys()
-        title("הסודות נשמרו. הפעילו מחדש את התוכנה כדי שייכנסו לתוקף.")
+        title("Secrets saved. Restart the app for them to take effect.")
         return 0
 
     # --- 1. מפרש ---
-    step(1, "בדיקת Python")
+    step(1, "Checking Python")
     base_python = pick_base_python(allow_switch=not args.no_switch)
     if not base_python:
         return 1
     if os.path.normcase(base_python) != os.path.normcase(sys.executable) and not args.no_switch:
-        print(f"\n  עובר להמשך ההתקנה עם {base_python}\n")
+        print(f"\n  Continuing the setup with {base_python}\n")
         rest = [a for a in sys.argv[1:] if a != "--no-switch"]
         return subprocess.run([base_python, os.path.abspath(__file__),
                                "--no-switch"] + rest).returncode
@@ -764,83 +772,83 @@ def main():
     # --- 2. venv + תלויות ---
     vpy = venv_python("python")
     if args.skip_deps:
-        step(2, "התקנת תלויות — מדולג (--skip-deps)")
+        step(2, "Installing dependencies - skipped (--skip-deps)")
         if not os.path.isfile(vpy):
-            fail("אין .venv. הרץ בלי --skip-deps.")
+            fail("No .venv. Run without --skip-deps.")
             return 1
     else:
-        step(2, "סביבה וירטואלית ותלויות")
+        step(2, "Virtual environment and dependencies")
         vpy = ensure_venv(base_python)
         if not vpy:
             return 1
         if not install_requirements(vpy):
             return 1
 
-        step(3, "OCR מקומי (Tesseract)")
+        step(3, "Local OCR (Tesseract)")
         check_tesseract(vpy)
 
     if args.skip_config:
-        title("התקנת התלויות הושלמה (ההגדרות דולגו).")
+        title("Dependencies installed (configuration skipped).")
         return 0
 
     # --- 4. שרת הזיהוי ---
-    step(4, "שרת הזיהוי")
+    step(4, "Detection server")
     cfg = core.load_config()
     updates = configure_detection(cfg)
     cfg = core.save_config(updates)
-    ok(f"נשמר: {core.CONFIG_PATH}")
+    ok(f"Saved: {core.CONFIG_PATH}")
 
     # --- 5. מפתחות ---
-    step(5, "סודות (.env)")
+    step(5, "Secrets (.env)")
     configure_keys()
 
     # --- 6. קיצורי הפעלה ---
-    step(6, "קיצורי הפעלה")
+    step(6, "Launch shortcuts")
     vpyw = venv_python("pythonw")
     if not os.path.isfile(vpyw):
         vpyw = vpy
     write_run_bat()
     try:
         core.write_mcp_launcher(python=vpy)
-        ok("חיבור ל-Claude: התוסף MarcusRedact.mcpb ימצא את האפליקציה אוטומטית")
+        ok("Claude connection: the MarcusRedact.mcpb extension will find the app automatically")
     except OSError as e:
-        warn(f"לא נכתב קובץ החיבור ל-Claude ({e})")
-    if ask_yes_no("ליצור קיצור דרך בשולחן העבודה?", default=True):
+        warn(f"Could not write the Claude connection file ({e})")
+    if ask_yes_no("Create a desktop shortcut?", default=True):
         create_shortcut(vpyw)
 
     # --- 7. אימות ---
-    step(7, "אימות סופי")
+    step(7, "Final check")
     if core.is_remote(cfg):
-        print("  בדיקה מול RunPod עשויה להעיר שרת (עד כ-3 דקות בהפעלה קרה, ובעלות קטנה).")
-        if ask_yes_no("לבדוק חיבור לשרת עכשיו?", default=True):
+        print("  A RunPod check may wake a worker (up to ~3 minutes on a cold start, small cost).")
+        if ask_yes_no("Test the server connection now?", default=True):
             final_check(vpy)
         else:
-            warn("הבדיקה דולגה. אפשר לבדוק במסך ההגדרות → בדוק חיבור.")
+            warn("Check skipped. You can test in the app: Settings -> Test connection.")
     elif updates:
         final_check(vpy)
     else:
-        warn("לא הוגדר שרת זיהוי — דילוג על הבדיקה.")
+        warn("No detection server configured - skipping the check.")
 
-    title("ההתקנה הושלמה")
-    print("להפעלת האפליקציה:")
-    print(f"  •  לחיצה כפולה על  {RUN_BAT}")
-    print("  •  או על קיצור הדרך בשולחן העבודה")
+    title("Setup complete")
+    print("To start the app:")
+    print(f"  -  double-click  {RUN_BAT}")
+    print("  -  or use the desktop shortcut")
     print()
-    print("הגדרות שנשמרו:")
+    print("Saved settings:")
     if core.is_remote(cfg):
-        print(f"  מצב       : שרת מרוחק")
-        print(f"  כתובת     : {cfg.get('remote_base_url')}")
-        print(f"  מודל      : {cfg.get('remote_model')}")
-        print(f"  מפתח      : {core.remote_status()['key_masked'] or '(לא הוגדר)'}")
+        print("  Mode      : remote server")
+        print(f"  Address   : {cfg.get('remote_base_url')}")
+        print(f"  Model     : {cfg.get('remote_model')}")
+        print(f"  API key   : {mask(core.read_env_file().get('REMOTE_LLM_API_KEY', '')) or '(not set)'}")
     else:
-        print(f"  שרת Gemma : {cfg.get('gemma_base_url')}")
-        print(f"  מודל      : {cfg.get('gemma_model')}")
-        print(f"  טוקן      : {core.mask_key(cfg.get('token')) or '(לא הוגדר)'}")
-    print(f"  קונפיג    : {core.CONFIG_PATH}")
-    print(f"  מפתחות    : {core.ENV_PATH}")
-    print(f"  לוג ריצה  : {os.path.join(core.APPDATA, 'app.log')}")
+        print(f"  LM Studio : {cfg.get('gemma_base_url')}")
+        print(f"  Model     : {cfg.get('gemma_model')}")
+        print(f"  Token     : {mask(cfg.get('token')) or '(not set)'}")
+    print(f"  Config    : {core.CONFIG_PATH}")
+    print(f"  Secrets   : {core.ENV_PATH}")
+    print(f"  Log       : {os.path.join(core.APPDATA, 'app.log')}")
     print()
-    print("לשינוי הסודות: set_secrets.bat. לשאר ההגדרות: מסך ההגדרות באפליקציה או install.bat.")
+    print("To change secrets: set_secrets.bat. Other settings: the app settings screen or install.bat.")
     return 0
 
 
@@ -848,5 +856,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except KeyboardInterrupt:
-        print("\n\nההתקנה בוטלה.")
+        print("\n\nSetup cancelled.")
         sys.exit(130)

@@ -1,18 +1,21 @@
-﻿# -----------------------------------------------------------------------------
-#  setup-new-pc.ps1 — התקנת MarcusRedact על מחשב Windows חדש ונקי.
+# -----------------------------------------------------------------------------
+#  setup-new-pc.ps1 - install MarcusRedact on a new, clean Windows PC.
 #
-#  מפעילים דרך setup-new-pc.bat (לחיצה כפולה). הסקריפט:
-#    1. מתקין את מה שחסר: Python 3.12, Git, Tesseract OCR + חבילת השפה העברית.
-#    2. מוריד את התוכנה מ-GitHub כעותק git (זה מה שמאפשר את העדכון האוטומטי).
-#    3. מריץ את install.py: סביבה וירטואלית, ספריות, שרת הזיהוי, הסודות (.env),
-#       קיצור דרך בשולחן העבודה ובדיקה סופית.
+#  Run it through setup-new-pc.bat (double-click). It:
+#    1. Installs what is missing: Python 3.12 (x64), Git, Tesseract OCR + Hebrew.
+#    2. Downloads the app from GitHub as a git copy (this is what makes the
+#       in-app auto-update work).
+#    3. Runs install.py: virtual environment, libraries, detection server,
+#       secrets (.env), desktop shortcut and a final check.
 #
-#  הסודות (מפתח RunPod וכו') נשמרים רק ב-%APPDATA%\MarcusRedact\.env,
-#  מחוץ לתיקיית הקוד, ולכן לעולם לא נכנסים לגיט.
+#  Secrets (RunPod key etc.) are stored only in %APPDATA%\MarcusRedact\.env,
+#  outside the code folder, so they never reach git.
 #
-#  אפשר להריץ שוב בבטחה: מה שכבר מותקן מדולג, ותיקייה קיימת מתעדכנת.
+#  Safe to run again: anything already installed is skipped and an existing
+#  folder is updated.
 #
-#  הקובץ שמור ב-UTF-8 עם BOM — בלי ה-BOM, PowerShell 5.1 קורא את העברית כג'יבריש.
+#  ENGLISH / ASCII ONLY for console text: Hebrew is not displayed correctly in
+#  the Windows console.
 # -----------------------------------------------------------------------------
 param(
     [string]$InstallDir = (Join-Path $env:USERPROFILE 'MarcusRedact'),
@@ -21,22 +24,22 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'   # מאיץ מאוד את Invoke-WebRequest ב-PowerShell 5.1
+$ProgressPreference = 'SilentlyContinue'   # makes Invoke-WebRequest much faster in PowerShell 5.1
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $RepoUrl   = 'https://github.com/PointStarIL/local_redact.git'
-$PyMinor   = @(10, 11, 12, 13)               # טווח הגרסאות ש-install.py תומך בו
+$PyMinor   = @(10, 11, 12, 13)               # versions install.py supports
 $PyFallbackUrl = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe'
 $HebUrl    = 'https://github.com/tesseract-ocr/tessdata/raw/main/heb.traineddata'
 $TempDir   = Join-Path $env:TEMP 'MarcusRedact-setup'
 New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
 
 function Title($t)  { Write-Host ''; Write-Host ('=' * 68) -ForegroundColor Cyan; Write-Host $t -ForegroundColor Cyan; Write-Host ('=' * 68) -ForegroundColor Cyan }
-function Step($t)   { Write-Host ''; Write-Host "» $t" -ForegroundColor Yellow }
-function Ok($t)     { Write-Host "  ✓ $t" -ForegroundColor Green }
-function Warn($t)   { Write-Host "  ! $t" -ForegroundColor DarkYellow }
-function Fail($t)   { Write-Host "  ✗ $t" -ForegroundColor Red }
+function Step($t)   { Write-Host ''; Write-Host ">> $t" -ForegroundColor Yellow }
+function Ok($t)     { Write-Host "  [OK] $t" -ForegroundColor Green }
+function Warn($t)   { Write-Host "  [!]  $t" -ForegroundColor DarkYellow }
+function Fail($t)   { Write-Host "  [X]  $t" -ForegroundColor Red }
 
 function Refresh-Path {
     $m = [Environment]::GetEnvironmentVariable('Path', 'Machine')
@@ -48,16 +51,16 @@ function Have-Winget { [bool](Get-Command winget -ErrorAction SilentlyContinue) 
 
 function Winget-Install([string]$Id, [string[]]$Extra = @()) {
     if (-not (Have-Winget)) { return $false }
-    Write-Host "  מתקין $Id דרך winget… (אם יופיע חלון הרשאות של Windows — אשרו)"
+    Write-Host "  Installing $Id with winget... (approve the Windows permission prompt if it appears)"
     $wargs = @('install', '--id', $Id, '-e', '--silent', '--source', 'winget',
                '--accept-package-agreements', '--accept-source-agreements') + $Extra
     & winget @wargs | Out-Host
     Refresh-Path
-    return $true   # winget מחזיר קוד שגיאה גם כש"כבר מותקן"; ההצלחה נבדקת אחר כך
+    return $true   # winget returns an error code even for "already installed"; success is checked afterwards
 }
 
 function Download([string]$Url, [string]$OutFile) {
-    Write-Host "  מוריד $Url"
+    Write-Host "  Downloading $Url"
     Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $OutFile
 }
 
@@ -65,7 +68,7 @@ function Latest-Asset([string]$Repo, [string]$Pattern) {
     $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/latest" `
                              -Headers @{ 'User-Agent' = 'MarcusRedact-setup' }
     $a = $rel.assets | Where-Object { $_.name -match $Pattern } | Select-Object -First 1
-    if (-not $a) { throw "לא נמצא קובץ התקנה ב-$Repo" }
+    if (-not $a) { throw "No installer found in $Repo" }
     return $a.browser_download_url
 }
 
@@ -75,8 +78,8 @@ function Test-Python([string]$Exe, [string[]]$Pre = @()) {
         $v = & $Exe @Pre -c "import sys,sysconfig;print('%d.%d %s' % (sys.version_info[0], sys.version_info[1], sysconfig.get_platform()))" 2>$null
         if ($LASTEXITCODE -ne 0 -or -not $v) { return $null }
         $ver, $plat = "$v".Trim().Split(' ')
-        # במחשבי ARM (למשל Surface) אין ל-OpenCV חבילות מוכנות ל-Python של ARM64,
-        # ולכן משתמשים ב-Python של x64, שרץ שם באמולציה.
+        # On ARM PCs (e.g. Surface) OpenCV has no ready-made packages for ARM64 Python,
+        # so we use x64 Python, which runs there under emulation.
         if ($plat -ne 'win-amd64') { return $null }
         $parts = $ver.Split('.')
         if ([int]$parts[0] -eq 3 -and $PyMinor -contains [int]$parts[1]) {
@@ -94,7 +97,7 @@ function Find-Python {
     }
     foreach ($name in 'python', 'python3') {
         $c = Get-Command $name -ErrorAction SilentlyContinue
-        # מדלגים על "python" של Microsoft Store (קיצור ריק בתוך WindowsApps)
+        # skip the Microsoft Store "python" stub inside WindowsApps
         if ($c -and $c.Source -notmatch 'WindowsApps') {
             $p = Test-Python $c.Source; if ($p) { return $p }
         }
@@ -113,12 +116,12 @@ function Find-Python {
 function Ensure-Python {
     Step 'Python'
     $py = Find-Python
-    if ($py) { Ok "נמצא: $py"; return $py }
-    # x64 במפורש: גם במחשב ARM64 (ראו Test-Python)
+    if ($py) { Ok "Found: $py"; return $py }
+    # x64 explicitly, also on ARM64 (see Test-Python)
     Winget-Install 'Python.Python.3.12' @('--scope', 'user', '--architecture', 'x64') | Out-Null
     $py = Find-Python
     if (-not $py) {
-        Warn 'winget לא זמין או נכשל — מתקין ישירות מ-python.org'
+        Warn 'winget not available or failed - installing directly from python.org'
         $f = Join-Path $TempDir 'python-setup.exe'
         Download $PyFallbackUrl $f
         Start-Process -FilePath $f -Wait -ArgumentList `
@@ -126,8 +129,8 @@ function Ensure-Python {
         Refresh-Path
         $py = Find-Python
     }
-    if (-not $py) { throw 'התקנת Python נכשלה.' }
-    Ok "הותקן: $py"
+    if (-not $py) { throw 'Installing Python failed.' }
+    Ok "Installed: $py"
     return $py
 }
 
@@ -143,21 +146,21 @@ function Find-Git {
 }
 
 function Ensure-Git {
-    Step 'Git (נדרש לעדכון האוטומטי)'
+    Step 'Git (needed for auto-update)'
     $g = Find-Git
-    if ($g) { Ok "נמצא: $g"; return }
+    if ($g) { Ok "Found: $g"; return }
     Winget-Install 'Git.Git' | Out-Null
     $g = Find-Git
     if (-not $g) {
-        Warn 'winget לא זמין או נכשל — מתקין ישירות מ-git-for-windows'
+        Warn 'winget not available or failed - installing directly from git-for-windows'
         $f = Join-Path $TempDir 'git-setup.exe'
         Download (Latest-Asset 'git-for-windows/git' '^Git-[\d.]+-64-bit\.exe$') $f
         Start-Process -FilePath $f -Wait -ArgumentList '/VERYSILENT', '/NORESTART', '/NOCANCEL', '/SP-'
         Refresh-Path
         $g = Find-Git
     }
-    if (-not $g) { throw 'התקנת Git נכשלה.' }
-    Ok "הותקן: $g"
+    if (-not $g) { throw 'Installing Git failed.' }
+    Ok "Installed: $g"
 }
 
 # ---------------------------------------------------------------- Tesseract
@@ -174,76 +177,76 @@ function Find-Tesseract {
 }
 
 function Ensure-Tesseract {
-    Step 'Tesseract OCR (קריאת מסמכים סרוקים)'
+    Step 'Tesseract OCR (reading scanned documents)'
     $t = Find-Tesseract
     if (-not $t) {
         Winget-Install 'UB-Mannheim.TesseractOCR' | Out-Null
         $t = Find-Tesseract
     }
     if (-not $t) {
-        Warn 'winget לא זמין או נכשל — מתקין ישירות מ-UB-Mannheim'
+        Warn 'winget not available or failed - installing directly from UB-Mannheim'
         $f = Join-Path $TempDir 'tesseract-setup.exe'
         Download (Latest-Asset 'UB-Mannheim/tesseract' 'w64-setup.*\.exe$') $f
         Start-Process -FilePath $f -Wait -ArgumentList '/S'
         $t = Find-Tesseract
     }
-    if (-not $t) { Warn 'Tesseract לא הותקן. התוכנה תעבוד, אבל בלי OCR למסמכים סרוקים.'; return }
-    Ok "נמצא: $t"
+    if (-not $t) { Warn 'Tesseract was not installed. The app will work, but without OCR for scanned documents.'; return }
+    Ok "Found: $t"
 
-    # חבילת השפה העברית: ההתקנה השקטה מביאה רק אנגלית
+    # Hebrew language pack: the silent install brings only English
     $tessdata = Join-Path (Split-Path $t) 'tessdata'
     $heb = Join-Path $tessdata 'heb.traineddata'
-    if (Test-Path $heb) { Ok 'חבילת השפה העברית מותקנת.'; return }
+    if (Test-Path $heb) { Ok 'Hebrew language pack is installed.'; return }
     $tmp = Join-Path $TempDir 'heb.traineddata'
     Download $HebUrl $tmp
     try {
         Copy-Item $tmp $heb -Force
     } catch {
-        # Program Files דורש הרשאת מנהל — מעתיקים בחלון מורשה (יופיע אישור של Windows)
-        Write-Host '  מעתיק את חבילת העברית לתיקיית Tesseract (נדרש אישור מנהל)…'
+        # Program Files needs admin rights - copy in an elevated window (Windows will ask)
+        Write-Host '  Copying the Hebrew pack into the Tesseract folder (administrator approval needed)...'
         $cmd = "Copy-Item -LiteralPath '$($tmp -replace "'", "''")' -Destination '$($heb -replace "'", "''")' -Force"
         $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
         Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden `
             -ArgumentList '-NoProfile', '-EncodedCommand', $enc
     }
-    if (Test-Path $heb) { Ok 'חבילת השפה העברית הותקנה.' }
-    else { Warn "לא הצלחתי להתקין את heb.traineddata. העתיקו ידנית מ-$HebUrl אל $tessdata" }
+    if (Test-Path $heb) { Ok 'Hebrew language pack installed.' }
+    else { Warn "Could not install heb.traineddata. Copy it manually from $HebUrl to $tessdata" }
 }
 
-# ---------------------------------------------------------- הורדת התוכנה
+# ------------------------------------------------------ download the app
 function Ensure-Repo {
-    Step "הורדת התוכנה אל $InstallDir"
+    Step "Downloading the app to $InstallDir"
     if (Test-Path (Join-Path $InstallDir '.git')) {
-        Write-Host '  התוכנה כבר קיימת — מעדכן לגרסה האחרונה.'
+        Write-Host '  The app is already there - updating to the latest version.'
         & git -C $InstallDir fetch --tags --prune origin | Out-Host
         & git -C $InstallDir pull --ff-only | Out-Host
-        if ($LASTEXITCODE -ne 0) { Warn 'העדכון לא הצליח (אולי יש שינויים מקומיים). ממשיכים עם הקיים.' }
-        else { Ok 'עודכן.' }
+        if ($LASTEXITCODE -ne 0) { Warn 'Update failed (maybe local changes). Continuing with the existing copy.' }
+        else { Ok 'Updated.' }
         return
     }
     if ((Test-Path $InstallDir) -and (Get-ChildItem -Force $InstallDir | Select-Object -First 1)) {
-        throw "התיקייה $InstallDir קיימת ואינה ריקה (וגם אינה עותק git). שנו את שמה או מחקו אותה, והריצו שוב."
+        throw "The folder $InstallDir exists, is not empty and is not a git copy. Rename or delete it, then run again."
     }
-    # autocrlf=true: קובצי ה-bat נשמרים עם סופי שורה של Windows, וגיט לא רואה בהם "שינוי מקומי"
-    # שהיה חוסם את העדכון האוטומטי.
+    # autocrlf=true: .bat files get Windows line endings and git does not see a "local change"
+    # that would block the auto-update.
     & git clone -c core.autocrlf=true --branch $Branch $RepoUrl $InstallDir | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'ההורדה מ-GitHub נכשלה. בדקו חיבור לאינטרנט.' }
-    Ok 'הורד.'
+    if ($LASTEXITCODE -ne 0) { throw 'Download from GitHub failed. Check the internet connection.' }
+    Ok 'Downloaded.'
     if ($Branch -ne 'main') {
-        Warn "הותקן מהענף '$Branch' (בדיקה). העדכון האוטומטי מיועד לענף main: אחרי המיזוג הריצו"
+        Warn "Installed from branch '$Branch' (test). Auto-update follows main: after the merge run"
         Warn "  git -C `"$InstallDir`" checkout main"
     }
 }
 
 # --------------------------------------------------------------------- main
 try {
-    Title 'התקנת MarcusRedact — השחרת מסמכים'
-    Write-Host "תיקיית ההתקנה: $InstallDir"
+    Title 'MarcusRedact setup - document redaction'
+    Write-Host "Install folder: $InstallDir"
 
     if ($SkipPrereqs) {
         $py = Find-Python
-        if (-not $py) { throw 'לא נמצא Python מתאים. הריצו בלי -SkipPrereqs.' }
-        if (-not (Find-Git)) { throw 'לא נמצא Git. הריצו בלי -SkipPrereqs.' }
+        if (-not $py) { throw 'No suitable Python found. Run without -SkipPrereqs.' }
+        if (-not (Find-Git)) { throw 'Git not found. Run without -SkipPrereqs.' }
     } else {
         $py = Ensure-Python
         Ensure-Git
@@ -252,18 +255,18 @@ try {
 
     Ensure-Repo
 
-    Step 'הגדרת התוכנה (סביבה, ספריות, שרת זיהוי וסודות)'
+    Step 'Configuring the app (environment, libraries, detection server, secrets)'
     $env:PYTHONUTF8 = '1'
     $env:PYTHONIOENCODING = 'utf-8'
     Push-Location $InstallDir
     try { & $py (Join-Path $InstallDir 'install.py') } finally { Pop-Location }
     $rc = $LASTEXITCODE
-    if ($rc -ne 0) { throw "שלב ההגדרה לא הסתיים (קוד $rc). ראו את ההודעות למעלה." }
+    if ($rc -ne 0) { throw "The configuration step did not finish (code $rc). See the messages above." }
 
-    Title 'הכול מוכן'
-    Write-Host "  התוכנה מותקנת ב-$InstallDir ונפתחת מקיצור הדרך 'השחרת מסמכים' בשולחן העבודה."
-    Write-Host '  עדכונים: התוכנה בודקת בעצמה בכל הפעלה, ומתעדכנת בלחיצה על "עדכן".'
-    Write-Host "  שינוי הסודות (מפתח RunPod וכו'): set_secrets.bat בתיקיית התוכנה."
+    Title 'All done'
+    Write-Host "  The app is installed in $InstallDir and opens from the desktop shortcut."
+    Write-Host '  Updates: the app checks on every start and updates with one click.'
+    Write-Host "  To change secrets (RunPod key etc.): run set_secrets.bat in the app folder."
     exit 0
 } catch {
     Write-Host ''
