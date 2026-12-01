@@ -184,7 +184,8 @@ def find_entity_spans(entity_text, lines, threshold=0.82):
                 if (acc == target or acc_rev == target
                         or similar(acc, target) >= threshold
                         or similar(acc_rev, target) >= threshold):
-                    spans.append((li, i, j))
+                    ti, tj = trim_gap_edges(line, i, j)
+                    spans.append((li, ti, tj))
                     i = j + 1
                     matched = True
                     break
@@ -193,6 +194,31 @@ def find_entity_spans(entity_text, lines, threshold=0.82):
             if not matched:
                 i += 1
     return spans
+
+
+def trim_gap_edges(line, i, j, factor=2.0):
+    """מקצץ מקצות הרצף line[i..j] מילה שמופרדת מהשאר ברווח אופקי גדול.
+    בסריקה, שורת הנמען והתאריך שבצד השני של העמוד נכנסות לאותה שורת OCR, ושברירי
+    רעש (קו אנכי שנקרא כ'ד' או '7') מצטרפים לרצף. בלי הקיצוץ המסגרת נמתחת על כל הרווח.
+    מילים של ישות אחת אף פעם לא רחוקות זו מזו יותר מכפליים מגובה השורה."""
+    if j <= i:
+        return i, j
+    if any("left" not in r or "width" not in r for r in line[i:j + 1]):
+        return i, j   # שורות בלי קואורדינטות (בדיקות טקסט בלבד)
+    hs = sorted(r.get("height", 0) for r in line[i:j + 1] if r.get("height", 0) > 0)
+    h = hs[len(hs) // 2] if hs else 20
+    limit = max(12, h * factor)
+
+    def gap(a, b):   # רווח בין שתי מילים לפי מיקום אופקי, בלי תלות בסדר
+        ra, rb = line[a], line[b]
+        lo, hi = (ra, rb) if ra["left"] <= rb["left"] else (rb, ra)
+        return hi["left"] - (lo["left"] + lo["width"])
+
+    while j > i and gap(i, i + 1) > limit:
+        i += 1
+    while j > i and gap(j - 1, j) > limit:
+        j -= 1
+    return i, j
 
 
 def _bbox(rows):
@@ -344,7 +370,11 @@ def chat_completion(system_prompt, user_content, json_mode=True, schema=None):
         try:
             with urllib.request.urlopen(req, timeout=cfg.REQUEST_TIMEOUT) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
-            return payload["choices"][0]["message"]["content"]
+            choice = payload["choices"][0]
+            if choice.get("finish_reason") == "length":
+                # המודל הגיע לתקרת הטוקנים: כמעט תמיד לולאת חשיבה. הקורא יקבל JSON פגום וינסה שוב.
+                eprint(f"  [אזהרה] התשובה נקטעה בתקרת {body.get('max_tokens')} טוקנים (לולאה?)")
+            return choice["message"]["content"]
         except urllib.error.HTTPError as e:
             # 429/5xx = עומס או cold start בשרת מרוחק; 4xx אחר (401/400) לא יתוקן בניסיון חוזר.
             if e.code not in (408, 425, 429, 500, 502, 503, 504):
