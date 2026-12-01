@@ -293,12 +293,18 @@ def refine_job():
     cfg = core.load_config()
     client_id = getattr(job, "client_id", None)
     added = (data.get("added_term") or "").strip()
+    saved_field = None
     if client_id and added:
-        clients_mod.add_alias(_store(), client_id, added)
+        if data.get("case_wide"):
+            # "השחר בכל מסמכי התיק": נשמר בשדה המתאים בכרטיס (טלפון, מזהה, כתובת…)
+            saved_field = clients_mod.add_case_term(_store(), client_id, added,
+                                                    data.get("category", ""))
+        else:
+            clients_mod.add_alias(_store(), client_id, added)
     core.refine(job, cfg, names_text=data.get("names", ""),
                 allowlist_text=_with_public(data.get("allowlist", "")),
                 client_payload=_client_payload(client_id))
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "saved_field": saved_field, "has_client": bool(client_id)})
 
 
 @app.route("/api/burn", methods=["POST"])

@@ -618,6 +618,44 @@ def add_alias(store, client_id, term):
     return True
 
 
+_CATEGORY_FIELD = {
+    "NAME": "aliases", "ADDRESS": "addresses", "PHONE": "phones", "FAX": "phones",
+    "EMAIL": "emails", "ACCOUNT": "accounts", "IBAN": "accounts", "CREDIT_CARD": "accounts",
+    "CAR_PLATE": "accounts", "ISRAELI_ID": "other_ids", "ID": "other_ids",
+    "EMPLOYER": "employers", "PLACE": "places",
+}
+
+
+def case_term_field(value, category=""):
+    """לאיזה שדה בכרטיס נכנס פרט שסומן בסקירה כ"להשחיר בכל התיק"."""
+    field = _CATEGORY_FIELD.get((category or "").upper())
+    if field:
+        return field
+    v = (value or "").strip()
+    if "@" in v:
+        return "emails"
+    # יש בו מספר של 4 ספרות ומעלה (מספר עובד, רישוי, פוליסה) — מזהה; אחרת שם/כינוי
+    return "other_ids" if len(_digits(v)) >= 4 else "aliases"
+
+
+def add_case_term(store, client_id, value, category=""):
+    """פרט שהמשתמש סימן בסקירה ובחר "השחר בכל מסמכי התיק": נשמר בשדה המתאים בכרטיס,
+    וכך מושחר בכל מסמך של הלקוח מעכשיו. מחזיר את שם השדה, או None אם כבר קיים/אין לקוח."""
+    rec = store.get(client_id) if client_id else None
+    value = re.sub(r"\s+", " ", (value or "")).strip()
+    if not rec or len(value) < 2:
+        return None
+    card = rec["card"]
+    field = case_term_field(value, category)
+    if value == card.get("full_name") or value in (card.get(field) or []) or \
+            any(e["text"] == value for e in card_entries(card)):
+        return None
+    card[field] = list(card.get(field) or []) + [value]
+    store.save(card, client_id)
+    store.add_history(client_id, "סקירה: השחר בכל מסמכי התיק", [{"field": field, "op": "add", "value": value}])
+    return field
+
+
 # ---------- עדכון חלקי של כרטיס (מ-Claude, מכרטיס התיק, ממסמך) ----------
 SCALAR_FIELDS = [k for k, t in CARD_FIELDS.items() if t is str]
 LIST_FIELDS = [k for k, t in CARD_FIELDS.items() if t is list]
