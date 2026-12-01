@@ -417,8 +417,9 @@ def run_pipeline(job, paths, cfg, names_text="", allowlist_text="", client_paylo
     job._thread.start()
 
 
-def refine(job, cfg, names_text="", allowlist_text="", client_payload=None):
-    """הרצה חוזרת של הזיהוי עם מונחים מעודכנים (הוספה/allowlist), בלי OCR מחדש."""
+def refine(job, cfg, names_text="", allowlist_text="", client_payload=None, label=None):
+    """הרצה חוזרת של הזיהוי עם מונחים מעודכנים (הוספה/allowlist), בלי OCR מחדש.
+    משמש גם להשחרה מחדש של מסמכים קיימים (OCR שמור מועתק לפני הקריאה)."""
     def worker():
         try:
             job.status = "running"
@@ -429,7 +430,8 @@ def refine(job, cfg, names_text="", allowlist_text="", client_payload=None):
             names_file = _write_terms(job, "names.txt", names_text)
             allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
             client_file = _write_client(job, client_payload)
-            job.set_stage("detect", "עדכון זיהוי בשרת מרוחק" if is_remote(cfg) else "עדכון זיהוי מול Gemma")
+            job.set_stage("detect", label or ("עדכון זיהוי בשרת מרוחק" if is_remote(cfg)
+                                              else "עדכון זיהוי מול Gemma"))
             cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
             if names_file:
                 cmd += ["--names", names_file]

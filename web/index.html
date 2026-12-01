@@ -45,6 +45,7 @@
         </label>
         <button id="btn-client-new" class="btn btn-outline">+ לקוח חדש</button>
         <button id="btn-client-edit" class="btn btn-ghost hidden">ערוך כרטיס</button>
+        <button id="btn-client-docs" class="btn btn-outline hidden">📂 מסמכים קיימים</button>
         <div id="client-summary" class="muted client-summary"></div>
       </div>
       <div id="resume-banner" class="resume-banner hidden">
@@ -225,6 +226,33 @@
       <div class="modal-actions">
         <button id="btn-copy-log" class="btn btn-outline btn-sm">העתק</button>
         <button class="btn btn-ghost" data-close="log-modal">סגור</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- מסמכים קיימים של הלקוח -->
+  <div id="docs-modal" class="modal hidden">
+    <div class="modal-box modal-docs">
+      <div class="modal-head"><h3 id="docs-title">מסמכי הלקוח</h3><button class="icon-btn" data-close="docs-modal">✕</button></div>
+      <div class="modal-body">
+        <p class="muted">מסמכים שכבר עובדו ללקוח. אפשר לפתוח אותם, להשחיר מחדש בלי OCR חוזר (משתמשים בטקסט שכבר זוהה), או למחוק כדי לפנות מקום בדיסק. הקבצים המקוריים בתיקיית הלקוח לא נמחקים לעולם.</p>
+        <div class="docs-head">
+          <label class="chk docs-all"><input id="docs-all" type="checkbox"><span>בחר הכל</span></label>
+          <span id="docs-total" class="muted"></span>
+        </div>
+        <div id="docs-list" class="docs-list"></div>
+        <div id="docs-confirm" class="docs-confirm hidden">
+          <div id="docs-confirm-text"></div>
+          <div class="docs-confirm-act">
+            <button id="btn-docs-del-no" class="btn btn-ghost btn-sm">ביטול</button>
+            <button id="btn-docs-del-yes" class="btn btn-danger btn-sm">כן, למחוק</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <span id="docs-sel" class="muted docs-sel"></span>
+        <button id="btn-docs-delete" class="btn btn-outline btn-danger-outline" disabled>🗑 מחק נבחרים</button>
+        <button id="btn-docs-rerun" class="btn btn-gold" disabled>השחר מחדש את הנבחרים</button>
       </div>
     </div>
   </div>

@@ -274,6 +274,18 @@ class ClientStore:
                              (client_id,)).fetchall()
         return [dict(self._dec(b, client_id), added=a) for a, b in rows]
 
+    def document_rows(self, client_id):
+        """כמו documents(), עם rowid (לצורך מחיקה)."""
+        with self._conn() as c:
+            rows = c.execute("SELECT rowid, added, blob FROM documents WHERE client_id=? "
+                             "ORDER BY added DESC", (client_id,)).fetchall()
+        return [dict(self._dec(b, client_id), added=a, rowid=r) for r, a, b in rows]
+
+    def remove_document_rows(self, client_id, rowids):
+        with self._lock, self._conn() as c:
+            for r in rowids:
+                c.execute("DELETE FROM documents WHERE client_id=? AND rowid=?", (client_id, r))
+
 
 # ---------- נרמול הכרטיס ----------
 def _as_list(v):

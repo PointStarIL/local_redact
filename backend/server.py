@@ -14,6 +14,7 @@ from flask import (Flask, request, jsonify, send_from_directory,
 
 from . import core
 from . import clients as clients_mod
+from . import documents as docs_mod
 
 WEB = os.path.join(core.RES, "web")
 
@@ -230,6 +231,57 @@ def get_client(client_id):
 @app.route("/api/clients/<client_id>", methods=["DELETE"])
 def delete_client(client_id):
     return jsonify({"ok": _store().delete(client_id)})
+
+
+@app.route("/api/clients/<client_id>/documents", methods=["GET"])
+def client_documents(client_id):
+    """המסמכים שכבר עובדו ללקוח: שם, עמודים, האם יש OCR שמור, האם יש קובץ מושחר, נפח."""
+    if not _store().get(client_id):
+        return jsonify({"error": "הלקוח לא נמצא"}), 404
+    return jsonify({"documents": docs_mod.list_documents(_store(), client_id)})
+
+
+@app.route("/api/clients/<client_id>/documents/delete", methods=["POST"])
+def delete_client_documents(client_id):
+    """מוחק מתיקיית האפליקציה את העותק, ה-OCR והקובץ המושחר. המקור לא נמחק."""
+    ids = (request.get_json(force=True) or {}).get("ids") or []
+    if not ids:
+        return jsonify({"error": "לא נבחרו מסמכים"}), 400
+    try:
+        res = docs_mod.delete_documents(_store(), client_id, ids)
+    except docs_mod.DocError as e:
+        return jsonify({"error": str(e)}), 400
+    res["documents"] = docs_mod.list_documents(_store(), client_id)
+    return jsonify(res)
+
+
+@app.route("/api/job/rerun", methods=["POST"])
+def rerun_job():
+    """השחרה מחדש של מסמכים קיימים: משתמש ב-OCR השמור, מריץ רק זיהוי ומיפוי."""
+    data = request.get_json(force=True) or {}
+    client_id = data.get("client_id") or ""
+    ids = data.get("ids") or []
+    if not client_id or not _store().get(client_id):
+        return jsonify({"error": "הלקוח לא נמצא"}), 404
+    if not ids:
+        return jsonify({"error": "לא נבחרו מסמכים"}), 400
+    job_id = str(int(time.time() * 1000))
+    job = core.new_job(job_id)
+    try:
+        sources = docs_mod.prepare_rerun(_store(), client_id, ids, job)
+    except docs_mod.DocError as e:
+        core.JOBS.pop(job_id, None)
+        import shutil
+        shutil.rmtree(job.dir, ignore_errors=True)
+        return jsonify({"error": str(e)}), 400
+    _store().add_documents(client_id, sources, job_id)
+    job.client_id = client_id
+    job.log(f"השחרה מחדש של {len(ids)} מסמכים עם ה-OCR השמור (בלי OCR חוזר).")
+    core.refine(job, core.load_config(), names_text=data.get("names", ""),
+                allowlist_text=_with_public(data.get("allowlist", "")),
+                client_payload=_client_payload(client_id),
+                label="השחרה מחדש עם ה-OCR השמור")
+    return jsonify({"job_id": job_id})
 
 
 @app.route("/api/refine", methods=["POST"])
