@@ -5,8 +5,8 @@ rem
 rem  ASCII ONLY -- do not put Hebrew (or any non-ASCII) text in this file.
 rem  cmd.exe re-reads a batch file by byte offset while it runs; once "chcp"
 rem  changes the code page mid-file, non-ASCII bytes shift those offsets and
-rem  the rest of the script is parsed as garbage. All Hebrew text lives in
-rem  install.py and in install_help.txt, which are printed by UTF-8 aware tools.
+rem  the rest of the script is parsed as garbage. Console text is English only:
+rem  Hebrew is not displayed correctly in the Windows console.
 rem ---------------------------------------------------------------------------
 chcp 65001 >nul
 setlocal

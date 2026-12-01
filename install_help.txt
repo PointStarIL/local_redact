@@ -1,18 +1,20 @@
   ====================================================================
-   לא נמצא Python במחשב הזה
+   Python was not found on this computer
   ====================================================================
 
-   כדי להתקין את אפליקציית "השחרת מסמכים" צריך קודם Python.
+   Python is needed to install the MarcusRedact app.
 
-   1. היכנס לכתובת:
+   1. Go to:
         https://www.python.org/downloads/windows/
 
-   2. הורד את Python 3.12 (Windows installer, 64-bit).
+   2. Download Python 3.12 (Windows installer, 64-bit).
 
-   3. חשוב מאוד: במסך הראשון של ההתקנה סמן ✓ את התיבה
+   3. Important: on the first screen of the installer tick
         "Add python.exe to PATH"
-      ורק אז לחץ Install.
+      and only then click Install.
 
-   4. בסיום, הרץ שוב את הקובץ install.bat.
+   4. When it finishes, run install.bat again.
+
+   Tip: on a new PC, setup-new-pc.bat installs everything automatically.
 
   ====================================================================
