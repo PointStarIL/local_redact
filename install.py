@@ -6,8 +6,9 @@ install.py — התקנה והגדרה של MarcusRedact.
   1. מאתר מפרש Python מתאים — ואם הוא עצמו רץ תחת גרסה לא נתמכת, עובר לגרסה טובה.
   2. יוצר סביבה וירטואלית `.venv` בתיקיית הפרויקט ומתקין לתוכה את requirements.txt.
   3. בודק Tesseract (OCR מקומי) ומדווח מה חסר.
-  4. שואל את כתובת שרת ה-Gemma, בודק חיבור אליו בפועל, ומציג את המודלים שנטענו.
-  5. שואל את הטוקן, ויוצר את קובץ המפתחות %APPDATA%\\MarcusRedact\\.env.
+  4. שואל איפה ירוץ זיהוי הישויות: שרת מרוחק (RunPod, ברירת המחדל) או LM Studio ברשת.
+  5. שואל את הסודות (מפתח RunPod, Mistral) וכותב אותם ל-%APPDATA%\\MarcusRedact\\.env.
+     הקובץ נמצא מחוץ לתיקיית הקוד ולכן לעולם לא נכנס לגיט.
   6. כותב config.json, מרענן את run.bat כך שיצביע ל-.venv, ומציע קיצור-דרך בשולחן העבודה.
   7. מריץ preflight אמיתי דרך המנוע עצמו כדי לאמת שהכול עובד מקצה לקצה.
 
@@ -471,6 +472,90 @@ def configure_gemma(cfg):
     return {"gemma_base_url": base_url, "gemma_model": current_model, "token": token}
 
 
+# ------------------------------------------------------- שרת מרוחק (RunPod)
+
+RUNPOD_ID_RE = re.compile(r"^[a-z0-9]{6,40}$")
+
+
+def normalize_remote_url(raw):
+    """מזהה Endpoint של RunPod ('6abc...') או כתובת https מלאה -> כתובת בסיס תואמת OpenAI.
+    מחזיר '' אם הקלט אינו תקין. http רגיל נדחה: הטקסט יוצא מהמחשב ולכן רק בהצפנה."""
+    s = (raw or "").strip().strip('"').strip("'").rstrip("/")
+    if not s:
+        return ""
+    if RUNPOD_ID_RE.match(s):
+        return f"https://api.runpod.ai/v2/{s}/openai/v1"
+    if not s.lower().startswith("https://"):
+        return ""
+    try:
+        p = urlsplit(s)
+        if not p.hostname or not HOSTNAME_RE.match(p.hostname):
+            return ""
+    except ValueError:
+        return ""
+    for tail in ("/chat/completions", "/models"):   # המשתמש הדביק endpoint מלא
+        if s.endswith(tail):
+            s = s[: -len(tail)]
+            break
+    return s
+
+
+def configure_remote(cfg):
+    """שואל כתובת/מזהה Endpoint, מודל ומפתח API. מחזיר dict עדכון לקונפיג."""
+    env = core.read_env_file()
+    current_url = cfg.get("remote_base_url") or ""
+    print("  ⚠️  במצב זה טקסט מחוטא יוצא מהמחשב לשרת המרוחק (ההשחרה עצמה תמיד מקומית).")
+    print("  את מזהה ה-Endpoint מוצאים ב-RunPod → Serverless → שם ה-Endpoint (מחרוזת כמו 6abc12xyz).")
+    while True:
+        raw = ask("מזהה ה-Endpoint ב-RunPod, או כתובת https מלאה:", default=current_url)
+        if not raw:
+            warn("לא הוזנה כתובת — השרת המרוחק לא הוגדר. אפשר להגדיר אחר כך (set_secrets.bat).")
+            return {}
+        url = normalize_remote_url(raw)
+        if url:
+            break
+        fail("קלט לא תקין. דוגמה: 6abc12xyz  או  https://api.runpod.ai/v2/6abc12xyz/openai/v1")
+    ok(f"כתובת: {url}")
+
+    model = ask("שם המודל בשרת:", default=cfg.get("remote_model")
+                or core.DEFAULT_CONFIG["remote_model"])
+
+    print()
+    print("  מפתח ה-API של RunPod (Settings → API Keys). ההקלדה מוסתרת ולא תוצג על המסך.")
+    key = ask_secret("מפתח RunPod:", core.mask_key(env.get("REMOTE_LLM_API_KEY", "")))
+    if key:
+        core.write_env_vars({"REMOTE_LLM_API_KEY": key})
+        ok("המפתח נשמר בקובץ ה-.env המקומי.")
+    elif not env.get("REMOTE_LLM_API_KEY"):
+        warn("לא הוזן מפתח. אפשר להוסיף אותו אחר כך דרך set_secrets.bat או מסך ההגדרות.")
+    return {"detect_mode": "remote", "remote_base_url": url, "remote_model": model}
+
+
+def configure_detection(cfg):
+    """בחירת מנוע הזיהוי. מחזיר dict עדכון לקונפיג (ריק = ללא שינוי)."""
+    current = cfg.get("detect_mode") or "local"
+    has_remote = bool(cfg.get("remote_base_url"))
+    default = "2" if (current == "local" and not has_remote and os.path.isfile(core.CONFIG_PATH)
+                      and cfg.get("gemma_base_url") != core.DEFAULT_CONFIG["gemma_base_url"]) else "1"
+    print("  איפה ירוץ זיהוי הפרטים המזהים?")
+    print("     1. שרת מרוחק (RunPod) — מומלץ")
+    print("     2. שרת מקומי ברשת המשרד (LM Studio)")
+    print("     3. לא עכשיו (אפשר להגדיר אחר כך במסך ההגדרות)")
+    while True:
+        choice = ask("בחר 1, 2 או 3:", default=default)
+        if choice in ("1", "2", "3"):
+            break
+        print("     ענה 1, 2 או 3.")
+    if choice == "1":
+        return configure_remote(cfg)
+    if choice == "2":
+        upd = configure_gemma(cfg)
+        upd["detect_mode"] = "local"
+        return upd
+    warn("דילגנו. בלי שרת זיהוי ההשחרה תיפול לזיהוי לפי תבניות ורשימת שמות בלבד.")
+    return {}
+
+
 # ------------------------------------------------------------- קובץ המפתחות
 
 def configure_keys():
@@ -486,7 +571,8 @@ def configure_keys():
         updates["MISTRAL_API_KEY"] = key
 
     print()
-    print("  טוקן GitHub — נדרש רק כדי לקבל עדכוני גרסה מהריפו הפרטי (fine-grained, Contents: read).")
+    print("  טוקן GitHub — לא נדרש: הריפו ציבורי והעדכון האוטומטי עובד בלעדיו.")
+    print("  (הזינו רק אם הריפו יהפוך לפרטי; fine-grained עם Contents: read.)")
     tok = ask_secret("טוקן GitHub:", core.mask_key(env.get("GITHUB_TOKEN", "")))
     if tok:
         updates["GITHUB_TOKEN"] = tok
@@ -532,6 +618,15 @@ def write_run_bat():
     נתיב יחסי ולא מוחלט, כדי שאפשר יהיה להעביר/לשנות שם לתיקייה — ובעיקר כדי
     שהקובץ יהיה תקף גם כשמפיצים את הפרויקט כ-ZIP למחשב אחר.
     """
+    # אם התוכן זהה (בהתעלמות מסוף-שורה) לא כותבים: run.bat נמצא בגיט, ושינוי בו
+    # היה גורם לעדכון האוטומטי (git pull) לסרב בגלל "שינויים מקומיים".
+    try:
+        with open(RUN_BAT, encoding="ascii", newline="") as f:
+            if f.read().replace("\r\n", "\n") == RUN_BAT_CONTENT:
+                ok("run.bat מצביע ל-.venv שבתיקיית הפרויקט")
+                return
+    except (OSError, UnicodeDecodeError):
+        pass
     # בלי BOM: cmd.exe היה מפרש אותו כחלק מהפקודה הראשונה ונופל
     with open(RUN_BAT, "w", encoding="ascii", newline="\r\n") as f:
         f.write(RUN_BAT_CONTENT)
@@ -609,7 +704,7 @@ def final_check(vpy):
 
     info = res.get("info") or {}
     if res.get("ok"):
-        ok("preflight עבר: המנוע מדבר עם Gemma.")
+        ok("preflight עבר: המנוע מדבר עם שרת הזיהוי.")
         if info.get("target_present") is False:
             warn(f"אבל מודל היעד '{info.get('target')}' אינו טעון בשרת כרגע.")
         return True
@@ -632,6 +727,8 @@ def main():
                         help="דלג על שאלות ההגדרה (רק התקנת תלויות)")
     parser.add_argument("--no-input", action="store_true",
                         help="בלי שאלות — משתמש בערכים הקיימים")
+    parser.add_argument("--secrets", action="store_true",
+                        help="רק שרת הזיהוי והסודות (.env) — בלי התקנה")
     parser.add_argument("--no-switch", action="store_true",
                         help="פנימי: אל תעבור למפרש Python אחר")
     args = parser.parse_args()
@@ -643,6 +740,15 @@ def main():
 
     title("התקנת MarcusRedact — השחרת מסמכים")
     print(f"תיקיית הפרויקט: {HERE}")
+
+    if args.secrets:
+        step(1, "שרת הזיהוי")
+        cfg = core.save_config(configure_detection(core.load_config()))
+        ok(f"נשמר: {core.CONFIG_PATH}")
+        step(2, "סודות (.env)")
+        configure_keys()
+        title("הסודות נשמרו. הפעילו מחדש את התוכנה כדי שייכנסו לתוקף.")
+        return 0
 
     # --- 1. מפרש ---
     step(1, "בדיקת Python")
@@ -677,15 +783,15 @@ def main():
         title("התקנת התלויות הושלמה (ההגדרות דולגו).")
         return 0
 
-    # --- 4. שרת Gemma ---
-    step(4, "שרת Gemma")
+    # --- 4. שרת הזיהוי ---
+    step(4, "שרת הזיהוי")
     cfg = core.load_config()
-    updates = configure_gemma(cfg)
+    updates = configure_detection(cfg)
     cfg = core.save_config(updates)
     ok(f"נשמר: {core.CONFIG_PATH}")
 
     # --- 5. מפתחות ---
-    step(5, "קובץ המפתחות (.env)")
+    step(5, "סודות (.env)")
     configure_keys()
 
     # --- 6. קיצורי הפעלה ---
@@ -704,7 +810,16 @@ def main():
 
     # --- 7. אימות ---
     step(7, "אימות סופי")
-    final_check(vpy)
+    if core.is_remote(cfg):
+        print("  בדיקה מול RunPod עשויה להעיר שרת (עד כ-3 דקות בהפעלה קרה, ובעלות קטנה).")
+        if ask_yes_no("לבדוק חיבור לשרת עכשיו?", default=True):
+            final_check(vpy)
+        else:
+            warn("הבדיקה דולגה. אפשר לבדוק במסך ההגדרות → בדוק חיבור.")
+    elif updates:
+        final_check(vpy)
+    else:
+        warn("לא הוגדר שרת זיהוי — דילוג על הבדיקה.")
 
     title("ההתקנה הושלמה")
     print("להפעלת האפליקציה:")
@@ -712,14 +827,20 @@ def main():
     print("  •  או על קיצור הדרך בשולחן העבודה")
     print()
     print("הגדרות שנשמרו:")
-    print(f"  שרת Gemma : {cfg.get('gemma_base_url')}")
-    print(f"  מודל      : {cfg.get('gemma_model')}")
-    print(f"  טוקן      : {core.mask_key(cfg.get('token')) or '(לא הוגדר)'}")
+    if core.is_remote(cfg):
+        print(f"  מצב       : שרת מרוחק")
+        print(f"  כתובת     : {cfg.get('remote_base_url')}")
+        print(f"  מודל      : {cfg.get('remote_model')}")
+        print(f"  מפתח      : {core.remote_status()['key_masked'] or '(לא הוגדר)'}")
+    else:
+        print(f"  שרת Gemma : {cfg.get('gemma_base_url')}")
+        print(f"  מודל      : {cfg.get('gemma_model')}")
+        print(f"  טוקן      : {core.mask_key(cfg.get('token')) or '(לא הוגדר)'}")
     print(f"  קונפיג    : {core.CONFIG_PATH}")
     print(f"  מפתחות    : {core.ENV_PATH}")
     print(f"  לוג ריצה  : {os.path.join(core.APPDATA, 'app.log')}")
     print()
-    print("לשינוי הגדרות אפשר להריץ שוב את install.bat, או להשתמש במסך ההגדרות באפליקציה.")
+    print("לשינוי הסודות: set_secrets.bat. לשאר ההגדרות: מסך ההגדרות באפליקציה או install.bat.")
     return 0
 
 

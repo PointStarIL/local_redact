@@ -61,6 +61,11 @@ try:  # מצביע קבוע לתוסף של Claude: איך להפעיל את ש�
 except Exception:  # noqa: BLE001
     pass
 
+try:  # הפעלה ראשונה: יוצר %APPDATA%\MarcusRedact\.env עם שורות ריקות למילוי הסודות
+    core.ensure_env_file()
+except Exception:  # noqa: BLE001
+    pass
+
 PORT = 8765
 RESTART_FLAG = "--restarted"
 

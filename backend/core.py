@@ -94,6 +94,15 @@ def read_env_file():
     return out
 
 
+# המפתחות שהאפליקציה מכירה. מפתח שלא הוגדר נכתב לקובץ כשורת הערה ריקה,
+# כך שאפשר לפתוח את ה-.env בפנקס רשימות ולמלא אותו גם בלי המתקין.
+KNOWN_ENV_KEYS = [
+    ("REMOTE_LLM_API_KEY", "מפתח ה-API של RunPod (שרת הזיהוי המרוחק)"),
+    ("MISTRAL_API_KEY", "גיבוי ענן ל-OCR (Mistral). אופציונלי; כבוי כברירת מחדל"),
+    ("GITHUB_TOKEN", "אופציונלי: נדרש רק אם הריפו יהפוך לפרטי"),
+]
+
+
 def write_env_vars(updates):
     """מעדכן מפתחות ב-.env תוך שמירת השאר. ערך None/'' מוחק את המפתח."""
     os.makedirs(APPDATA, exist_ok=True)
@@ -103,11 +112,26 @@ def write_env_vars(updates):
             env[k] = v
         else:
             env.pop(k, None)
-    lines = ["# MarcusRedact — מפתחות API. קובץ מקומי בלבד; אל תשתף אותו.", ""]
-    lines += [f"{k}={v}" for k, v in sorted(env.items())]
+    lines = ["# MarcusRedact — מפתחות API. קובץ מקומי בלבד; אל תשתף אותו ואל תעלה אותו לגיט.",
+             "# לשינוי: הריצו set_secrets.bat בתיקיית התוכנה, או ערכו כאן ידנית ושמרו.", ""]
+    known = [k for k, _ in KNOWN_ENV_KEYS]
+    for k, desc in KNOWN_ENV_KEYS:
+        lines.append(f"# {desc}")
+        lines.append(f"{k}={env[k]}" if env.get(k) else f"# {k}=")
+        lines.append("")
+    lines += [f"{k}={v}" for k, v in sorted(env.items()) if k not in known]
     with open(ENV_PATH, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+        f.write("\n".join(lines).rstrip("\n") + "\n")
     return env
+
+
+def ensure_env_file():
+    """יוצר את קובץ ה-.env בהפעלה הראשונה (עם שורות ריקות למילוי). לא נוגע בקובץ קיים.
+    מחזיר True אם הקובץ נוצר עכשיו."""
+    if os.path.isfile(ENV_PATH):
+        return False
+    write_env_vars({})
+    return True
 
 
 def remote_status():
