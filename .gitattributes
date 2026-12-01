@@ -1,0 +1,4 @@
+# The one-click setup file is often downloaded alone from GitHub (raw); cmd.exe
+# needs CRLF line endings for goto labels to work reliably, so keep the bytes as-is.
+setup-new-pc.bat -text
+setup-new-pc.ps1 -text

@@ -150,6 +150,33 @@ def _run_git(args, cwd):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
+def _file_digest(path):
+    import hashlib
+    try:
+        with open(path, "rb") as f:
+            # בלי הבדלי סוף-שורה: git עלול להחליף LF/CRLF בלי שינוי תוכן
+            return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+    except OSError:
+        return None
+
+
+def _pip_install_requirements(root):
+    """pip install -r requirements.txt במפרש שמריץ את האפליקציה (ה-.venv)."""
+    exe = sys.executable
+    alt = os.path.join(os.path.dirname(exe), "python.exe")
+    if os.path.basename(exe).lower() == "pythonw.exe" and os.path.isfile(alt):
+        exe = alt
+    try:
+        p = subprocess.run([exe, "-m", "pip", "install", "--disable-pip-version-check",
+                            "-r", os.path.join(root, "requirements.txt")],
+                           cwd=root, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=1200,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception as e:  # noqa: BLE001
+        return False, str(e)
+    return p.returncode == 0, (p.stdout or "") + (p.stderr or "")
+
+
 def update_via_git(log=None):
     """מושך את הגרסה החדשה. מסרב אם יש שינויים מקומיים לא שמורים."""
     def say(m):
@@ -183,12 +210,21 @@ def update_via_git(log=None):
                            "כדי לעבור: git checkout main")
         pull = ["pull", "--ff-only", "origin", "main"]
 
+    req_before = _file_digest(os.path.join(root, "requirements.txt"))
     say("מחיל עדכון…")
     rc, out = _run_git(pull, root)
     if rc != 0:
         return False, f"pull נכשל: {out.strip()[:300]}"
 
     say(out.strip()[:300] or "עודכן.")
+
+    # גרסה חדשה שהוסיפה ספרייה: מתקינים אותה כאן, אחרת התוכנה לא תעלה אחרי ההפעלה מחדש
+    if _file_digest(os.path.join(root, "requirements.txt")) != req_before:
+        say("רשימת הספריות השתנתה — מתקין ספריות חדשות… (עשוי לקחת כמה דקות)")
+        ok_pip, pip_out = _pip_install_requirements(root)
+        if not ok_pip:
+            return False, ("הקוד עודכן, אבל התקנת הספריות החדשות נכשלה. "
+                           "הריצו install.bat בתיקיית התוכנה.\n" + pip_out[-400:])
     global CURRENT_VERSION
     CURRENT_VERSION = _read_version_file()
     return True, f"עודכן בהצלחה לגרסה {CURRENT_VERSION}. הפעל מחדש את התוכנה."
