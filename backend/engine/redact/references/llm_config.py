@@ -36,10 +36,11 @@ if REMOTE and "GEMMA_TIMEOUT" not in os.environ:
 TEMPERATURE = float(os.environ.get("REDACT_TEMPERATURE", "0.6" if REMOTE else "0"))
 TOP_P = float(os.environ.get("REDACT_TOP_P", "0.95" if REMOTE else "1"))
 REPETITION_PENALTY = float(os.environ.get("REDACT_REPETITION_PENALTY", "1.05" if REMOTE else "0"))
-# 2560 ולא 4096: לולאת חשיבה רצה עד התקרה (4096 = כ-3 דקות לעמוד ב-A40, נמדד 30.11.26).
-# עמוד תקין נמדד ב-400 עד 2,400 טוקנים, לרוב פחות מ-600, אז 2560 עדיין לא קוטע עמוד תקין
-# ועוצר לולאה אחרי פחות מ-2 דקות. ניתן לעקוף ב-REDACT_MAX_TOKENS.
-MAX_TOKENS = int(os.environ.get("REDACT_MAX_TOKENS", "2560" if REMOTE else "0"))
+# 4096: בהשוואה של 1.12.26 (9 מסמכים, A100) החשיבה של 24B מיצתה תקרה של 2560 ב-7 מתוך 10 עמודים
+# והתשובה נקטעה. עמוד תקין נמדד קודם ב-400 עד 2,400 טוקנים, כלומר 2560 קרוב מדי לגבול.
+# המחיר: לולאת חשיבה רצה עכשיו עד 4096 (כ-3 דקות לעמוד ב-A40, עדיין בתוך REQUEST_TIMEOUT של 300).
+# ניתן לעקוף ב-REDACT_MAX_TOKENS.
+MAX_TOKENS = int(os.environ.get("REDACT_MAX_TOKENS", "4096" if REMOTE else "0"))
 
 
 def _load_dotenv():
