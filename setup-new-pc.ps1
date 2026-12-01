@@ -72,9 +72,13 @@ function Latest-Asset([string]$Repo, [string]$Pattern) {
 # ------------------------------------------------------------------- Python
 function Test-Python([string]$Exe, [string[]]$Pre = @()) {
     try {
-        $v = & $Exe @Pre -c "import sys;print('%d.%d' % sys.version_info[:2])" 2>$null
+        $v = & $Exe @Pre -c "import sys,sysconfig;print('%d.%d %s' % (sys.version_info[0], sys.version_info[1], sysconfig.get_platform()))" 2>$null
         if ($LASTEXITCODE -ne 0 -or -not $v) { return $null }
-        $parts = "$v".Trim().Split('.')
+        $ver, $plat = "$v".Trim().Split(' ')
+        # במחשבי ARM (למשל Surface) אין ל-OpenCV חבילות מוכנות ל-Python של ARM64,
+        # ולכן משתמשים ב-Python של x64, שרץ שם באמולציה.
+        if ($plat -ne 'win-amd64') { return $null }
+        $parts = $ver.Split('.')
         if ([int]$parts[0] -eq 3 -and $PyMinor -contains [int]$parts[1]) {
             return (& $Exe @Pre -c "import sys;print(sys.executable)" 2>$null | Select-Object -First 1).Trim()
         }
@@ -110,7 +114,8 @@ function Ensure-Python {
     Step 'Python'
     $py = Find-Python
     if ($py) { Ok "נמצא: $py"; return $py }
-    Winget-Install 'Python.Python.3.12' @('--scope', 'user') | Out-Null
+    # x64 במפורש: גם במחשב ARM64 (ראו Test-Python)
+    Winget-Install 'Python.Python.3.12' @('--scope', 'user', '--architecture', 'x64') | Out-Null
     $py = Find-Python
     if (-not $py) {
         Warn 'winget לא זמין או נכשל — מתקין ישירות מ-python.org'
