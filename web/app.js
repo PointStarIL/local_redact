@@ -509,6 +509,8 @@ function renderBoxList(doc) {
             : `<button class="pg" data-goto="${escapeHtml(ids[0])}" title="הצג על העמוד">עמ' ${occ[0].page}</button>`}
         </div>
         ${others ? `<button class="all-docs" data-others="${others}" title="מחיל את אותה החלטה על הערך הזה בכל המסמכים"></button>` : ""}
+        ${v.length >= 2 && !occ.every((b) => b.source === "card")
+          ? `<button class="case-all" title="מסמן את כל ההופעות בכל המסמכים, ושומר בכרטיס הלקוח כך שיושחר בכל מסמכי התיק מעכשיו">🔁 השחר בכל מסמכי התיק</button>` : ""}
         ${multi ? `<div class="occ hidden">${occ.map((b) =>
           `<div class="box-item sub" data-id="${escapeHtml(b.id)}">
             <input type="checkbox" class="o-cb" data-id="${escapeHtml(b.id)}">
@@ -535,6 +537,12 @@ function renderBoxList(doc) {
     if (exp) exp.onclick = () => $(".occ", g).classList.toggle("hidden");
     const ad = $(".all-docs", g);
     if (ad) ad.onclick = () => applyToAllDocs(g.dataset.val, !ids.some((id) => EXCLUDED.has(id)));
+    const ca = $(".case-all", g);
+    if (ca) ca.onclick = () => {
+      const b0 = doc.boxes.find((b) => b.id === ids[0]) || {};
+      ids.forEach((id) => toggleBox(id, true));
+      caseWide(b0.value, b0.category === "MANUAL" ? "" : b0.category);
+    };
   });
   $$(".o-cb", el).forEach((cb) => cb.addEventListener("change", () => toggleBox(cb.dataset.id, cb.checked)));
   $$(".box-item.sub", el).forEach((it) => {
@@ -682,8 +690,18 @@ const sig = (d, b) => `${d.key}|${b.page}|${b.value}|${b.left}|${b.top}`;
 async function refine() {
   const term = $("#add-term").value.trim();
   if (!term) { toast("הקלד פרט להוספה", "err"); $("#add-term").focus(); return; }
-  NAMES_ACCUM = (NAMES_ACCUM ? NAMES_ACCUM + "\n" : "") + term;
   $("#add-term").value = "";
+  await refineWith(term);
+}
+// "השחר בכל מסמכי התיק": סימון אחד => כל ההופעות בכל המסמכים שבסקירה, ונשמר בכרטיס הלקוח
+// (בשדה המתאים) כך שיושחר אוטומטית בכל מסמך עתידי של הלקוח.
+async function caseWide(value, category) {
+  value = (value || "").trim();
+  if (value.length < 2) { toast("אין טקסט בסימון הזה. סמן מלבן שמכסה מילים.", "err"); return; }
+  await refineWith(value, { case_wide: true, category });
+}
+async function refineWith(term, extra) {
+  NAMES_ACCUM = (NAMES_ACCUM ? NAMES_ACCUM + "\n" : "") + term;
   const offSigs = new Set();
   const before = {};
   DOCS.forEach((d) => {
@@ -692,9 +710,10 @@ async function refine() {
   });
   RETURN_VIEW = "view-review";
   resetProgress("מעדכן זיהוי…");
-  await api("/api/refine", {
+  const res = await api("/api/refine", Object.assign({
     job_id: JOB, names: NAMES_ACCUM, allowlist: $("#allowlist").value.trim(), added_term: term,
-  });
+  }, extra || {}));
+  if (extra && extra.case_wide) caseWideNotice(term, res);
   listen(JOB, progressHandlers((docs) => {
     DOCS = docs;
     EXCLUDED = new Set();
@@ -710,6 +729,20 @@ async function refine() {
     enterReview();
   }));
 }
+
+function caseWideNotice(term, res) {
+  if (!res || !res.has_client) {
+    toast(`"${term}" יושחר בכל המסמכים שבסקירה. כדי שיישמר גם למסמכים הבאים, בחר לקוח לפני העיבוד.`, "ok");
+    return;
+  }
+  const prev = CDOCS.filter((d) => d.job_id !== JOB).length;
+  const where = res.saved_field
+    ? `נשמר בכרטיס הלקוח (${CARD_FIELD_HE[res.saved_field] || res.saved_field})` : "כבר קיים בכרטיס הלקוח";
+  toast(`"${term}" ${where} ויושחר בכל המסמכים שבסקירה ובכל מסמך חדש של הלקוח.` +
+    (prev ? ` ל-${prev} מסמכים שעובדו קודם: "מסמכים קיימים" ← השחר מחדש.` : ""), "ok");
+}
+const CARD_FIELD_HE = { aliases: "כינויים", addresses: "כתובות", phones: "טלפונים", emails: 'דוא"ל',
+  accounts: "חשבונות", other_ids: "מזהים נוספים", employers: "מעסיקים", places: "מקומות" };
 
 let CANCEL_ARMED = false;
 function cancelReview() {
