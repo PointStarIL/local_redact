@@ -1,5 +1,5 @@
 # פרסום ריליס אוטומטי: בכל דחיפה ל-main, אם אין עדיין תגית v<VERSION>,
-# נוצרים התגית והריליס. העדכון מתוך התוכנה (backend/updater.py) קורא את releases/latest.
+# נוצרים התגית והריליס, עם תוסף MarcusRedact.mcpb מצורף (לקישור releases/latest/download). העדכון מתוך התוכנה (backend/updater.py) קורא את releases/latest.
 name: Release
 
 on:
@@ -29,6 +29,9 @@ jobs:
           fi
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
 
+      - name: Build MarcusRedact.mcpb
+        run: python3 mcpb/build.py
+
       - name: Create release if missing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -38,4 +41,4 @@ jobs:
             echo "Release $TAG already exists, nothing to do."
             exit 0
           fi
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest
+          gh release create "$TAG" dist/MarcusRedact.mcpb --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest

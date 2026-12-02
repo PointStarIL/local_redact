@@ -51,6 +51,16 @@
 מוסיף לרשימות בלי כפילויות, וכל שינוי נרשם ביומן עם המקור. שימו לב: פרטי הכרטיס עוברים ל-Claude
 רק כשמבקשים ממנו לקרוא או לעדכן כרטיס.
 
+### פלאגאין ומרקטפלייס ל-Claude
+הריפו הוא גם מרקטפלייס של Claude (`.claude-plugin/marketplace.json`) עם הפלאגאין `marcus-redact`
+(`plugins/marcus-redact`): אותו חיבור לכרטיסי הלקוח, ועוד סקילים שמסבירים לסוכנים בדיוק איך האפליקציה
+בנויה ואיך עובדים איתה (כרטיס לקוח, סקירה וצריבה, השחרה בכל מסמכי התיק, מסמכים קיימים, התקנה ועדכונים).
+- Claude Code: `/plugin marketplace add PointStarIL/local_redact` ואז `/plugin install marcus-redact@marcus-redact`.
+- Claude Desktop / Cowork: Customize ← Plugins ← Add ← Add marketplace ← `PointStarIL/local_redact`.
+
+הגרסה של הפלאגאין עולה יחד עם `VERSION` (`python tools/sync_version.py`), ולכן כל ריליס מגיע גם לפלאגאין.
+מאז גרסה 0.0.13 כל ריליס כולל גם את `MarcusRedact.mcpb` להורדה.
+
 ## התקנה על מחשב חדש ונקי (לחיצה אחת)
 
 מורידים את הקובץ **`setup-new-pc.bat`** בלבד (מהריפו: לחיצה על הקובץ ← Download raw file) ולוחצים עליו פעמיים.
