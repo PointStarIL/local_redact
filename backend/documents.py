@@ -167,6 +167,7 @@ def prepare_rerun(store, client_id, doc_ids, job):
         raise DocError("אין OCR שמור עבור: " + ", ".join(bad) + ". יש לעבד אותם מחדש מהקובץ המקורי.")
     used = set()
     new_docs, sources = [], []
+    origin = {}                 # שם בעיבוד החדש -> הקובץ המקורי (להעתקת הפלט לתיקיית הלקוח)
     for it in chosen:
         _d, inp, out = _job_paths(it["job_id"])
         old = next(d for d in _read_manifest(out)["documents"] if d.get("key") == it["key"])
@@ -196,9 +197,34 @@ def prepare_rerun(store, client_id, doc_ids, job):
         new_docs.append(nd)
         if it.get("source"):
             sources.append(it["source"])
+        orig = _original_file(it["job_id"], old["filename"], it.get("source"))
+        if orig:
+            origin[fn] = orig
+    core.write_sources(job, origin)
     _write_manifest(job.out, {"root": os.path.abspath(job.input),
                               "out_dir": os.path.abspath(job.out), "documents": new_docs})
     return sorted(set(sources)) or [d["filename"] for d in new_docs]
+
+
+def _original_file(job_id, filename, source):
+    """הנתיב של הקובץ המקורי בתיקיית הלקוח: מ-sources.json של העיבוד הקודם, ואם אין (עיבוד
+    מלפני 0.0.14) לפי מה שנבחר אז: הקובץ עצמו, או חיפוש לפי שם בתוך התיקייה שנבחרה."""
+    try:
+        with open(os.path.join(_job_paths(job_id)[0], "sources.json"), encoding="utf-8") as f:
+            p = json.load(f).get(filename)
+        if p and os.path.isfile(p):
+            return p
+    except (OSError, ValueError, DocError):
+        pass
+    if not source:
+        return ""
+    if os.path.isfile(source):
+        return source if os.path.basename(source) == filename else ""
+    if os.path.isdir(source):
+        for dp, _dn, fns in os.walk(source):
+            if filename in fns:
+                return os.path.join(dp, filename)
+    return ""
 
 
 def _link_or_copy(src, dst):

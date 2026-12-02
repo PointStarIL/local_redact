@@ -346,22 +346,76 @@ def _stream(job, cmd, env, cwd):
 
 
 def _intake(job, paths):
-    """מעתיק קבצים/תיקיות שנבחרו ל-input של המשימה (המקור לא נוגע)."""
+    """מעתיק קבצים/תיקיות שנבחרו ל-input של המשימה (המקור לא נוגע).
+    רושם ב-sources.json מאיפה הגיע כל קובץ, כדי שהקובץ המושחר יועתק לתיקיית הלקוח."""
     n = 0
+    sources = {}
     for src in paths:
         if os.path.isdir(src):
             for dirpath, _dirs, files in os.walk(src):
                 if "_ocr_out" in dirpath:
                     continue
                 for fn in files:
+                    if fn.lower().endswith(".redacted.pdf"):
+                        continue        # פלט של הרצה קודמת שהועתק לתיקיית הלקוח
                     if os.path.splitext(fn)[1].lower() in DOC_EXTS:
                         shutil.copy2(os.path.join(dirpath, fn),
                                      os.path.join(job.input, fn))
+                        sources[fn] = os.path.abspath(os.path.join(dirpath, fn))
                         n += 1
         elif os.path.splitext(src)[1].lower() in DOC_EXTS:
-            shutil.copy2(src, os.path.join(job.input, os.path.basename(src)))
+            fn = os.path.basename(src)
+            shutil.copy2(src, os.path.join(job.input, fn))
+            sources[fn] = os.path.abspath(src)
             n += 1
+    write_sources(job, sources)
     return n
+
+
+# --- מיקום המקור של כל קובץ (להעתקת הקובץ המושחר לתיקיית הלקוח) ---
+def _sources_path(job):
+    return os.path.join(job.dir, "sources.json")
+
+
+def write_sources(job, sources):
+    with open(_sources_path(job), "w", encoding="utf-8") as f:
+        json.dump(sources, f, ensure_ascii=False, indent=1)
+
+
+def read_sources(job):
+    try:
+        with open(_sources_path(job), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def deliver_results(job, results):
+    """מעתיק כל <שם>.redacted.pdf מתיקיית העיבוד לתיקייה של הקובץ המקורי.
+    מחזיר רשימת נתיבים: העותק בתיקיית הלקוח, או (אם ההעתקה נכשלה / המקור לא ידוע) העותק בעיבוד.
+    קובץ מושחר קודם באותו שם מוחלף. המקור עצמו לא נוגע."""
+    sources = read_sources(job)
+    by_stem = {os.path.splitext(fn)[0].lower(): p for fn, p in sources.items()}
+    out = []
+    for r in results:
+        stem = os.path.basename(r)[:-len(".redacted.pdf")]
+        src = by_stem.get(stem.lower())
+        dest_dir = os.path.dirname(src) if src else ""
+        if not dest_dir or not os.path.isdir(dest_dir):
+            job.log(f"⚠️ {os.path.basename(r)}: תיקיית המקור לא נמצאה; הקובץ נשאר בתיקיית העיבוד.")
+            out.append(r)
+            continue
+        dest = os.path.join(dest_dir, os.path.splitext(os.path.basename(src))[0] + ".redacted.pdf")
+        try:
+            shutil.copy2(r, dest)
+        except OSError as e:
+            job.log(f"⚠️ לא ניתן להעתיק את {os.path.basename(r)} לתיקיית הלקוח ({e}); "
+                    "הקובץ נשאר בתיקיית העיבוד.")
+            out.append(r)
+            continue
+        job.log(f"נשמר בתיקיית הלקוח: {dest}")
+        out.append(dest)
+    return out
 
 
 def run_pipeline(job, paths, cfg, names_text="", allowlist_text="", client_payload=None):
@@ -479,7 +533,7 @@ def burn(job, cfg, excluded_ids):
             else:
                 job.log("✓ אימות: כל הערכים שזוהו הוסתרו בהצלחה (0 שאריות).")
 
-            results = sorted(glob.glob(os.path.join(job.input, "*.redacted.pdf")))
+            results = deliver_results(job, sorted(glob.glob(os.path.join(job.input, "*.redacted.pdf"))))
             job.result = results[0] if results else None
             job.status = "done"
             job.set_stage("done", "הושלם")
