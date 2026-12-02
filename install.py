@@ -46,6 +46,7 @@ MODULES = [
     ("pillow", "PIL"),
     ("opencv-python", "cv2"),
     ("numpy", "numpy"),
+    ("cryptography", "cryptography"),
 ]
 
 PY_DOWNLOAD = "https://www.python.org/downloads/windows/"
