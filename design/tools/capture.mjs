@@ -10,13 +10,19 @@ import path from "path";
 const [base, outDir, ...pdfs] = process.argv.slice(2);
 fs.mkdirSync(outDir, { recursive: true });
 
-// גודל אזור התוכן בפועל: חלון ברירת המחדל (1180x820 פחות כותרת Windows), מחשב נייד ממוקסם, מסך מלא HD.
-const SIZES = {
-  min: { width: 960, height: 600 },
-  window: { width: 1164, height: 781 },
-  laptop: { width: 1366, height: 697 },
-  full: { width: 1920, height: 1009 },
+// אזור התוכן בפועל של חלון ממוקסם (מסך פחות שורת המשימות וכותרת החלון), ביחידות CSS אחרי שינוי קנה מידה של Windows.
+// הטווח המחייב (כלל R2 ב-design/RULES.md): ממחשב נייד 12" ועד מסך 30".
+const ALL_SIZES = {
+  "12in-125": { width: 1093, height: 535 },  // 1366x768 בקנה מידה 125%: המקרה הצפוף ביותר
+  "12in-150": { width: 1280, height: 657 },  // 1920x1080 בקנה מידה 150%
+  "13in": { width: 1366, height: 697 },      // 1366x768 בקנה מידה 100%
+  "14in": { width: 1536, height: 795 },      // 1920x1080 בקנה מידה 125%
+  "24in": { width: 1920, height: 1009 },     // 1920x1080 בקנה מידה 100%
+  "27in": { width: 2560, height: 1369 },     // 2560x1440 בקנה מידה 100%
+  "30in": { width: 2560, height: 1529 },     // 2560x1600 בקנה מידה 100%
 };
+const only = (process.env.SIZES || "").split(",").filter(Boolean);
+const SIZES = only.length ? Object.fromEntries(only.map((k) => [k, ALL_SIZES[k]])) : ALL_SIZES;
 
 async function api(p, body) {
   const r = await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

@@ -64,36 +64,36 @@
   --font-sans:"Rubik","Heebo",system-ui,"Segoe UI",Arial,sans-serif;
   --font-head:"Heebo","Rubik",system-ui,"Segoe UI",Arial,sans-serif;
   --font-mono:"Cascadia Mono","Consolas","Courier New",monospace;   /* MR: log, version, paths */
-  --fs-h1:21px; --fs-h2:18px; --fs-h3:16px;
-  --fs-lg:15px; --fs-base:14px; --fs-sm:13px; --fs-xs:12px; --fs-2xs:11px;
+  --fs-h1:1.3125rem; --fs-h2:1.125rem; --fs-h3:1rem;
+  --fs-lg:0.9375rem; --fs-base:0.875rem; --fs-sm:0.8125rem; --fs-xs:0.75rem; --fs-2xs:0.6875rem;
   --lh:1.5; --lh-tight:1.2;
   --fw-regular:400; --fw-medium:500; --fw-semibold:600; --fw-bold:700;
 
   /* Spacing */
-  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:22px; --sp-6:32px;
+  --sp-1:0.25rem; --sp-2:0.5rem; --sp-3:0.75rem; --sp-4:1rem; --sp-5:1.375rem; --sp-6:2rem;
 
   /* Radius */
-  --radius:10px; --radius-sm:7px; --radius-btn:9px; --radius-pill:999px;
+  --radius:0.625rem; --radius-sm:0.4375rem; --radius-btn:0.5625rem; --radius-pill:999px;
 
   /* Shadows */
   --shadow-sm:0 1px 2px rgba(0,0,0,.04);
-  --shadow:0 2px 8px rgba(0,0,0,.08);
-  --shadow-md:0 6px 18px rgba(0,0,0,.14);
-  --shadow-md-up:0 -6px 18px rgba(0,0,0,.14);
-  --shadow-lg:0 12px 40px rgba(0,0,0,.2);
-  --shadow-lg-up:0 -12px 40px rgba(0,0,0,.2);
-  --shadow-xl:0 24px 60px rgba(0,0,0,.28);
+  --shadow:0 2px 0.5rem rgba(0,0,0,.08);
+  --shadow-md:0 0.375rem 1.125rem rgba(0,0,0,.14);
+  --shadow-md-up:0 -6px 1.125rem rgba(0,0,0,.14);
+  --shadow-lg:0 0.75rem 2.5rem rgba(0,0,0,.2);
+  --shadow-lg-up:0 -12px 2.5rem rgba(0,0,0,.2);
+  --shadow-xl:0 1.5rem 3.75rem rgba(0,0,0,.28);
 
   /* Z-index */
   --z-base:0; --z-sticky:10; --z-fab:20; --z-tabbar:30; --z-scrim:40;
   --z-modal:50; --z-sheet:60; --z-toast:70; --z-tooltip:80;
 
   /* Sizes */
-  --topbar-h:60px;
-  --content-max:1440px;
+  --topbar-h:3.75rem;
+  --content-max:120rem;
   --focus-ring-w:2px; --focus-ring-offset:2px;
-  --tap-min:44px;
-  --icon-sm:16px; --icon:18px; --icon-lg:22px;
+  --tap-min:2.75rem;
+  --icon-sm:1rem; --icon:1.125rem; --icon-lg:1.375rem;
   --disabled-opacity:.5;
 
   /* Motion */
@@ -101,16 +101,16 @@
   --ease:cubic-bezier(.2,0,0,1);
 
   /* ===== MR: layout ===== */
-  --actionbar-h:64px;                 /* fixed action bar at the bottom of every view */
-  --content-w:1120px;                 /* intake / client bar max width */
-  --content-narrow:680px;             /* progress / done cards */
-  --pane-docs-w:clamp(180px,16vw,240px);
-  --pane-findings-w:clamp(280px,24vw,340px);
-  --btn-h:36px; --btn-h-sm:28px; --btn-h-lg:44px;
+  --actionbar-h:4rem;                 /* fixed action bar at the bottom of every view */
+  --content-w:70rem;                   /* intake / client bar max width */
+  --content-narrow:42.5rem;             /* progress / done cards */
+  --pane-docs-w:clamp(11.25rem,16vw,15rem);
+  --pane-findings-w:clamp(17.5rem,24vw,21.25rem);
+  --btn-h:2.25rem; --btn-h-sm:1.75rem; --btn-h-lg:2.75rem;
   --scrim:rgba(18,29,46,.48);
   --viewer-bg:var(--s1);              /* canvas behind the page images */
   --page-paper:#ffffff;               /* page images are always white paper */
-  --page-shadow:0 2px 8px rgba(0,0,0,.12);
+  --page-shadow:0 2px 0.5rem rgba(0,0,0,.12);
 
   /* ===== MR: topbar status on navy ===== */
   --tb-ok:#7cc653;                    /* dot on --primary: 8.1:1 light, 5.3:1 dark */
@@ -154,14 +154,14 @@
     --nego:#a68fd9;   --nego-bg:#211c30;   --nego-border:rgba(166,143,217,.35);
     --brand-pdf:#b8532c; --brand-image:#dd6a95;
     --shadow-sm:0 1px 2px rgba(0,0,0,.24);
-    --shadow:0 2px 8px rgba(0,0,0,.36);
-    --shadow-md:0 6px 18px rgba(0,0,0,.48);
-    --shadow-md-up:0 -6px 18px rgba(0,0,0,.48);
-    --shadow-lg:0 12px 40px rgba(0,0,0,.6);
-    --shadow-lg-up:0 -12px 40px rgba(0,0,0,.6);
-    --shadow-xl:0 24px 60px rgba(0,0,0,.72);
+    --shadow:0 2px 0.5rem rgba(0,0,0,.36);
+    --shadow-md:0 0.375rem 1.125rem rgba(0,0,0,.48);
+    --shadow-md-up:0 -6px 1.125rem rgba(0,0,0,.48);
+    --shadow-lg:0 0.75rem 2.5rem rgba(0,0,0,.6);
+    --shadow-lg-up:0 -12px 2.5rem rgba(0,0,0,.6);
+    --shadow-xl:0 1.5rem 3.75rem rgba(0,0,0,.72);
     --scrim:rgba(0,0,0,.6);
-    --page-shadow:0 2px 10px rgba(0,0,0,.5);
+    --page-shadow:0 2px 0.625rem rgba(0,0,0,.5);
     --mark-hl:#185fa5;                /* stays light-theme accent: it draws on white paper */
   }
 }
@@ -180,20 +180,26 @@
   --nego:#a68fd9;   --nego-bg:#211c30;   --nego-border:rgba(166,143,217,.35);
   --brand-pdf:#b8532c; --brand-image:#dd6a95;
   --shadow-sm:0 1px 2px rgba(0,0,0,.24);
-  --shadow:0 2px 8px rgba(0,0,0,.36);
-  --shadow-md:0 6px 18px rgba(0,0,0,.48);
-  --shadow-md-up:0 -6px 18px rgba(0,0,0,.48);
-  --shadow-lg:0 12px 40px rgba(0,0,0,.6);
-  --shadow-lg-up:0 -12px 40px rgba(0,0,0,.6);
-  --shadow-xl:0 24px 60px rgba(0,0,0,.72);
+  --shadow:0 2px 0.5rem rgba(0,0,0,.36);
+  --shadow-md:0 0.375rem 1.125rem rgba(0,0,0,.48);
+  --shadow-md-up:0 -6px 1.125rem rgba(0,0,0,.48);
+  --shadow-lg:0 0.75rem 2.5rem rgba(0,0,0,.6);
+  --shadow-lg-up:0 -12px 2.5rem rgba(0,0,0,.6);
+  --shadow-xl:0 1.5rem 3.75rem rgba(0,0,0,.72);
   --scrim:rgba(0,0,0,.6);
-  --page-shadow:0 2px 10px rgba(0,0,0,.5);
+  --page-shadow:0 2px 0.625rem rgba(0,0,0,.5);
   --mark-hl:#185fa5;
 }
 
 /* ---------- Base that every screen relies on ---------- */
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden}
+/* Fluid UI scale (design rule R2). Every size in tokens.css and styles.css is in rem,
+   so this one line scales the whole interface with the window:
+   12" laptop (1280x657 CSS px) ~15.4px, 1366x697 ~15.5px, Full HD 1920x1009 ~16.9px,
+   27" 2560x1369 ~18.4px, 30" 2560x1529 ~19px. Width and height both cap it, so a
+   short wide window never grows past what fits. Borders (1-2px) stay in px. */
+html{font-size:clamp(14px, min(calc(12.14px + .268vw), calc(12.57px + .4286vh)), 20px)}
 body{background:var(--s1);color:var(--text);font-family:var(--font-sans);
   font-size:var(--fs-base);line-height:var(--lh);font-variant-numeric:tabular-nums}
 h1,h2,h3{font-family:var(--font-head);line-height:var(--lh-tight);margin:0}
