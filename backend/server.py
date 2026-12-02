@@ -14,6 +14,7 @@ from flask import (Flask, request, jsonify, send_from_directory,
 
 from . import core
 from . import clients as clients_mod
+from . import shared_store as shared_mod
 from . import documents as docs_mod
 
 WEB = os.path.join(core.RES, "web")
@@ -168,10 +169,8 @@ _STORE = None
 
 
 def _store():
-    global _STORE
-    if _STORE is None:
-        _STORE = clients_mod.ClientStore(core.APPDATA)
-    return _STORE
+    """המסד הפעיל: מקומי, או משותף למשרד אם הוגדר (shared_store). _STORE = עקיפה לבדיקות."""
+    return _STORE or shared_mod.get_store(core.APPDATA)
 
 
 def _client_payload(client_id):
@@ -186,6 +185,70 @@ def _with_public(allowlist_text):
     """טלפונים/דוא"ל ציבוריים שהמשתמש לימד את האפליקציה — לא מושחרים בשום תיק."""
     pub = _store().public_values()
     return "\n".join([x for x in [(allowlist_text or "").strip()] + pub if x])
+
+
+# ---------- מסד לקוחות משותף למשרד ----------
+@app.route("/api/shared", methods=["GET"])
+def shared_status():
+    st = shared_mod.status(core.APPDATA)
+    cfg = shared_mod.load_config(core.APPDATA)
+    st.setdefault("path", cfg.get("path", ""))
+    return jsonify(st)
+
+
+@app.route("/api/shared/probe", methods=["POST"])
+def shared_probe():
+    """האם בתיקייה כבר יש מסד משרדי (הצטרפות) או שייווצר חדש."""
+    path = ((request.get_json(force=True) or {}).get("path") or "").strip().strip('"')
+    if not path or not os.path.isdir(path):
+        return jsonify({"ok": False, "error": "התיקייה לא נמצאה או שאין אליה גישה"})
+    try:
+        return jsonify({"ok": True, "exists": shared_mod.read_office(path) is not None})
+    except shared_mod.SharedError as e:
+        return jsonify({"ok": False, "error": str(e)})
+
+
+@app.route("/api/shared/connect", methods=["POST"])
+def shared_connect():
+    """מתחבר למסד המשותף (או יוצר אותו), ומעביר אליו את הכרטיסים המקומיים אם התבקש."""
+    data = request.get_json(force=True) or {}
+    try:
+        res = shared_mod.connect(core.APPDATA, data.get("path"), data.get("passphrase") or "")
+        st = shared_mod.get_store(core.APPDATA)
+        if data.get("migrate", True):
+            res["migrated"] = shared_mod.migrate(clients_mod.ClientStore(core.APPDATA), st)
+        res["status"] = st.status()
+        return jsonify(dict(res, ok=True))
+    except shared_mod.SharedError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+    except OSError as e:
+        return jsonify({"ok": False, "error": f"אין גישה לתיקייה המשותפת: {e}"}), 400
+
+
+@app.route("/api/shared/disconnect", methods=["POST"])
+def shared_disconnect():
+    shared_mod.disconnect(core.APPDATA)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/shared/sync", methods=["POST"])
+def shared_sync():
+    return jsonify(_store().sync())
+
+
+@app.route("/api/shared/rekey", methods=["POST"])
+def shared_rekey():
+    data = request.get_json(force=True) or {}
+    st = _store()
+    if not getattr(st, "shared", False):
+        return jsonify({"ok": False, "error": "המחשב לא מחובר למסד משותף"}), 400
+    try:
+        st.rekey(data.get("old") or "", data.get("new") or "")
+        return jsonify({"ok": True})
+    except shared_mod.SharedError as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+    except OSError as e:
+        return jsonify({"ok": False, "error": f"אין גישה לתיקייה המשותפת: {e}"}), 400
 
 
 @app.route("/api/clients", methods=["GET"])
