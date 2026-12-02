@@ -1,209 +1,302 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>השחרת מסמכים</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23121d2e' stroke='%23ffffff' stroke-width='1.5'%3E%3Cpath d='M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3'/%3E%3Cpath d='M9 12l2 2l4 -4' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="app">
+<!-- ICON-SPRITE: Tabler Icons (MIT), נוצר ע"י design/tools/build_icons.py. אל תערוך ידנית. -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="i-shield-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3" /> <path d="M11 11a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /> <path d="M12 12l0 2.5" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" /> <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12" /> <path d="M6 6l12 12" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5l10 -10" /></symbol>
+<symbol id="i-circle-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /> <path d="M9 12l2 2l4 -4" /></symbol>
+<symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" /> <path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" /></symbol>
+<symbol id="i-user-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" /> <path d="M16 19h6" /> <path d="M19 16v6" /> <path d="M6 21v-2a4 4 0 0 1 4 -4h4" /></symbol>
+<symbol id="i-id-badge-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12h3v4h-3l0 -4" /> <path d="M10 6h-6a1 1 0 0 0 -1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1 -1v-12a1 1 0 0 0 -1 -1h-6" /> <path d="M10 4a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -3" /> <path d="M14 16h2" /> <path d="M14 12h4" /></symbol>
+<symbol id="i-folder-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-file-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /> <path d="M12 11v6" /> <path d="M9.5 13.5l2.5 -2.5l2.5 2.5" /></symbol>
+<symbol id="i-files" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3v4a1 1 0 0 0 1 1h4" /> <path d="M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2" /> <path d="M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2" /></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2" /></symbol>
+<symbol id="i-file-type-pdf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M5 12v-7a2 2 0 0 1 2 -2h7l5 5v4" /> <path d="M5 18h1.5a1.5 1.5 0 0 0 0 -3h-1.5v6" /> <path d="M17 18h2" /> <path d="M20 15h-3v6" /> <path d="M11 15v6h1a2 2 0 0 0 2 -2v-2a2 2 0 0 0 -2 -2h-1" /></symbol>
+<symbol id="i-photo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8h.01" /> <path d="M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12" /> <path d="M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5" /> <path d="M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3" /></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.585 10.587a2 2 0 0 0 2.829 2.828" /> <path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87" /> <path d="M3 3l18 18" /></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /> <path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" /></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0" /> <path d="M5 12l6 6" /> <path d="M5 12l6 -6" /></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l14 0" /> <path d="M13 18l6 -6" /> <path d="M13 6l6 6" /></symbol>
+<symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8l0 4l2 2" /> <path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" /></symbol>
+<symbol id="i-terminal-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l3 3l-3 3" /> <path d="M13 15l3 0" /> <path d="M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12" /></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /> <path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" /></symbol>
+<symbol id="i-zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M7 10l6 0" /> <path d="M21 21l-6 -6" /></symbol>
+<symbol id="i-zoom-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M7 10l6 0" /> <path d="M10 7l0 6" /> <path d="M21 21l-6 -6" /></symbol>
+<symbol id="i-arrows-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8l-4 4l4 4" /> <path d="M17 8l4 4l-4 4" /> <path d="M3 12l18 0" /></symbol>
+<symbol id="i-marquee-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v-1a1 1 0 0 1 1 -1h1m5 0h2m5 0h1a1 1 0 0 1 1 1v1m0 5v2m0 5v1a1 1 0 0 1 -1 1h-1m-5 0h-2m-5 0h-1a1 1 0 0 1 -1 -1v-1m0 -5v-2" /></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 7v5l3 3" /></symbol>
+<symbol id="i-alert-triangle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4" /> <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0" /> <path d="M12 16h.01" /></symbol>
+<symbol id="i-alert-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 8v4" /> <path d="M12 16h.01" /></symbol>
+<symbol id="i-info-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 9h.01" /> <path d="M11 12h1v4h1" /></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3" /> <path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3" /></symbol>
+<symbol id="i-copy-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /> <path d="M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" /> <path d="M11 14l2 2l4 -4" /></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M21 21l-6 -6" /></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6" /> <path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" /> <path d="M8 11v-4a4 4 0 1 1 8 0v4" /></symbol>
+<symbol id="i-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06" /> <path d="M15 19l2 2l4 -4" /></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6" /> <path d="M11 13l9 -9" /> <path d="M15 4h5v5" /></symbol>
+<symbol id="i-folder-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 19h-6a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2.5" /> <path d="M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /> <path d="M20.2 20.2l1.8 1.8" /></symbol>
+<symbol id="i-file-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /> <path d="M12 11l0 6" /> <path d="M9 14l6 0" /></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0" /> <path d="M10 11l0 6" /> <path d="M14 11l0 6" /> <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" /> <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" /></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" /> <path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" /></symbol>
+<symbol id="i-folder-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h1l3 3h7a2 2 0 0 1 2 2v8m-2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 1.189 -1.829" /> <path d="M3 3l18 18" /></symbol>
+<symbol id="i-radar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12h-8a1 1 0 1 0 -1 1v8a9 9 0 0 0 9 -9" /> <path d="M16 9a5 5 0 1 0 -7 7" /> <path d="M20.486 9a9 9 0 1 0 -11.482 11.495" /></symbol>
+<symbol id="i-text-recognition" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8v-2a2 2 0 0 1 2 -2h2" /> <path d="M4 16v2a2 2 0 0 0 2 2h2" /> <path d="M16 4h2a2 2 0 0 1 2 2v2" /> <path d="M16 20h2a2 2 0 0 0 2 -2v-2" /> <path d="M12 16v-7" /> <path d="M9 9h6" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /> <path d="M7 11l5 5l5 -5" /> <path d="M12 4l0 12" /></symbol>
+<symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0" /> <path d="M15 9h.01" /></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.785 6l8.215 8.215l-2.054 2.054a5.81 5.81 0 1 1 -8.215 -8.215l2.054 -2.054" /> <path d="M4 20l3.5 -3.5" /> <path d="M15 4l-3.5 3.5" /> <path d="M20 9l-3.5 3.5" /></symbol>
+<symbol id="i-building" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l18 0" /> <path d="M9 8l1 0" /> <path d="M9 12l1 0" /> <path d="M9 16l1 0" /> <path d="M14 8l1 0" /> <path d="M14 12l1 0" /> <path d="M14 16l1 0" /> <path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16" /></symbol>
+<symbol id="i-cloud-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 18a3.5 3.5 0 0 0 0 -7h-1c.397 -1.768 -.285 -3.593 -1.788 -4.787c-1.503 -1.193 -3.6 -1.575 -5.5 -1s-3.315 2.019 -3.712 3.787c-2.199 -.088 -4.155 1.326 -4.666 3.373c-.512 2.047 .564 4.154 2.566 5.027" /> <path d="M8 16a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -3" /> <path d="M10 15v-2a2 2 0 1 1 4 0v2" /></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6" /></symbol>
+<symbol id="i-loader-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /> <path d="M9 9l1 0" /> <path d="M9 13l6 0" /> <path d="M9 17l6 0" /></symbol>
+</svg>
+<!-- /ICON-SPRITE -->
+
   <header class="topbar">
     <div class="brand">
-      <span class="shield">🛡️</span>
-      <div>
+      <svg class="i brand-icon" aria-hidden="true"><use href="#i-shield-lock"/></svg>
+      <div class="brand-text">
         <div class="brand-title">השחרת מסמכים</div>
-        <div class="brand-sub">עיבוד מקומי פרטי · <span id="app-version" class="app-version" dir="ltr">…</span></div>
+        <div class="brand-sub">ההשחרה נעשית במחשב הזה · <span id="app-version" class="app-version" dir="ltr">…</span></div>
       </div>
     </div>
 
     <!-- שלבי העבודה: גלוי תמיד, כדי שיהיה ברור איפה נמצאים -->
-    <ol class="flow" id="flow">
-      <li data-step="intake"><span class="f-num">1</span>בחירת קבצים</li>
-      <li data-step="process"><span class="f-num">2</span>עיבוד</li>
-      <li data-step="review"><span class="f-num">3</span>סקירה ואישור</li>
-      <li data-step="burn"><span class="f-num">4</span>צריבה</li>
-      <li data-step="done"><span class="f-num">5</span>סיום</li>
+    <ol class="flow" id="flow" aria-label="שלבי העבודה">
+      <li data-step="intake"><span class="f-num">1</span><span class="f-label">בחירת קבצים</span></li>
+      <li data-step="process"><span class="f-num">2</span><span class="f-label">עיבוד</span></li>
+      <li data-step="review"><span class="f-num">3</span><span class="f-label">סקירה ואישור</span></li>
+      <li data-step="burn"><span class="f-num">4</span><span class="f-label">צריבה</span></li>
+      <li data-step="done"><span class="f-num">5</span><span class="f-label">סיום</span></li>
     </ol>
 
     <div class="top-actions">
       <button id="gemma-badge" class="badge badge-unknown" title="לחץ לבדיקת חיבור">
         <span class="dot"></span><span id="gemma-text">בודק חיבור…</span>
       </button>
-      <button id="btn-settings" class="icon-btn" title="הגדרות">⚙️</button>
-      <button id="btn-quit" class="icon-btn icon-btn-danger" title="סגירת התוכנה">✕</button>
+      <button id="btn-settings" class="icon-btn" title="הגדרות" aria-label="הגדרות"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      <button id="btn-quit" class="icon-btn icon-btn-danger" title="סגירת התוכנה" aria-label="סגירת התוכנה"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
   </header>
 
   <main id="main">
     <!-- שלב 1: קליטה -->
     <section id="view-intake" class="view active">
-      <div class="client-bar">
-        <label class="client-pick">
-          <span>לקוח</span>
-          <select id="client-select"><option value="">ללא לקוח (הזנה חד-פעמית)</option></select>
-        </label>
-        <button id="btn-client-new" class="btn btn-outline">+ לקוח חדש</button>
-        <button id="btn-client-edit" class="btn btn-ghost hidden">ערוך כרטיס</button>
-        <button id="btn-client-docs" class="btn btn-outline hidden">📂 מסמכים קיימים</button>
-        <div id="client-summary" class="muted client-summary"></div>
-      </div>
-      <div id="resume-banner" class="resume-banner hidden">
-        <span>יש סקירה פתוחה שעוד לא נצרבה.</span>
-        <button id="btn-resume" class="btn btn-gold btn-sm">חזרה לסקירה</button>
-      </div>
-      <div class="intake-grid">
-        <div class="intake-main">
-          <div id="dropzone" class="dropzone">
-            <div class="dz-icon">📄</div>
-            <div class="dz-title">גרור לכאן קבצים, או בחר מהמחשב</div>
-            <div class="dz-sub">PDF ותמונות, כולל סריקות. הקבצים המקוריים לא משתנים, ונוצר לצידם עותק מושחר.</div>
-            <div class="dz-buttons">
-              <button id="btn-pick-files" class="btn btn-gold">בחר קבצים</button>
-              <button id="btn-pick-folder" class="btn btn-outline">בחר תיקייה</button>
-            </div>
+      <div class="view-body intake-body">
+        <div class="intake-wrap">
+          <div class="client-bar">
+            <svg class="i cb-icon" aria-hidden="true"><use href="#i-user"/></svg>
+            <label class="client-pick">
+              <span>לקוח</span>
+              <select id="client-select"><option value="">ללא לקוח (הזנה חד-פעמית)</option></select>
+            </label>
+            <button id="btn-client-edit" class="btn btn-outline btn-sm hidden"><svg class="i" aria-hidden="true"><use href="#i-id-badge-2"/></svg>ערוך כרטיס</button>
+            <button id="btn-client-docs" class="btn btn-outline btn-sm hidden">מסמכים קיימים</button>
+            <button id="btn-client-new" class="btn btn-ghost btn-sm"><svg class="i" aria-hidden="true"><use href="#i-user-plus"/></svg>לקוח חדש</button>
+            <div id="client-summary" class="client-summary"></div>
           </div>
 
-          <div id="picked" class="picked hidden">
-            <div class="picked-head">
-              <span id="picked-count"></span>
-              <button id="btn-clear-picked" class="link-btn">נקה הכל</button>
+          <div id="resume-banner" class="resume-banner hidden">
+            <svg class="i" aria-hidden="true"><use href="#i-history"/></svg>
+            <span>יש סקירה פתוחה שעוד לא נצרבה.</span>
+            <button id="btn-resume" class="btn btn-primary btn-sm">חזרה לסקירה</button>
+          </div>
+
+          <div class="intake-grid">
+            <div class="intake-main">
+              <div id="dropzone" class="dropzone">
+                <svg class="i dz-icon" aria-hidden="true"><use href="#i-file-upload"/></svg>
+                <div class="dz-text">
+                  <div class="dz-title">גרור לכאן קבצים, או בחר מהמחשב</div>
+                  <div class="dz-sub">PDF ותמונות, כולל סריקות. הקבצים המקוריים לא משתנים, ונוצר לצידם עותק מושחר.</div>
+                </div>
+                <div class="dz-buttons">
+                  <button id="btn-pick-files" class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#i-files"/></svg>בחר קבצים</button>
+                  <button id="btn-pick-folder" class="btn btn-outline"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg>בחר תיקייה</button>
+                </div>
+              </div>
+
+              <div id="picked" class="picked hidden">
+                <div class="picked-head">
+                  <span id="picked-count"></span>
+                  <button id="btn-clear-picked" class="link-btn">הסר הכול</button>
+                </div>
+                <div id="picked-list"></div>
+              </div>
             </div>
-            <div id="picked-list"></div>
+
+            <aside class="intake-side">
+              <div id="mode-card" class="mode-card"></div>
+
+              <div class="side-card">
+                <label class="side-h" for="names"><svg class="i" aria-hidden="true"><use href="#i-eye-off"/></svg>שמות שחובה להסתיר <span class="opt">רשות</span></label>
+                <div class="side-sub">שם הלקוח, בני משפחה, כתובת, מספר תיק. שורה לכל פריט. כדאי למלא: זה משפר את הזיהוי משמעותית.</div>
+                <textarea id="names" rows="3" placeholder="ישראל ישראלי&#10;רחוב הרצל 12, חיפה"></textarea>
+              </div>
+              <div class="side-card">
+                <label class="side-h" for="allowlist"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg>לא להסתיר (פרטים ציבוריים) <span class="opt">רשות</span></label>
+                <div class="side-sub">למשל שם בית המשפט או טלפון המשרד.</div>
+                <textarea id="allowlist" rows="2" placeholder="בית הדין האזורי לעבודה"></textarea>
+              </div>
+            </aside>
           </div>
         </div>
-
-        <aside class="intake-side">
-          <div id="mode-card" class="mode-card"></div>
-
-          <div class="side-card">
-            <div class="side-h">שמות שחובה להסתיר <span class="opt">רשות</span></div>
-            <div class="side-sub">שם הלקוח, בני משפחה, כתובת, מספר תיק. שורה לכל פריט. כדאי למלא: זה משפר את הזיהוי משמעותית.</div>
-            <textarea id="names" rows="4" placeholder="ישראל ישראלי&#10;רחוב הרצל 12, חיפה"></textarea>
-          </div>
-          <div class="side-card">
-            <div class="side-h">לא להסתיר <span class="opt">רשות</span></div>
-            <div class="side-sub">פרטים ציבוריים שאין צורך להשחיר, למשל שם בית המשפט או טלפון המשרד.</div>
-            <textarea id="allowlist" rows="2" placeholder="בית הדין האזורי לעבודה"></textarea>
-          </div>
-        </aside>
       </div>
 
-      <div class="intake-actions">
-        <button id="btn-run" class="btn btn-gold btn-lg" disabled>המשך לזיהוי ←</button>
-        <div id="run-hint" class="muted">בחר לפחות קובץ אחד כדי להמשיך</div>
-      </div>
+      <footer class="actionbar">
+        <div class="ab-start">
+          <div id="intake-status" class="ab-status"></div>
+          <div id="run-hint" class="ab-hint">בחר לפחות קובץ אחד כדי להמשיך</div>
+        </div>
+        <div class="ab-end intake-actions">
+          <button id="btn-run" class="btn btn-primary btn-lg" disabled>המשך לזיהוי <svg class="i" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+        </div>
+      </footer>
     </section>
 
     <!-- שלב 2: התקדמות -->
     <section id="view-progress" class="view">
-      <div class="progress-card">
-        <div class="spinner" id="prog-spinner"></div>
-        <h2 id="prog-title">מתחיל…</h2>
-        <div class="muted" id="prog-sub">אפשר להמשיך לעבוד במחשב, החלון יעבור לבד לשלב הבא.</div>
-        <ul class="stages" id="stepper">
-          <li data-stage="intake"><span class="s-dot"></span>קליטת קבצים</li>
-          <li data-stage="ocr"><span class="s-dot"></span>זיהוי טקסט (OCR)</li>
-          <li data-stage="detect"><span class="s-dot"></span>איתור פרטים מזהים</li>
-          <li data-stage="preview"><span class="s-dot"></span>הכנת תצוגה לסקירה</li>
-          <li data-stage="burn"><span class="s-dot"></span>צריבה בלתי הפיכה</li>
-          <li data-stage="verify"><span class="s-dot"></span>אימות שאין שאריות</li>
-        </ul>
-        <div id="prog-error" class="error-card hidden">
-          <b>העיבוד נעצר.</b>
-          <div id="prog-error-msg"></div>
-          <div class="error-actions">
-            <button id="btn-err-back" class="btn btn-outline">חזרה</button>
-            <button id="btn-err-settings" class="btn btn-ghost">פתח הגדרות</button>
+      <div class="view-body progress-body">
+        <div class="progress-card">
+          <div class="spinner" id="prog-spinner"></div>
+          <h2 id="prog-title" aria-live="polite">מתחיל…</h2>
+          <div class="muted" id="prog-sub">אפשר להמשיך לעבוד במחשב. בסיום תעבור לסקירה, ושום דבר לא נצרב בלי אישורך.</div>
+          <ul class="stages" id="stepper">
+            <li data-stage="intake"><span class="s-dot"></span>קליטת קבצים</li>
+            <li data-stage="ocr"><span class="s-dot"></span>זיהוי טקסט (OCR)</li>
+            <li data-stage="detect"><span class="s-dot"></span>איתור פרטים מזהים</li>
+            <li data-stage="preview"><span class="s-dot"></span>הכנת תצוגה לסקירה</li>
+            <li data-stage="burn"><span class="s-dot"></span>צריבה בלתי הפיכה</li>
+            <li data-stage="verify"><span class="s-dot"></span>אימות שאין שאריות</li>
+          </ul>
+          <div id="prog-error" class="error-card hidden" role="alert">
+            <svg class="i" aria-hidden="true"><use href="#i-alert-triangle"/></svg>
+            <div><b>העיבוד נעצר.</b>
+              <div id="prog-error-msg"></div></div>
           </div>
+          <details class="tech-log">
+            <summary><svg class="i" aria-hidden="true"><use href="#i-terminal-2"/></svg>פרטים טכניים</summary>
+            <div class="log" id="log"></div>
+          </details>
         </div>
-        <button id="prog-back" class="btn btn-gold hidden"></button>
-        <details class="tech-log">
-          <summary>פרטים טכניים</summary>
-          <div class="log" id="log"></div>
-        </details>
       </div>
+      <footer class="actionbar">
+        <div class="ab-start"><div class="ab-hint" id="prog-foot">ההשחרה נעשית במחשב הזה.</div></div>
+        <div class="ab-end">
+          <span id="prog-err-actions" class="error-actions hidden">
+            <button id="btn-err-settings" class="btn btn-ghost"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>פתח הגדרות</button>
+            <button id="btn-err-back" class="btn btn-primary"><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg>חזרה</button>
+          </span>
+          <button id="prog-back" class="btn btn-primary hidden"></button>
+        </div>
+      </footer>
     </section>
 
     <!-- שלב 3: סקירה ואישור -->
     <section id="view-review" class="view">
-      <div class="review-layout">
-        <!-- רשימת מסמכים -->
-        <nav class="doc-nav">
-          <div class="pane-h">מסמכים</div>
-          <div id="doc-list"></div>
-        </nav>
+      <div class="view-body review-body">
+        <div class="review-layout">
+          <!-- רשימת מסמכים -->
+          <nav class="doc-nav" aria-label="מסמכים">
+            <div class="pane-h">מסמכים</div>
+            <div id="doc-list"></div>
+          </nav>
 
-        <!-- צופה עמודים -->
-        <div class="viewer">
-          <div class="viewer-bar">
-            <div class="vb-title" id="vb-title"></div>
-            <div class="vb-tools">
-              <span class="vb-hint">✎ גרור על העמוד כדי להוסיף הסתרה · לחיצה על מלבן מבטלת/מחזירה אותו</span>
-              <button class="mini-btn mini-wide" id="btn-log" title="יומן העיבוד הטכני">יומן</button>
-              <div class="zoom">
-                <button class="mini-btn" id="zoom-out" title="הקטן">−</button>
-                <span id="zoom-val">100%</span>
-                <button class="mini-btn" id="zoom-in" title="הגדל">+</button>
-                <button class="mini-btn" id="zoom-fit" title="התאם לרוחב">↔</button>
+          <!-- צופה עמודים -->
+          <div class="viewer">
+            <div class="viewer-bar">
+              <div class="vb-title" id="vb-title"></div>
+              <div class="vb-tools">
+                <button class="mini-btn mini-wide" id="btn-log" title="יומן העיבוד הטכני"><svg class="i" aria-hidden="true"><use href="#i-terminal-2"/></svg>יומן</button>
+                <div class="zoom">
+                  <button class="mini-btn" id="zoom-out" title="הקטן" aria-label="הקטן"><svg class="i" aria-hidden="true"><use href="#i-zoom-out"/></svg></button>
+                  <span id="zoom-val">100%</span>
+                  <button class="mini-btn" id="zoom-in" title="הגדל" aria-label="הגדל"><svg class="i" aria-hidden="true"><use href="#i-zoom-in"/></svg></button>
+                  <button class="mini-btn" id="zoom-fit" title="התאם לרוחב" aria-label="התאם לרוחב"><svg class="i" aria-hidden="true"><use href="#i-arrows-horizontal"/></svg></button>
+                </div>
               </div>
             </div>
-          </div>
-          <div id="doc-warns"></div>
-          <div class="pages" id="pages"></div>
-        </div>
-
-        <!-- ממצאים -->
-        <aside class="findings">
-          <div class="pane-h">
-            מה יוסתר במסמך
-            <span class="pane-tools">
-              <button class="link-btn" data-act="all">סמן הכל</button>
-              <button class="link-btn" data-act="none">נקה הכל</button>
-            </span>
-          </div>
-          <div id="boxlist" class="boxlist"></div>
-          <div class="add-term">
-            <div class="side-sub">פרט שהוחמץ בכל המסמכים? הוסף אותו והזיהוי ירוץ שוב:</div>
-            <div class="add-row">
-              <input id="add-term" type="text" placeholder="למשל: שם של עד">
-              <button id="btn-refine" class="btn btn-outline btn-sm">הוסף וזהה שוב</button>
+            <div class="vb-hint"><svg class="i" aria-hidden="true"><use href="#i-marquee-2"/></svg>
+              <span>גרירה על העמוד מוסיפה הסתרה. לחיצה על סימון מבטלת אותו או מחזירה אותו.</span>
+              <span class="legend" aria-label="מקרא סימונים">
+                <span class="lg lg-certain">ודאי</span><span class="lg lg-review">לבדיקה</span><span class="lg lg-suggested">הצעה</span><span class="lg lg-manual">ידני</span><span class="lg lg-off">לא יוסתר</span>
+              </span>
             </div>
+            <div id="doc-warns"></div>
+            <div class="pages" id="pages"></div>
           </div>
-          <button id="btn-doc-ok" class="btn btn-ok btn-block">✓ סיימתי לבדוק מסמך זה</button>
-        </aside>
+
+          <!-- ממצאים -->
+          <aside class="findings">
+            <div class="pane-h">
+              מה יוסתר במסמך
+              <span class="pane-tools">
+                <button class="link-btn" data-act="all">הסתר הכול</button>
+                <button class="link-btn" data-act="none">בטל הכול</button>
+              </span>
+            </div>
+            <div id="boxlist" class="boxlist"></div>
+            <div class="add-term">
+              <label class="side-sub" for="add-term">פרט שלא זוהה? הקלד אותו, והזיהוי ירוץ שוב בכל המסמכים (בלי OCR חוזר).</label>
+              <div class="add-row">
+                <input id="add-term" type="text" placeholder="למשל: שם של עד">
+                <button id="btn-refine" class="btn btn-outline btn-sm"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>הוסף וזהה שוב</button>
+              </div>
+            </div>
+          </aside>
+        </div>
       </div>
 
       <!-- סרגל אישור תחתון -->
-      <div class="gate-bar">
-        <div class="gate-summary" id="gate-summary"></div>
+      <footer class="actionbar gate-bar">
+        <div class="gate-summary" id="gate-summary" aria-live="polite"></div>
         <div class="gate-actions">
           <button id="btn-cancel" class="btn btn-ghost">ביטול</button>
-          <button id="btn-burn" class="btn btn-gold btn-lg" disabled>🔒 המשך לצריבה</button>
+          <button id="btn-doc-ok" class="btn btn-ok">סיימתי לבדוק מסמך זה</button>
+          <button id="btn-burn" class="btn btn-primary btn-lg" disabled><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>המשך לצריבה</button>
         </div>
-      </div>
+      </footer>
     </section>
 
     <!-- שלב 4: סיום -->
     <section id="view-done" class="view">
-      <div class="done-card">
-        <div class="done-icon">✓</div>
-        <h2>ההשחרה הושלמה</h2>
-        <p class="muted">הקבצים המושחרים נשמרו לצד המקוריים. הם שטוחים כתמונה, ואין בהם טקסט שאפשר לחלץ.</p>
-        <div id="verify-banner" class="verify-banner"></div>
-        <div id="done-files"></div>
-        <div class="done-actions">
-          <button id="btn-new" class="btn btn-gold">השחרת מסמכים נוספים</button>
+      <div class="view-body done-body">
+        <div class="done-card">
+          <div class="done-icon"><svg class="i" aria-hidden="true"><use href="#i-shield-check"/></svg></div>
+          <h2>ההשחרה הושלמה</h2>
+          <p class="muted">הקבצים המושחרים נשמרו לצד המקוריים. הם שטוחים כתמונה, ואין בהם טקסט שאפשר לחלץ.</p>
+          <div id="verify-banner" class="verify-banner"></div>
+          <div id="done-files"></div>
         </div>
       </div>
+      <footer class="actionbar">
+        <div class="ab-start"><div class="ab-hint">אפשר לפתוח כל קובץ ולבדוק אותו לפני שליחה.</div></div>
+        <div class="ab-end done-actions">
+          <button id="btn-new" class="btn btn-primary btn-lg"><svg class="i" aria-hidden="true"><use href="#i-file-plus"/></svg>השחרת מסמכים נוספים</button>
+        </div>
+      </footer>
     </section>
   </main>
 
   <!-- אישור צריבה: שער אנושי חובה -->
-  <div id="confirm-modal" class="modal hidden">
+  <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
     <div class="modal-box modal-confirm">
-      <div class="modal-head"><h3>אישור צריבה בלתי הפיכה</h3><button class="icon-btn" data-close="confirm-modal">✕</button></div>
+      <div class="modal-head"><h3 id="confirm-title"><svg class="i warn-icon" aria-hidden="true"><use href="#i-alert-triangle"/></svg>אישור צריבה בלתי הפיכה</h3><button class="icon-btn" data-close="confirm-modal" aria-label="סגור"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <div class="modal-body">
+        <p class="confirm-lead">הקבצים יישמרו כ-PDF שטוח לצד המקוריים. אי אפשר לבטל את ההשחרה בקובץ שנוצר. המקור לא ישתנה.</p>
         <div id="confirm-summary"></div>
         <div id="confirm-warns"></div>
         <label class="chk chk-strong">
@@ -213,105 +306,119 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-ghost" data-close="confirm-modal">חזרה לסקירה</button>
-        <button id="btn-burn-go" class="btn btn-gold" disabled>🔒 צרוב עכשיו</button>
+        <button id="btn-burn-go" class="btn btn-primary" disabled><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>צרוב עכשיו</button>
       </div>
     </div>
   </div>
 
   <!-- יומן עיבוד -->
-  <div id="log-modal" class="modal hidden">
+  <div id="log-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="log-title">
     <div class="modal-box modal-wide">
-      <div class="modal-head"><h3>יומן עיבוד</h3><button class="icon-btn" data-close="log-modal">✕</button></div>
+      <div class="modal-head"><h3 id="log-title">יומן עיבוד</h3><button class="icon-btn" data-close="log-modal" aria-label="סגור"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <div class="modal-body"><div class="log log-full" id="log-view"></div></div>
       <div class="modal-actions">
-        <button id="btn-copy-log" class="btn btn-outline btn-sm">העתק</button>
+        <button id="btn-copy-log" class="btn btn-outline btn-sm"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>העתק</button>
         <button class="btn btn-ghost" data-close="log-modal">סגור</button>
       </div>
     </div>
   </div>
 
   <!-- מסמכים קיימים של הלקוח -->
-  <div id="docs-modal" class="modal hidden">
+  <div id="docs-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="docs-title">
     <div class="modal-box modal-docs">
-      <div class="modal-head"><h3 id="docs-title">מסמכי הלקוח</h3><button class="icon-btn" data-close="docs-modal">✕</button></div>
+      <div class="modal-head"><h3 id="docs-title">מסמכי הלקוח</h3><button class="icon-btn" data-close="docs-modal" aria-label="סגור"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <div class="modal-body">
-        <p class="muted">מסמכים שכבר עובדו ללקוח. אפשר לפתוח אותם, להשחיר מחדש בלי OCR חוזר (משתמשים בטקסט שכבר זוהה), או למחוק כדי לפנות מקום בדיסק. הקבצים המקוריים בתיקיית הלקוח לא נמחקים לעולם.</p>
+        <p class="muted docs-intro"><b>השחר מחדש:</b> משתמש ב-OCR השמור ובכרטיס המעודכן, בלי לבחור את הקבצים שוב.<br><b>מחיקה:</b> מפנה מקום בתיקיית האפליקציה. הקובץ המקורי בתיקיית הלקוח לא נמחק לעולם.</p>
         <div class="docs-head">
           <label class="chk docs-all"><input id="docs-all" type="checkbox"><span>בחר הכל</span></label>
           <span id="docs-total" class="muted"></span>
         </div>
         <div id="docs-list" class="docs-list"></div>
-        <div id="docs-confirm" class="docs-confirm hidden">
-          <div id="docs-confirm-text"></div>
-          <div class="docs-confirm-act">
-            <button id="btn-docs-del-no" class="btn btn-ghost btn-sm">ביטול</button>
-            <button id="btn-docs-del-yes" class="btn btn-danger btn-sm">כן, למחוק</button>
-          </div>
+      </div>
+      <div id="docs-confirm" class="docs-confirm hidden" role="alert">
+        <div id="docs-confirm-text"></div>
+        <div class="docs-confirm-act">
+          <button id="btn-docs-del-no" class="btn btn-ghost btn-sm">ביטול</button>
+          <button id="btn-docs-del-yes" class="btn btn-danger btn-sm">כן, למחוק</button>
         </div>
       </div>
       <div class="modal-actions">
         <span id="docs-sel" class="muted docs-sel"></span>
-        <button id="btn-docs-delete" class="btn btn-outline btn-danger-outline" disabled>🗑 מחק נבחרים</button>
-        <button id="btn-docs-rerun" class="btn btn-gold" disabled>השחר מחדש את הנבחרים</button>
+        <button id="btn-docs-delete" class="btn btn-danger-outline" disabled><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>מחק נבחרים</button>
+        <button id="btn-docs-rerun" class="btn btn-primary" disabled><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>השחר מחדש את הנבחרים</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- כרטיס לקוח -->
+  <div id="client-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
+    <div class="modal-box modal-client">
+      <div class="modal-head"><h3 id="client-modal-title">כרטיס לקוח</h3><button id="btn-close-client" class="icon-btn" aria-label="סגור"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="modal-body">
+        <p class="muted">הפרטים נשמרים מוצפנים במחשב הזה ומושחרים בכל המסמכים של הלקוח. אפשר גם לבקש מ-Claude לעדכן את הכרטיס (מכרטיס התיק, מקלייר או ממסמך) דרך התוסף MarcusRedact.mcpb.</p>
+        <div class="cc-grid">
+          <fieldset class="cc-group">
+            <legend>זהות</legend>
+            <label class="field"><span>שם מלא (חובה)</span><input id="cc-full_name" type="text"></label>
+            <label class="field"><span>כינויים וכתיבים נוספים (שורה לכל אחד)</span><textarea id="cc-aliases" rows="2" placeholder="שחרי&#10;אברהמי-כץ"></textarea></label>
+            <div class="field-row">
+              <label class="field"><span>ת"ז / דרכון</span><input id="cc-id_number" type="text" dir="ltr"></label>
+              <label class="field"><span>תאריך לידה</span><input id="cc-birth_date" type="text" dir="ltr" placeholder="3.4.1979"></label>
+            </div>
+          </fieldset>
+          <fieldset class="cc-group">
+            <legend>יצירת קשר</legend>
+            <label class="field"><span>כתובות (שורה לכל כתובת)</span><textarea id="cc-addresses" rows="2"></textarea></label>
+            <div class="field-row">
+              <label class="field"><span>טלפונים</span><textarea id="cc-phones" rows="2" dir="ltr"></textarea></label>
+              <label class="field"><span>דוא"ל</span><textarea id="cc-emails" rows="2" dir="ltr"></textarea></label>
+            </div>
+          </fieldset>
+          <fieldset class="cc-group">
+            <legend>משפחה ועבודה</legend>
+            <label class="field"><span>בני משפחה (שורה לכל אחד: שם, קרבה, ת"ז או טלפון אם ידוע)</span><textarea id="cc-family" rows="3" placeholder="הדס שקד, אשתו&#10;אורי, בנו, 054-5557716"></textarea></label>
+            <label class="field"><span>מעסיקים</span><textarea id="cc-employers" rows="2"></textarea></label>
+            <label class="field"><span>מקומות שמזהים את הלקוח (מקום עבודה, יישוב קטן)</span><textarea id="cc-places" rows="1"></textarea></label>
+          </fieldset>
+          <fieldset class="cc-group">
+            <legend>מזהים ושיוך</legend>
+            <label class="field"><span>חשבון בנק / אשראי / רכב</span><textarea id="cc-accounts" rows="2" dir="ltr"></textarea></label>
+            <label class="field"><span>מזהים נוספים (דרכון, מס' חבר בקופה, מס' עובד)</span><textarea id="cc-other_ids" rows="2" dir="ltr"></textarea></label>
+            <label class="field"><span>מספרי תיק (לשיוך בלבד, לא מושחרים)</span><textarea id="cc-case_numbers" rows="1" dir="ltr"></textarea></label>
+          </fieldset>
+        </div>
+        <div id="client-docs" class="muted"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-client-delete" class="btn btn-danger-outline hidden"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>מחק לקוח</button>
+        <span class="spacer"></span>
+        <button id="btn-client-cancel" class="btn btn-ghost">ביטול</button>
+        <button id="btn-client-save" class="btn btn-primary">שמור</button>
       </div>
     </div>
   </div>
 
   <!-- הגדרות -->
-  <div id="client-modal" class="modal hidden">
-    <div class="modal-box">
-      <div class="modal-head"><h3 id="client-modal-title">כרטיס לקוח</h3><button id="btn-close-client" class="icon-btn">✕</button></div>
-      <div class="modal-body">
-        <p class="muted">הפרטים נשמרים מוצפנים במחשב הזה ומושחרים בכל המסמכים של הלקוח. אפשר גם לבקש מ-Claude לעדכן את הכרטיס (מכרטיס התיק, מקלייר או ממסמך) דרך התוסף MarcusRedact.mcpb.</p>
-        <label class="field"><span>שם מלא *</span><input id="cc-full_name" type="text"></label>
-        <label class="field"><span>כינויים וכתיבים נוספים (שורה לכל אחד)</span><textarea id="cc-aliases" rows="2" placeholder="שחרי&#10;אברהמי-כץ"></textarea></label>
-        <div class="field-row">
-          <label class="field"><span>ת"ז / דרכון</span><input id="cc-id_number" type="text" dir="ltr"></label>
-          <label class="field"><span>תאריך לידה</span><input id="cc-birth_date" type="text" dir="ltr" placeholder="3.4.1979"></label>
-        </div>
-        <label class="field"><span>כתובות (שורה לכל כתובת)</span><textarea id="cc-addresses" rows="2"></textarea></label>
-        <div class="field-row">
-          <label class="field"><span>טלפונים</span><textarea id="cc-phones" rows="2" dir="ltr"></textarea></label>
-          <label class="field"><span>דוא"ל</span><textarea id="cc-emails" rows="2" dir="ltr"></textarea></label>
-        </div>
-        <label class="field"><span>חשבון בנק / אשראי / רכב</span><textarea id="cc-accounts" rows="2" dir="ltr"></textarea></label>
-        <label class="field"><span>בני משפחה (שורה לכל אחד: שם, קרבה, ת"ז או טלפון אם ידוע)</span><textarea id="cc-family" rows="3" placeholder="הדס שקד, אשתו&#10;אורי, בנו, 054-5557716"></textarea></label>
-        <div class="field-row">
-          <label class="field"><span>מעסיקים</span><textarea id="cc-employers" rows="2"></textarea></label>
-          <label class="field"><span>מזהים נוספים (דרכון, מס' חבר בקופה, מס' עובד)</span><textarea id="cc-other_ids" rows="2" dir="ltr"></textarea></label>
-        </div>
-        <label class="field"><span>מקומות שמזהים את הלקוח (מקום עבודה, יישוב קטן)</span><textarea id="cc-places" rows="1"></textarea></label>
-        <label class="field"><span>מספרי תיק (לשיוך בלבד, לא מושחרים)</span><textarea id="cc-case_numbers" rows="1" dir="ltr"></textarea></label>
-        <div id="client-docs" class="muted"></div>
-      </div>
-      <div class="modal-actions">
-        <button id="btn-client-delete" class="btn btn-ghost hidden">מחק לקוח</button>
-        <button id="btn-client-cancel" class="btn btn-outline">ביטול</button>
-        <button id="btn-client-save" class="btn btn-gold">שמור</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="settings-modal" class="modal hidden">
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="modal-box modal-wide">
-      <div class="modal-head"><h3>הגדרות</h3><button id="btn-close-settings" class="icon-btn">✕</button></div>
+      <div class="modal-head"><h3 id="settings-title">הגדרות</h3><button id="btn-close-settings" class="icon-btn" aria-label="סגור"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="tab-detect">זיהוי פרטים</button>
-        <button class="tab" data-tab="tab-ocr">זיהוי טקסט (OCR)</button>
-        <button class="tab" data-tab="tab-update">עדכונים</button>
+        <button class="tab active" role="tab" aria-selected="true" data-tab="tab-detect"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>זיהוי פרטים</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="tab-ocr"><svg class="i" aria-hidden="true"><use href="#i-text-recognition"/></svg>זיהוי טקסט (OCR)</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="tab-update"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>עדכונים</button>
       </div>
       <div class="modal-body">
         <!-- זיהוי -->
-        <div id="tab-detect" class="tab-pane active">
+        <div id="tab-detect" class="tab-pane active" role="tabpanel">
           <div class="radio-cards">
             <label class="radio-card">
               <input type="radio" name="cfg-mode" value="local">
-              <span class="rc-title">🏠 מקומי</span>
+              <span class="rc-title"><svg class="i" aria-hidden="true"><use href="#i-building"/></svg>מקומי</span>
               <span class="rc-sub">LM Studio ברשת המשרד. שום דבר לא יוצא מהרשת.</span>
             </label>
             <label class="radio-card">
               <input type="radio" name="cfg-mode" value="remote">
-              <span class="rc-title">☁️ שרת מרוחק</span>
+              <span class="rc-title"><svg class="i" aria-hidden="true"><use href="#i-cloud-lock"/></svg>שרת מרוחק</span>
               <span class="rc-sub">מודל חזק יותר (RunPod). טקסט מחוטא יוצא מהמחשב.</span>
             </label>
           </div>
@@ -329,7 +436,7 @@
 
           <div id="remote-section" class="hidden">
             <div class="ocr-warn">
-              ⚠️ <b>במצב זה הטקסט יוצא מהמחשב.</b>
+              <b>במצב זה הטקסט יוצא מהמחשב.</b>
               לפני השליחה הוא עובר חיטוי מקומי: מספרי זהות, טלפונים, דוא"ל, חשבונות
               ושמות שהזנת ידנית מוחלפים בתגיות. לא נשלחות תמונות או PDF, רק טקסט.
               ההשחרה עצמה נעשית תמיד במחשב.
@@ -345,13 +452,13 @@
           </div>
 
           <div class="test-row">
-            <button id="btn-test" class="btn btn-outline btn-sm">בדוק חיבור</button>
+            <button id="btn-test" class="btn btn-outline btn-sm"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg>בדוק חיבור</button>
             <span id="test-status" class="test-status"></span>
           </div>
         </div>
 
         <!-- OCR -->
-        <div id="tab-ocr" class="tab-pane">
+        <div id="tab-ocr" class="tab-pane" role="tabpanel">
           <div class="ocr-head">OCR מקומי (Tesseract)</div>
           <div id="ocr-local-status" class="ocr-status">בודק…</div>
           <label class="field"><span>שפות OCR</span>
@@ -364,14 +471,14 @@
           </label>
           <div id="cloud-section">
             <div class="ocr-warn">
-              ⚠️ <b>חריגה מעקרון העבודה המקומית.</b>
+              <b>חריגה מעקרון העבודה המקומית.</b>
               מסמכים שאין דרך לפענח מקומית <b>יועלו במלואם</b> ל-api.mistral.ai.
               הדיוק שם הוא ברמת שורה, ולכן כל שורה עם פרט מזהה תוסתר <b>במלואה</b>.
             </div>
             <label class="field"><span>מפתח Mistral API</span>
               <input id="cfg-mistral" type="password" dir="ltr" placeholder="לא הוגדר"></label>
             <div class="test-row">
-              <button id="btn-test-ocr" class="btn btn-outline btn-sm">בדוק Mistral</button>
+              <button id="btn-test-ocr" class="btn btn-outline btn-sm"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg>בדוק Mistral</button>
               <span id="ocr-test-status" class="test-status"></span>
             </div>
           </div>
@@ -379,7 +486,7 @@
         </div>
 
         <!-- עדכונים -->
-        <div id="tab-update" class="tab-pane">
+        <div id="tab-update" class="tab-pane" role="tabpanel">
           <div id="upd-status" class="ocr-status">בודק…</div>
           <label class="chk">
             <input id="cfg-updcheck" type="checkbox">
@@ -388,8 +495,8 @@
           <label class="field"><span>טוקן GitHub (לריפו פרטי, נשמר ב-.env)</span>
             <input id="cfg-github" type="password" dir="ltr" placeholder="לא הוגדר"></label>
           <div class="test-row">
-            <button id="btn-upd-check" class="btn btn-outline btn-sm">בדוק עכשיו</button>
-            <button id="btn-upd-apply" class="btn btn-gold btn-sm" disabled>עדכן</button>
+            <button id="btn-upd-check" class="btn btn-outline btn-sm"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>בדוק עכשיו</button>
+            <button id="btn-upd-apply" class="btn btn-primary btn-sm" disabled><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>עדכן</button>
           </div>
         </div>
       </div><!-- /modal-body -->
@@ -397,12 +504,12 @@
       <div class="modal-actions">
         <span id="settings-status" class="settings-status"></span>
         <button id="btn-cancel-settings" class="btn btn-ghost">ביטול</button>
-        <button id="btn-save-settings" class="btn btn-gold">שמור</button>
+        <button id="btn-save-settings" class="btn btn-primary">שמור</button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
 </body>
 </html>

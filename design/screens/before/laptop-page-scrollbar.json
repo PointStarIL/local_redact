@@ -1,0 +1,11 @@
+{
+  "intake": true,
+  "intakePicked": true,
+  "progress": false,
+  "review": false,
+  "confirm": false,
+  "client": true,
+  "settings": true,
+  "docs": true,
+  "done": false
+}

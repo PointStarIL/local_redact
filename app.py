@@ -148,7 +148,7 @@ class Api:
 
 
 WIN_W, WIN_H = 1180, 820          # גודל מבוקש (מוקטן אם המסך קטן יותר)
-MIN_W, MIN_H = 920, 560
+MIN_W, MIN_H = 960, 600
 MARGIN = 90                       # מרווח לשורת המשימות ולמסגרת החלון
 
 
@@ -173,6 +173,16 @@ def _fit_and_center():
         return w, h, max(0, (sw - w) // 2), max(0, (sh - h) // 2)
     except Exception:  # noqa: BLE001
         return WIN_W, WIN_H, None, None
+
+
+def _on_start(window):
+    """רץ כשהחלון מוכן: מוודא שהחלון ממוקסם (יש גרסאות שמתעלמות מ-maximized) ומחבר גרירת קבצים."""
+    import logging
+    try:
+        window.maximize()
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("app").info("maximize failed: %s", e)
+    _wire_drop(window)
 
 
 def _wire_drop(window):
@@ -223,23 +233,25 @@ def main():
     # התאמה למסך + מרכוז (בלי זה החלון גדול מהמסך ו'בורח' מהתצוגה)
     w, h, x, y = _fit_and_center()
     log.info("window %dx%d at (%s,%s)", w, h, x, y)
-    kwargs = dict(js_api=Api(), width=w, height=h,
+    # נפתח ממוקסם (מסך מלא עם שורת המשימות), כך שאין סרגל גלילה וכל המסך מנוצל.
+    # הגודל המחושב משמש כשהמשתמש מחזיר את החלון לגודל רגיל.
+    kwargs = dict(js_api=Api(), width=w, height=h, maximized=True,
                   min_size=(min(MIN_W, w), min(MIN_H, h)))
     if x is not None:
         kwargs.update(x=x, y=y)
-    window = webview.create_window(
-        "השחרת מסמכים",
-        f"http://127.0.0.1:{PORT}/",
-        **kwargs,
-    )
+    try:
+        window = webview.create_window("השחרת מסמכים", f"http://127.0.0.1:{PORT}/", **kwargs)
+    except TypeError:  # pywebview ישן בלי maximized
+        kwargs.pop("maximized", None)
+        window = webview.create_window("השחרת מסמכים", f"http://127.0.0.1:{PORT}/", **kwargs)
     # אלץ מנוע Edge/WebView2 (רינדור מלא של עברית/אמוג'י); נפילה חזרה רק אם נכשל.
     for gui in ("edgechromium", None):
         try:
             log.info("starting webview gui=%s", gui)
             if gui:
-                webview.start(_wire_drop, window, gui=gui)
+                webview.start(_on_start, window, gui=gui)
             else:
-                webview.start(_wire_drop, window)
+                webview.start(_on_start, window)
             return
         except Exception as e:  # noqa: BLE001
             log.exception("webview.start(gui=%s) failed: %s", gui, e)
