@@ -130,13 +130,11 @@ _STORE = None
 
 
 def _store():
-    """מסד כרטיסי הלקוח המוצפן המקומי (אותו מסד שהאפליקציה הרגילה ו-Claude Desktop משתמשים בו)."""
-    global _STORE
+    """מסד כרטיסי הלקוח המוצפן (מקומי או משותף למשרד), אותו מסד שהאפליקציה ו-Claude Desktop משתמשים בו."""
     if clients_mod is None:
         raise RuntimeError("בגרסת המנוע הזו אין כרטיסי לקוח מקומיים")
-    if _STORE is None:
-        _STORE = clients_mod.ClientStore(core.APPDATA)
-    return _STORE
+    from backend import shared_store
+    return _STORE or shared_store.get_store(core.APPDATA)
 
 
 def _with_public(allowlist_text):

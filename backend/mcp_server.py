@@ -47,10 +47,8 @@ _STORE = None
 
 
 def store():
-    global _STORE
-    if _STORE is None:
-        _STORE = C.ClientStore(os.environ.get("MARCUS_REDACT_DATA") or _appdata())
-    return _STORE
+    from . import shared_store
+    return _STORE or shared_store.get_store(os.environ.get("MARCUS_REDACT_DATA") or _appdata())
 
 
 # ---------------------------------------------------------------- תיאור השדות
