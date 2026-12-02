@@ -1,0 +1,769 @@
+{
+ "name": "KlearCRM",
+ "version": 1,
+ "color": {
+  "themes": [
+   {
+    "id": "light",
+    "name": "Light"
+   },
+   {
+    "id": "dark",
+    "name": "Dark"
+   }
+  ],
+  "tokens": [
+   {
+    "name": "primary",
+    "value": {
+     "light": "#121d2e",
+     "dark": "#2a3c5c"
+    },
+    "usage": "Navy brand anchor: sidebar (`.nav`), primary buttons. Background role only; as text use `primary-text`."
+   },
+   {
+    "name": "primary-hover",
+    "value": {
+     "light": "#1c2c44",
+     "dark": "#34496d"
+    },
+    "usage": "Hover / darker step of `primary`."
+   },
+   {
+    "name": "primary-2",
+    "value": "{primary-hover}",
+    "usage": "Alias of `primary-hover`, legacy name used in some mockups."
+   },
+   {
+    "name": "primary-text",
+    "value": {
+     "light": "{primary}",
+     "dark": "#7a94c2"
+    },
+    "usage": "Brand navy as TEXT (`.cnum`) on `s0`, `s1`, `s2`. Light: alias of `primary`; dark: its own value, since `primary` fails as text on the dark surfaces."
+   },
+   {
+    "name": "signature-ink",
+    "value": {
+     "light": "#25384d",
+     "dark": "#6b90b8"
+    },
+    "usage": "Signature / stamp pad canvas ink (`.sigpad`), drawn as text on `s2` (also `s0`, `s1`)."
+   },
+   {
+    "name": "on-primary",
+    "value": "#ffffff",
+    "usage": "Text and icons on `primary` (same value in both themes)."
+   },
+   {
+    "name": "on-primary-2",
+    "value": "#cfd6e0",
+    "usage": "Secondary text / icons on `primary` (`.anav a`, `.nav a`, `.appbar .ib`)."
+   },
+   {
+    "name": "on-primary-tint",
+    "value": "rgba(255,255,255,.08)",
+    "usage": "White overlay divider on `primary` (`.nav .sep`). Non-text."
+   },
+   {
+    "name": "on-primary-muted",
+    "value": {
+     "light": "#7f8ba0",
+     "dark": "#9da6b6"
+    },
+    "usage": "Muted footer text on `primary` (`.nav .foot`)."
+   },
+   {
+    "name": "on-accent",
+    "value": {
+     "light": "#ffffff",
+     "dark": "#123151"
+    },
+    "usage": "Text on an `accent` fill."
+   },
+   {
+    "name": "on-danger",
+    "value": {
+     "light": "#ffffff",
+     "dark": "#4e120e"
+    },
+    "usage": "Text on a `danger` fill."
+   },
+   {
+    "name": "accent",
+    "value": {
+     "light": "#185fa5",
+     "dark": "{info}"
+    },
+    "usage": "Interactive blue: links, active nav, FAB. Dark: alias of `info`."
+   },
+   {
+    "name": "accent-bg",
+    "value": {
+     "light": "#e6f1fb",
+     "dark": "{info-bg}"
+    },
+    "usage": "Tinted background for accent / selection (`::selection`). Dark: alias of `info-bg`."
+   },
+   {
+    "name": "s0",
+    "value": {
+     "light": "#faf9f6",
+     "dark": "#191e26"
+    },
+    "usage": "App background / insets."
+   },
+   {
+    "name": "s1",
+    "value": {
+     "light": "#f2f1ec",
+     "dark": "#14181e"
+    },
+    "usage": "Page background."
+   },
+   {
+    "name": "s2",
+    "value": {
+     "light": "#ffffff",
+     "dark": "#20272f"
+    },
+    "usage": "Cards / raised surfaces."
+   },
+   {
+    "name": "text",
+    "value": {
+     "light": "#1f1f1c",
+     "dark": "#eef1f5"
+    },
+    "usage": "Body text on `s0`, `s1` and `s2`."
+   },
+   {
+    "name": "text-2",
+    "value": {
+     "light": "#55544f",
+     "dark": "#b7bec8"
+    },
+    "usage": "Secondary text on `s0`, `s1` and `s2`."
+   },
+   {
+    "name": "muted",
+    "value": {
+     "light": "#6e6d68",
+     "dark": "#8d94a0"
+    },
+    "usage": "Muted text (meta labels, crumbs, counts, `.empty-val`) on `s0`, `s1` and `s2`; deliberately the tight 4.5:1 pair."
+   },
+   {
+    "name": "border",
+    "value": {
+     "light": "rgba(0,0,0,.08)",
+     "dark": "rgba(255,255,255,.08)"
+    },
+    "usage": "Hairline borders on cards and dividers."
+   },
+   {
+    "name": "border-strong",
+    "value": {
+     "light": "rgba(0,0,0,.16)",
+     "dark": "rgba(255,255,255,.16)"
+    },
+    "usage": "Stronger borders (inputs, emphasis)."
+   },
+   {
+    "name": "ok",
+    "value": {
+     "light": "#3b6d11",
+     "dark": "#7cc653"
+    },
+    "usage": "Status: closed / success (text, dot). Pill `.p-closed`."
+   },
+   {
+    "name": "ok-bg",
+    "value": {
+     "light": "#eaf3de",
+     "dark": "#1c2b16"
+    },
+    "usage": "Chip background for `ok`."
+   },
+   {
+    "name": "warn",
+    "value": {
+     "light": "#854f0b",
+     "dark": "#e0a842"
+    },
+    "usage": "Status: pending / warning (text, dot). Pill `.p-pending`."
+   },
+   {
+    "name": "warn-bg",
+    "value": {
+     "light": "#faeeda",
+     "dark": "#2e2413"
+    },
+    "usage": "Chip background for `warn`."
+   },
+   {
+    "name": "danger",
+    "value": {
+     "light": "#a32d2d",
+     "dark": "#e2685f"
+    },
+    "usage": "Status: urgent / overdue / error (text, dot). Pill `.p-urgent`."
+   },
+   {
+    "name": "danger-bg",
+    "value": {
+     "light": "#fcebeb",
+     "dark": "#301716"
+    },
+    "usage": "Chip background for `danger`."
+   },
+   {
+    "name": "info",
+    "value": {
+     "light": "#185fa5",
+     "dark": "#5b9bdb"
+    },
+    "usage": "Status: open / neutral-active (= accent). Pill `.p-open`."
+   },
+   {
+    "name": "info-bg",
+    "value": {
+     "light": "#e6f1fb",
+     "dark": "#16222f"
+    },
+    "usage": "Chip background for `info`."
+   },
+   {
+    "name": "nego",
+    "value": {
+     "light": "#5b4a86",
+     "dark": "#a68fd9"
+    },
+    "usage": "Status: negotiation. Pill `.p-nego`."
+   },
+   {
+    "name": "nego-bg",
+    "value": {
+     "light": "#eee9f6",
+     "dark": "#211c30"
+    },
+    "usage": "Chip background for `nego`."
+   },
+   {
+    "name": "ok-border",
+    "value": {
+     "light": "rgba(59,109,17,.2)",
+     "dark": "rgba(124,198,83,.35)"
+    },
+    "usage": "Tinted border for `ok` banners / callouts, with `ok-bg`."
+   },
+   {
+    "name": "warn-border",
+    "value": {
+     "light": "rgba(133,79,11,.2)",
+     "dark": "rgba(224,168,66,.35)"
+    },
+    "usage": "Tinted border for `warn` banners / callouts, with `warn-bg`."
+   },
+   {
+    "name": "danger-border",
+    "value": {
+     "light": "rgba(163,45,45,.2)",
+     "dark": "rgba(226,104,95,.35)"
+    },
+    "usage": "Tinted border for `danger` banners / callouts, with `danger-bg`."
+   },
+   {
+    "name": "info-border",
+    "value": {
+     "light": "rgba(24,95,165,.2)",
+     "dark": "rgba(91,155,219,.35)"
+    },
+    "usage": "Tinted border for `info` banners / callouts, with `info-bg`."
+   },
+   {
+    "name": "nego-border",
+    "value": {
+     "light": "rgba(91,74,134,.2)",
+     "dark": "rgba(166,143,217,.35)"
+    },
+    "usage": "Tinted border for `nego` banners / callouts, with `nego-bg`."
+   },
+   {
+    "name": "brand-whatsapp",
+    "value": "#1c8a4a",
+    "usage": "Fixed brand colour: WhatsApp channel in the communications module. Not part of the themeable palette."
+   },
+   {
+    "name": "brand-word",
+    "value": {
+     "light": "#2b579a",
+     "dark": "#6272b8"
+    },
+    "usage": "File-type colour: .docx icon (`.i.ft-*`)."
+   },
+   {
+    "name": "brand-pdf",
+    "value": {
+     "light": "#c0392b",
+     "dark": "#b8532c"
+    },
+    "usage": "File-type colour: .pdf icon (`.i.ft-*`)."
+   },
+   {
+    "name": "brand-sheet",
+    "value": {
+     "light": "#016042",
+     "dark": "#2fae91"
+    },
+    "usage": "File-type colour: spreadsheet / CSV (ti-file-type-xls)."
+   },
+   {
+    "name": "brand-image",
+    "value": {
+     "light": "#9e104b",
+     "dark": "#dd6a95"
+    },
+    "usage": "File-type colour: image (ti-photo)."
+   },
+   {
+    "name": "brand-slides",
+    "value": "#bc5b1a",
+    "usage": "File-type colour: presentation (ti-file-type-ppt)."
+   },
+   {
+    "name": "brand-archive",
+    "value": "#857605",
+    "usage": "File-type colour: zip / archive (ti-file-zip)."
+   },
+   {
+    "name": "brand-audio",
+    "value": "#7468d4",
+    "usage": "File-type colour: audio recording (ti-file-music)."
+   },
+   {
+    "name": "brand-video",
+    "value": {
+     "light": "#a549ab",
+     "dark": "#d1479f"
+    },
+    "usage": "File-type colour: video (ti-movie)."
+   },
+   {
+    "name": "brand-code",
+    "value": {
+     "light": "#007fad",
+     "dark": "#189cb8"
+    },
+    "usage": "File-type colour: code / data export (ti-file-code)."
+   },
+   {
+    "name": "brand-text",
+    "value": {
+     "light": "#4d2a1a",
+     "dark": "#a58868"
+    },
+    "usage": "File-type colour: plain text (ti-file-text)."
+   },
+   {
+    "name": "focus",
+    "value": "{accent}",
+    "usage": "Focus-ring colour (alias of `accent`), drawn by `base.css` `:focus-visible`."
+   }
+  ]
+ },
+ "type": {
+  "fonts": [
+   {
+    "family": "Rubik",
+    "file": "fonts/Rubik-VariableFont_wght.ttf",
+    "weight": "300 900",
+    "style": "normal"
+   },
+   {
+    "family": "Rubik",
+    "file": "fonts/Rubik-Italic-VariableFont_wght.ttf",
+    "weight": "300 900",
+    "style": "italic"
+   }
+  ],
+  "families": {
+   "sans": "\"Rubik\", \"Heebo\", system-ui, \"Segoe UI\", Arial, sans-serif",
+   "head": "\"Heebo\", \"Rubik\", system-ui, \"Segoe UI\", Arial, sans-serif"
+  },
+  "groups": [
+   {
+    "name": "Headings",
+    "family": "head",
+    "styles": [
+     {
+      "name": "type-h1",
+      "fontSize": "21px",
+      "lineHeight": 1.2,
+      "usage": "Screen title (`fs-h1`)."
+     },
+     {
+      "name": "type-h2",
+      "fontSize": "18px",
+      "lineHeight": 1.2,
+      "usage": "Section / card-group heading (`fs-h2`)."
+     },
+     {
+      "name": "type-h3",
+      "fontSize": "16px",
+      "lineHeight": 1.2,
+      "usage": "Card header emphasis (`fs-h3`)."
+     }
+    ]
+   },
+   {
+    "name": "Text",
+    "family": "sans",
+    "styles": [
+     {
+      "name": "type-lg",
+      "fontSize": "15px",
+      "lineHeight": 1.5,
+      "usage": "Prominent body, e.g. party name (`fs-lg`)."
+     },
+     {
+      "name": "type-base",
+      "fontSize": "14px",
+      "lineHeight": 1.5,
+      "usage": "Default body (`fs-base`)."
+     },
+     {
+      "name": "type-sm",
+      "fontSize": "13px",
+      "lineHeight": 1.5,
+      "usage": "Secondary text, dense rows (`fs-sm`)."
+     },
+     {
+      "name": "type-xs",
+      "fontSize": "12px",
+      "lineHeight": 1.5,
+      "usage": "Meta labels, captions (`fs-xs`)."
+     },
+     {
+      "name": "type-2xs",
+      "fontSize": "11px",
+      "lineHeight": 1.5,
+      "usage": "Badges, micro-labels (`fs-2xs`)."
+     }
+    ]
+   }
+  ]
+ },
+ "spacing": {
+  "tokens": [
+   {
+    "name": "sp-1",
+    "value": "4px",
+    "usage": "Spacing step 1."
+   },
+   {
+    "name": "sp-2",
+    "value": "8px",
+    "usage": "Spacing step 2."
+   },
+   {
+    "name": "sp-3",
+    "value": "12px",
+    "usage": "Spacing step 3."
+   },
+   {
+    "name": "sp-4",
+    "value": "16px",
+    "usage": "Spacing step 4."
+   },
+   {
+    "name": "sp-5",
+    "value": "22px",
+    "usage": "Spacing step 5."
+   },
+   {
+    "name": "sp-6",
+    "value": "32px",
+    "usage": "Spacing step 6."
+   }
+  ]
+ },
+ "radius": {
+  "tokens": [
+   {
+    "name": "radius",
+    "value": "10px",
+    "usage": "Cards, panels."
+   },
+   {
+    "name": "radius-sm",
+    "value": "7px",
+    "usage": "Tags, small chips; focus ring corners."
+   },
+   {
+    "name": "radius-btn",
+    "value": "9px",
+    "usage": "Buttons."
+   },
+   {
+    "name": "radius-pill",
+    "value": "999px",
+    "usage": "Status pills, segmented mobile tabs."
+   }
+  ]
+ },
+ "shadow": {
+  "tokens": [
+   {
+    "name": "shadow-sm",
+    "value": {
+     "light": "0 1px 2px rgba(0,0,0,.04)",
+     "dark": "0 1px 2px rgba(0,0,0,.24)"
+    },
+    "usage": "Resting cards."
+   },
+   {
+    "name": "shadow",
+    "value": {
+     "light": "0 2px 8px rgba(0,0,0,.08)",
+     "dark": "0 2px 8px rgba(0,0,0,.36)"
+    },
+    "usage": "Popovers, menus, dropdowns."
+   },
+   {
+    "name": "shadow-md",
+    "value": {
+     "light": "0 6px 18px rgba(0,0,0,.14)",
+     "dark": "0 6px 18px rgba(0,0,0,.48)"
+    },
+    "usage": "Raised / hover."
+   },
+   {
+    "name": "shadow-md-up",
+    "value": {
+     "light": "0 -6px 18px rgba(0,0,0,.14)",
+     "dark": "0 -6px 18px rgba(0,0,0,.48)"
+    },
+    "usage": "`.form-bar`, bottom-anchored."
+   },
+   {
+    "name": "shadow-lg",
+    "value": {
+     "light": "0 12px 40px rgba(0,0,0,.2)",
+     "dark": "0 12px 40px rgba(0,0,0,.6)"
+    },
+    "usage": "Modals, bottom sheets."
+   },
+   {
+    "name": "shadow-lg-up",
+    "value": {
+     "light": "0 -12px 40px rgba(0,0,0,.2)",
+     "dark": "0 -12px 40px rgba(0,0,0,.6)"
+    },
+    "usage": "`.sheet`, bottom-anchored."
+   },
+   {
+    "name": "shadow-xl",
+    "value": {
+     "light": "0 24px 60px rgba(0,0,0,.28)",
+     "dark": "0 24px 60px rgba(0,0,0,.72)"
+    },
+    "usage": "`.modal`, one step above `shadow-lg`."
+   }
+  ]
+ },
+ "fontSize": {
+  "tokens": [
+   {
+    "name": "fs-h1",
+    "value": "21px",
+    "usage": "Screen title (`.chead h1`)."
+   },
+   {
+    "name": "fs-h2",
+    "value": "18px",
+    "usage": "Section / card-group heading."
+   },
+   {
+    "name": "fs-h3",
+    "value": "16px",
+    "usage": "Card header emphasis."
+   },
+   {
+    "name": "fs-lg",
+    "value": "15px",
+    "usage": "Prominent body (party name)."
+   },
+   {
+    "name": "fs-base",
+    "value": "14px",
+    "usage": "Default body."
+   },
+   {
+    "name": "fs-sm",
+    "value": "13px",
+    "usage": "Secondary text, dense rows."
+   },
+   {
+    "name": "fs-xs",
+    "value": "12px",
+    "usage": "Meta labels, captions."
+   },
+   {
+    "name": "fs-2xs",
+    "value": "11px",
+    "usage": "Badges, micro-labels."
+   }
+  ]
+ },
+ "lineHeight": {
+  "tokens": [
+   {
+    "name": "lh-tight",
+    "value": "1.2",
+    "usage": "Headings."
+   },
+   {
+    "name": "lh",
+    "value": "1.5",
+    "usage": "Body (default)."
+   }
+  ]
+ },
+ "fontWeight": {
+  "tokens": [
+   {
+    "name": "fw-regular",
+    "value": "400",
+    "usage": "Regular weight."
+   },
+   {
+    "name": "fw-medium",
+    "value": "500",
+    "usage": "Medium weight."
+   },
+   {
+    "name": "fw-semibold",
+    "value": "600",
+    "usage": "Semibold weight."
+   },
+   {
+    "name": "fw-bold",
+    "value": "700",
+    "usage": "Bold weight."
+   }
+  ]
+ },
+ "zIndex": {
+  "tokens": [
+   {
+    "name": "z-base",
+    "value": "0",
+    "usage": "Base layer."
+   },
+   {
+    "name": "z-sticky",
+    "value": "10",
+    "usage": "Sticky table header, sticky topbar."
+   },
+   {
+    "name": "z-fab",
+    "value": "20",
+    "usage": "Floating action button."
+   },
+   {
+    "name": "z-tabbar",
+    "value": "30",
+    "usage": "Mobile bottom tab bar."
+   },
+   {
+    "name": "z-scrim",
+    "value": "40",
+    "usage": "Dimming backdrop behind overlays."
+   },
+   {
+    "name": "z-modal",
+    "value": "50",
+    "usage": "Dialogs."
+   },
+   {
+    "name": "z-sheet",
+    "value": "60",
+    "usage": "Mobile bottom sheet."
+   },
+   {
+    "name": "z-toast",
+    "value": "70",
+    "usage": "Transient notifications."
+   },
+   {
+    "name": "z-tooltip",
+    "value": "80",
+    "usage": "Always on top."
+   }
+  ]
+ },
+ "opacity": {
+  "tokens": [
+   {
+    "name": "disabled-opacity",
+    "value": ".5",
+    "usage": "Disabled interactive elements (`base.css`)."
+   }
+  ]
+ },
+ "size": {
+  "tokens": [
+   {
+    "name": "nav-w",
+    "value": "200px",
+    "usage": "Desktop sidebar width."
+   },
+   {
+    "name": "bp-mobile",
+    "value": "768px",
+    "usage": "Mobile breakpoint, reference only (CSS variables cannot be used in @media; the literal 768px lives in `mobile.css`)."
+   },
+   {
+    "name": "focus-ring-w",
+    "value": "2px",
+    "usage": "Focus-ring width."
+   },
+   {
+    "name": "focus-ring-offset",
+    "value": "2px",
+    "usage": "Focus-ring offset."
+   },
+   {
+    "name": "tap-min",
+    "value": "44px",
+    "usage": "Minimum touch target on mobile."
+   },
+   {
+    "name": "icon-sm",
+    "value": "16px",
+    "usage": "Small Tabler icon."
+   },
+   {
+    "name": "icon",
+    "value": "18px",
+    "usage": "Default Tabler icon."
+   },
+   {
+    "name": "icon-lg",
+    "value": "22px",
+    "usage": "Large Tabler icon."
+   },
+   {
+    "name": "topbar-h",
+    "value": "60px",
+    "usage": "Desktop topbar height."
+   },
+   {
+    "name": "content-max",
+    "value": "1440px",
+    "usage": "Cap for ultra-wide desktop content."
+   }
+  ]
+ }
+}

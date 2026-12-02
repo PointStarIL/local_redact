@@ -51,6 +51,8 @@ tests/                    pytest
 3. סקיל `client-card` בפלאגאין: טבלת הכלים. `tests/test_plugin.py` בודק שכל כלי שמוזכר בסקיל קיים.
 
 ## שינוי בממשק
+קודם כול `design/RULES.md` (או הסקיל `design-rules`): טוקנים בלבד, יחידות rem, התאמה למסכים מ-12" ועד 30",
+בלי גלילת עמוד, וצילומים עם `design/tools/capture.mjs` לפני PR.
 עדכן את הסקילים `redaction-review` / `existing-documents` כך שהשמות בהם יתאימו בדיוק לטקסט בממשק,
 ואת `README.md`. הסקילים הם מה שהסוכנים קוראים; טקסט ישן בהם גורם לטעויות.
 

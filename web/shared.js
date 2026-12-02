@@ -22,20 +22,20 @@
     q("#shared-connected").classList.toggle("hidden", !shared);
     if (!shared) {
       el.className = "ocr-status";
-      el.textContent = "🏠 כרגע: מסד מקומי. הכרטיסים שמורים במחשב הזה בלבד.";
+      el.textContent = "כרגע: מסד מקומי. הכרטיסים שמורים במחשב הזה בלבד.";
       return;
     }
     if (s.path) q("#sh-path").value = s.path;
     if (s.error) {
       el.className = "ocr-status bad";
-      el.textContent = "✗ " + s.error;
+      el.textContent = "" + s.error;
     } else if (s.online) {
       el.className = "ocr-status ok";
-      el.textContent = `✓ מחובר למסד המשותף (${s.clients} לקוחות)` +
+      el.textContent = `מחובר למסד המשותף (${s.clients} לקוחות)` +
         (s.pending ? `. ${s.pending} שינויים ממתינים לסנכרון.` : ". הכול מסונכרן.");
     } else {
       el.className = "ocr-status bad";
-      el.textContent = "⚠ התיקייה המשותפת לא זמינה כרגע. עובדים מהעותק המקומי" +
+      el.textContent = "התיקייה המשותפת לא זמינה כרגע. עובדים מהעותק המקומי" +
         (s.pending ? `, ${s.pending} שינויים ימתינו לסנכרון.` : ".");
     }
   }
@@ -50,7 +50,7 @@
     const el = q("#sh-probe");
     if (!path) { el.textContent = ""; q("#sh-pass2-wrap").classList.remove("hidden"); return; }
     const r = await post("/api/shared/probe", { path });
-    if (!r.ok) { el.className = "ocr-status bad"; el.textContent = "✗ " + r.error; return; }
+    if (!r.ok) { el.className = "ocr-status bad"; el.textContent = "" + r.error; return; }
     el.className = "ocr-status";
     el.textContent = r.exists
       ? "בתיקייה כבר יש מסד משרדי. הזן את סיסמת המשרד כדי להצטרף."
@@ -82,7 +82,7 @@
     msg("#sh-msg2", "מסנכרן…");
     const s = await post("/api/shared/sync");
     render(s);
-    msg("#sh-msg2", s.online ? "✓ סונכרן" : "התיקייה לא זמינה", s.online ? "ok" : "bad");
+    msg("#sh-msg2", s.online ? "סונכרן" : "התיקייה לא זמינה", s.online ? "ok" : "bad");
     if (typeof refreshClients === "function") refreshClients();
   }
 
@@ -98,7 +98,7 @@
     const r = await post("/api/shared/rekey", { old: q("#sh-old").value, new: q("#sh-new").value });
     if (!r.ok) { msg("#sh-msg3", r.error || "נכשל", "bad"); return; }
     q("#sh-old").value = ""; q("#sh-new").value = "";
-    msg("#sh-msg3", "✓ הסיסמה הוחלפה. בשאר המחשבים יש להזין את הסיסמה החדשה.", "ok");
+    msg("#sh-msg3", "הסיסמה הוחלפה. בשאר המחשבים יש להזין את הסיסמה החדשה.", "ok");
     load();
   }
 

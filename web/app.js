@@ -40,16 +40,26 @@ async function api(path, body) {
 let _toastT;
 function toast(msg, kind) {
   const t = $("#toast");
-  t.textContent = msg;
+  const ic = kind === "err" ? "alert-circle" : kind === "ok" ? "circle-check" : "info-circle";
+  t.innerHTML = icon(ic) + `<span>${escapeHtml(msg)}</span>` +
+    (kind === "err" ? `<button class="icon-btn" aria-label="סגור">${icon("x")}</button>` : "");
   t.className = "toast " + (kind || "");
+  t.setAttribute("role", kind === "err" ? "alert" : "status");
   clearTimeout(_toastT);
-  _toastT = setTimeout(() => t.classList.add("hidden"), 3600);
+  const close = $(".icon-btn", t);
+  if (close) close.onclick = () => t.classList.add("hidden");
+  // שגיאה נשארת יותר זמן; הודעה רגילה לפי אורכה
+  const ms = kind === "err" ? 9000 : Math.min(8000, 3000 + msg.length * 40);
+  _toastT = setTimeout(() => t.classList.add("hidden"), ms);
 }
 function escapeHtml(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 const baseName = (p) => String(p).split(/[\\/]/).pop();
+const dirName = (p) => { const a = String(p).split(/[\\/]/); a.pop(); return a.pop() || ""; };
+// אייקון Tabler מתוך ה-sprite שב-index.html (בלי אמוג'י בממשק)
+const icon = (name, cls) => `<svg class="i${cls ? " " + cls : ""}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
 function show(view) {
   $$(".view").forEach((v) => v.classList.remove("active"));
@@ -78,6 +88,8 @@ function setFlow(step) {
     const nav = j !== i && canGo(li.dataset.step);
     li.classList.toggle("nav", nav);
     li.title = nav ? "לחץ כדי לחזור לשלב הזה" : "";
+    if (j === i && step !== "done") li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    if (nav) { li.setAttribute("role", "button"); li.tabIndex = 0; } else { li.removeAttribute("role"); li.removeAttribute("tabindex"); }
   });
   renderResume();
 }
@@ -100,6 +112,7 @@ function goStep(step) {
 // מסך העיבוד במצב צפייה: מה רץ, מה היה ביומן, וכפתור חזרה
 function showProgressReadonly(step) {
   const burnView = step === "burn";
+  $("#view-progress").classList.toggle("burning", burnView || BURNED);
   if (burnView) $("#log").innerHTML = BURN_LOG;
   else if (BURNED) $("#log").innerHTML = PROCESS_LOG;
   $("#prog-spinner").classList.add("hidden");
@@ -152,13 +165,15 @@ async function checkGemma() {
   const where = isRemote() ? "שרת מרוחק" : "מקומי";
   b.className = "badge badge-unknown"; t.textContent = where + " · בודק…";
   const res = await api("/api/preflight", {});
+  MODEL_DOWN = !res.ok;
+  renderIntakeStatus();
   if (res.ok) {
     b.className = "badge badge-ok";
-    t.textContent = where + " · מחובר";
+    t.textContent = "זיהוי: " + where + " · מחובר";
   } else {
     b.className = "badge badge-bad";
     const err = (res.info && res.info.error) || "";
-    t.textContent = where + " · " + (err.includes("401") ? "טוקן שגוי" : "לא זמין");
+    t.textContent = "זיהוי: " + where + " · " + (err.includes("401") ? "טוקן שגוי" : "לא זמין");
     b.title = err || "לחץ לבדיקה חוזרת";
   }
 }
@@ -167,12 +182,12 @@ function renderModeCard() {
   if (!el) return;
   if (isRemote()) {
     el.className = "mode-card remote";
-    el.innerHTML = `<div class="mc-h">☁️ הזיהוי ירוץ בשרת מרוחק</div>
+    el.innerHTML = `<div class="mc-h">${icon("cloud-lock")}הזיהוי ירוץ בשרת מרוחק</div>
       <div class="side-sub">הטקסט עובר חיטוי מקומי לפני השליחה. ההשחרה עצמה נעשית במחשב.</div>
       <button class="link-btn" id="mc-change">שנה מצב זיהוי</button>`;
   } else {
     el.className = "mode-card local";
-    el.innerHTML = `<div class="mc-h">🏠 הזיהוי ירוץ ברשת המשרד</div>
+    el.innerHTML = `<div class="mc-h">${icon("building")}הזיהוי ירוץ ברשת המשרד</div>
       <div class="side-sub">שום תוכן לא יוצא מהרשת הפנימית.</div>
       <button class="link-btn" id="mc-change">שנה מצב זיהוי</button>`;
   }
@@ -184,20 +199,38 @@ function renderPicked() {
   const box = $("#picked");
   const has = PICKED.length > 0;
   box.classList.toggle("hidden", !has);
+  document.body.classList.toggle("has-picked", has);
   $("#btn-run").disabled = !has;
   $("#run-hint").textContent = has ? "" : "בחר לפחות קובץ אחד כדי להמשיך";
+  renderIntakeStatus();
   if (!has) return;
   $("#picked-count").textContent = PICKED.length === 1 ? "נבחר פריט אחד" : `נבחרו ${PICKED.length} פריטים`;
   $("#picked-list").innerHTML = PICKED.map((p, i) => {
     const isDir = !/\.[a-z0-9]{2,5}$/i.test(p);
-    return `<div class="pf"><span>${isDir ? "📁" : "📄"}</span>
-      <b title="${escapeHtml(p)}">${escapeHtml(baseName(p))}</b>
-      <span class="pf-path">${escapeHtml(p)}</span>
-      <button class="pf-x" data-i="${i}" title="הסר">✕</button></div>`;
+    return `<div class="pf">${isDir ? icon("folder", "is-dir") : icon("file-type-pdf")}
+      <b title="${escapeHtml(p)}"><bdi dir="auto">${escapeHtml(baseName(p))}</bdi></b>
+      <span class="pf-path" title="${escapeHtml(p)}">${isDir ? "תיקייה" : escapeHtml(dirName(p))}</span>
+      <button class="pf-x" data-i="${i}" title="הסר" aria-label="הסר את ${escapeHtml(baseName(p))}">${icon("x")}</button></div>`;
   }).join("");
   $$(".pf-x").forEach((b) => b.onclick = () => {
     PICKED.splice(parseInt(b.dataset.i, 10), 1); renderPicked();
   });
+}
+// סיכום בסרגל הפעולות של הקליטה: מה ייכנס לזיהוי, ואזהרה אם המודל לא זמין
+let MODEL_DOWN = false;
+function renderIntakeStatus() {
+  const el = $("#intake-status");
+  if (!el) return;
+  const parts = [];
+  if (PICKED.length) parts.push(PICKED.length === 1 ? "נבחר פריט אחד" : `נבחרו ${PICKED.length} פריטים`);
+  const opt = $("#client-select") && $("#client-select").selectedOptions[0];
+  if (CLIENT_ID && opt) parts.push(`לקוח: ${escapeHtml(opt.textContent.split(" · ")[0])}`);
+  el.innerHTML = parts.join('<span class="sep">·</span>');
+  const hint = $("#run-hint");
+  if (PICKED.length && MODEL_DOWN) {
+    hint.textContent = "המודל לא זמין כרגע. הזיהוי ירוץ במצב בסיסי (ת\"ז, טלפון, דוא\"ל, חשבון ושמות שהזנת).";
+    hint.classList.add("warn");
+  } else if (PICKED.length) { hint.textContent = ""; hint.classList.remove("warn"); }
 }
 function addPicked(paths) {
   const fresh = (paths || []).filter((p) => p && !PICKED.includes(p));
@@ -241,10 +274,12 @@ function wireDrop() {
 function resetProgress(title) {
   $("#log").innerHTML = "";
   $("#prog-back").classList.add("hidden");
-  $("#prog-sub").textContent = "אפשר להמשיך לעבוד במחשב, החלון יעבור לבד לשלב הבא.";
+  $("#prog-sub").textContent = "אפשר להמשיך לעבוד במחשב. בסיום תעבור לסקירה, ושום דבר לא נצרב בלי אישורך.";
   ENGINE_INFO = { used: "", requested: "", errors: [] };
   $("#prog-title").textContent = title || "מתחיל…";
   $("#prog-error").classList.add("hidden");
+  $("#prog-err-actions").classList.add("hidden");
+  $("#view-progress").classList.remove("burning");
   $("#prog-spinner").classList.remove("hidden");
   $$("#stepper li").forEach((s) => s.classList.remove("active", "done"));
   show("view-progress");
@@ -259,6 +294,7 @@ function markStage(stage, label) {
     }
   });
   if (stage === "done") $$("#stepper li").forEach((s) => s.classList.add("done"));
+  if (stage === "burn" || stage === "verify") $("#view-progress").classList.add("burning");
   $("#prog-title").textContent = STAGE_HE[stage] || label || stage;
   setFlow(stage === "burn" || stage === "verify" || stage === "done" ? "burn" : "process");
 }
@@ -282,6 +318,7 @@ function showError(msg) {
   $("#prog-title").textContent = "משהו השתבש";
   $("#prog-error-msg").textContent = msg;
   $("#prog-error").classList.remove("hidden");
+  $("#prog-err-actions").classList.remove("hidden");
   $(".tech-log").open = true;
 }
 function progressHandlers(onPreview) {
@@ -337,9 +374,9 @@ function renderDocNav() {
     const ok = REVIEWED.has(d.key);
     const warn = splitUnmapped(d).found.length || d.box_level === "line";
     return `<button class="doc-item ${i === CUR ? "cur" : ""} ${ok ? "ok" : ""}" data-i="${i}">
-      <span class="di-name" title="${escapeHtml(d.filename)}">${warn ? "⚠️ " : ""}<bdi>${escapeHtml(d.filename)}</bdi></span>
+      <span class="di-name" title="${escapeHtml(d.filename)}">${warn ? icon("alert-triangle") : ""}<bdi dir="auto">${escapeHtml(d.filename)}</bdi></span>
       <span class="di-meta">${d.pages.length} עמ' · ${st.on} להסתרה</span>
-      <span class="di-state">${ok ? "✓ נבדק" : "ממתין לבדיקה"}</span>
+      <span class="di-state">${ok ? icon("circle-check") + "נבדק" : icon("clock") + "ממתין לבדיקה"}</span>
     </button>`;
   }).join("");
   $$(".doc-item").forEach((b) => b.onclick = () => {
@@ -349,29 +386,29 @@ function renderDocNav() {
 function renderDoc() {
   const doc = curDoc();
   if (!doc) return;
-  $("#vb-title").innerHTML = `<bdi>${escapeHtml(doc.filename)}</bdi> · ${doc.pages.length} עמודים`;
+  $("#vb-title").innerHTML = `<bdi dir="auto">${escapeHtml(doc.filename)}</bdi> · ${doc.pages.length === 1 ? "עמוד אחד" : doc.pages.length + " עמודים"}`;
 
   let warns = "";
   if (ENGINE_INFO.errors.length) {
-    warns += `<div class="unmapped-warn">⚠️ <b>חלק מהעיבוד נכשל (${ENGINE_INFO.errors.length} שגיאות),</b>
+    warns += `<div class="unmapped-warn">${icon("alert-triangle")}<b>חלק מהעיבוד נכשל (${ENGINE_INFO.errors.length} שגיאות),</b>
       ולכן ייתכן שפרטים לא זוהו. <button class="link-btn" data-showlog>הצג יומן עיבוד</button></div>`;
   }
   if (ENGINE_INFO.used === "regex" && ENGINE_INFO.requested !== "regex") {
-    warns += `<div class="cloud-warn">ℹ️ <b>הזיהוי רץ במצב בסיסי, בלי מודל</b> (המודל לא היה זמין).
+    warns += `<div class="cloud-warn">${icon("info-circle")}<b>הזיהוי רץ במצב בסיסי, בלי מודל</b> (המודל לא היה זמין).
       זוהו רק פרטים בתבנית קבועה (ת"ז, טלפון, דוא"ל, חשבון) והשמות שהזנת בשדה "שמות שחובה להסתיר".
       <button class="link-btn" data-showlog>הצג יומן עיבוד</button></div>`;
   }
   if (doc.box_level === "line") {
-    warns += `<div class="cloud-warn">☁️ <b>מסמך זה פוענח בענן (Mistral OCR).</b>
+    warns += `<div class="cloud-warn">${icon("cloud")}<b>מסמך זה פוענח בענן (Mistral OCR).</b>
       הדיוק שם ברמת שורה, ולכן כל שורה עם פרט מזהה מוסתרת במלואה. בטל מלבנים מיותרים לפני הצריבה.</div>`;
   }
   const um = splitUnmapped(doc);
   if (um.found.length) {
-    warns += `<div class="unmapped-warn">⚠️ <b>זוהו פרטים שלא אותרו על העמוד, סמן אותם ידנית בגרירה:</b>
+    warns += `<div class="unmapped-warn">${icon("alert-triangle")}<b>זוהו פרטים שלא אותרו על העמוד, סמן אותם ידנית בגרירה:</b>
       ${um.found.map((u) => `<span class="chip">${escapeHtml(u)}</span>`).join(" ")}</div>`;
   }
   if (um.typed.length) {
-    warns += `<div class="info-note">שמות שהזנת ולא נמצאו בטקסט של המסמך הזה:
+    warns += `<div class="info-note">${icon("info-circle")}שמות שהזנת ולא נמצאו בטקסט של המסמך הזה:
       ${um.typed.map((u) => `<span class="chip chip-soft">${escapeHtml(u)}</span>`).join(" ")}
       <br><span class="muted">אם הם לא מופיעים בו, אין צורך לעשות דבר. אם הם כן מופיעים (למשל בסריקה חלשה שה-OCR לא קרא), סמן אותם בגרירה.</span></div>`;
   }
@@ -397,7 +434,7 @@ function renderDoc() {
   renderBoxList(doc);
   pagesEl.scrollTop = 0;
   const ok = REVIEWED.has(doc.key);
-  $("#btn-doc-ok").textContent = ok ? "✓ המסמך סומן כנבדק" : "✓ סיימתי לבדוק מסמך זה";
+  $("#btn-doc-ok").innerHTML = icon("circle-check") + (ok ? "המסמך סומן כנבדק" : "סיימתי לבדוק מסמך זה");
   $("#btn-doc-ok").classList.toggle("is-done", ok);
 }
 
@@ -505,12 +542,12 @@ function renderBoxList(doc) {
           ${stBadge(occ)}
           ${multi ? `<span class="cnt" title="מספר הופעות במסמך">${occ.length} הופעות</span>` : ""}
           ${multi
-            ? `<button class="pg exp" title="הצג כל הופעה בנפרד">עמ' ${pages.join(", ")} ▾</button>`
+            ? `<button class="pg exp" title="הצג כל הופעה בנפרד">עמ' ${pages.join(", ")} ${icon("chevron-down")}</button>`
             : `<button class="pg" data-goto="${escapeHtml(ids[0])}" title="הצג על העמוד">עמ' ${occ[0].page}</button>`}
         </div>
         ${others ? `<button class="all-docs" data-others="${others}" title="מחיל את אותה החלטה על הערך הזה בכל המסמכים"></button>` : ""}
         ${v.length >= 2 && !occ.every((b) => b.source === "card")
-          ? `<button class="case-all" title="מסמן את כל ההופעות בכל המסמכים, ושומר בכרטיס הלקוח כך שיושחר בכל מסמכי התיק מעכשיו">🔁 השחר בכל מסמכי התיק</button>` : ""}
+          ? `<button class="case-all" title="מסמן את כל ההופעות בכל המסמכים, ושומר בכרטיס הלקוח כך שיושחר בכל מסמכי התיק מעכשיו">${icon("repeat")}השחר בכל מסמכי התיק</button>` : ""}
         ${multi ? `<div class="occ hidden">${occ.map((b) =>
           `<div class="box-item sub" data-id="${escapeHtml(b.id)}">
             <input type="checkbox" class="o-cb" data-id="${escapeHtml(b.id)}">
@@ -682,6 +719,7 @@ function updateGate() {
     (t.off ? `<span class="muted">${t.off} בוטלו על ידך</span>` : "");
   const btn = $("#btn-burn");
   btn.disabled = !all;
+  $(".gate-bar").classList.toggle("all-reviewed", all);
   btn.title = all ? "" : "יש לסמן כל מסמך כ'נבדק' לפני הצריבה";
 }
 
@@ -762,7 +800,7 @@ function openConfirm() {
   if (t.reviewed !== DOCS.length) return;
   $("#confirm-summary").innerHTML = `<table class="sum-table">
     <tr><th>מסמך</th><th>יושחרו</th><th>בוטלו</th></tr>
-    ${DOCS.map((d) => { const s = docStats(d); return `<tr><td dir="auto">${escapeHtml(d.filename)}</td><td>${s.on}</td><td>${s.off}</td></tr>`; }).join("")}
+    ${DOCS.map((d) => { const s = docStats(d); return `<tr class="${s.on ? "" : "zero"}"><td><bdi dir="auto">${escapeHtml(d.filename)}</bdi></td><td>${s.on}</td><td>${s.off}</td></tr>`; }).join("")}
     </table>`;
   const warns = [];
   DOCS.forEach((d) => {
@@ -774,12 +812,15 @@ function openConfirm() {
   $("#confirm-check").checked = false;
   $("#btn-burn-go").disabled = true;
   $("#confirm-modal").classList.remove("hidden");
+  setTimeout(() => $("#confirm-check").focus(), 50);
 }
 async function burn() {
   $("#confirm-modal").classList.add("hidden");
   RETURN_VIEW = "view-review";
   PROCESS_LOG = $("#log").innerHTML;
   resetProgress("צורב את ההשחרה…");
+  $("#view-progress").classList.add("burning");
+  $("#prog-sub").textContent = "הצריבה רצה במחשב הזה. בסיום תופיע בדיקה שאין שאריות קריאות.";
   setFlow("burn");
   await api("/api/burn", { job_id: JOB, excluded: Array.from(EXCLUDED) });
   listen(JOB, progressHandlers(() => {}));
@@ -802,9 +843,9 @@ function onDone(m) {
   const paths = m.result_paths || (m.result ? [m.result] : []);
   const names = m.results || paths.map(baseName);
   $("#done-files").innerHTML = names.length
-    ? names.map((n, i) => `<div class="df"><span class="df-name" dir="auto">📄 ${escapeHtml(n)}</span>
-        ${paths[i] ? `<span class="df-act"><button class="btn btn-sm btn-gold" data-open="${i}">פתח</button>
-        <button class="btn btn-sm btn-outline" data-reveal="${i}">הצג בתיקייה</button></span>` : ""}</div>`).join("")
+    ? names.map((n, i) => `<div class="df"><span class="df-name">${icon("file-type-pdf")}<bdi dir="auto">${escapeHtml(n)}</bdi></span>
+        ${paths[i] ? `<span class="df-act"><button class="btn btn-sm btn-primary" data-open="${i}">${icon("external-link")}פתח</button>
+        <button class="btn btn-sm btn-outline" data-reveal="${i}">${icon("folder-search")}הצג בתיקייה</button></span>` : ""}</div>`).join("")
     : '<div class="df">לא נוצר קובץ</div>';
   $$("[data-open]").forEach((b) => b.onclick = () => api("/api/open", { path: paths[+b.dataset.open] }));
   $$("[data-reveal]").forEach((b) => b.onclick = () => api("/api/open", { path: paths[+b.dataset.reveal], reveal: true }));
@@ -816,13 +857,13 @@ function onDone(m) {
     (v.documents || []).forEach((d) =>
       (d.residuals || []).forEach((r) => items.push(`עמ' ${r.page}: ${escapeHtml(r.value)}`)));
     vb.className = "verify-banner warn";
-    vb.innerHTML = `⚠️ <b>נמצאו ${v.total_residuals} שאריות אפשריות שעדיין קריאות:</b><br>` +
+    vb.innerHTML = `${icon("alert-triangle")}<b>נמצאו ${v.total_residuals} שאריות אפשריות שעדיין קריאות:</b><br>` +
       items.slice(0, 12).join("<br>") +
       (items.length > 12 ? `<br>…ועוד ${items.length - 12}` : "") +
       `<br><span class="vb-tip">פתח את הקובץ ובדוק. אם צריך, הרץ שוב וסמן ידנית את מה שנשאר.</span>`;
   } else {
     vb.className = "verify-banner ok";
-    vb.textContent = "✓ אומת: כל הפרטים שסומנו הוסתרו, ולא נמצאו שאריות קריאות.";
+    vb.innerHTML = icon("shield-check") + "אומת: כל הפרטים שסומנו הוסתרו, ולא נמצאו שאריות קריאות.";
   }
   show("view-done");
 }
@@ -837,7 +878,10 @@ function openSettings(tab) {
   $("#settings-modal").classList.remove("hidden");
 }
 function selectTab(id) {
-  $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === id));
+  $$(".tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.tab === id);
+    t.setAttribute("aria-selected", t.dataset.tab === id ? "true" : "false");
+  });
   $$(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === id));
 }
 const modeVal = () => ($("input[name=cfg-mode]:checked") || {}).value || "local";
@@ -1014,10 +1058,10 @@ function showUpdateBanner(u) {
     b.className = "update-banner";
     document.body.appendChild(b);
   }
-  b.innerHTML = `⬆️ <b>גרסה חדשה זמינה: ${escapeHtml(u.latest)}</b>
+  b.innerHTML = `${icon("download")}<b>גרסה חדשה זמינה: ${escapeHtml(u.latest)}</b>
     <span class="ub-cur">(מותקנת: ${escapeHtml(u.current)})</span>
-    <button id="ub-go" class="btn btn-gold btn-sm">עדכן</button>
-    <button id="ub-x" class="icon-btn">✕</button>`;
+    <button id="ub-go" class="btn btn-primary btn-sm">עדכן</button>
+    <button id="ub-x" class="icon-btn" aria-label="סגור">${icon("x")}</button>`;
   $("#ub-go").onclick = applyUpdate;
   $("#ub-x").onclick = () => b.remove();
 }
@@ -1060,11 +1104,11 @@ function showRestartBanner(msg) {
     document.body.appendChild(b);
   }
   b.innerHTML = canRestart()
-    ? `✅ <b>העדכון הותקן.</b> <span class="ub-cur">צריך להפעיל מחדש כדי שייכנס לתוקף.</span>
-       <button id="ub-go" class="btn btn-gold btn-sm">הפעל מחדש עכשיו</button>
-       <button id="ub-x" class="icon-btn">✕</button>`
-    : `✅ <b>${escapeHtml(msg || "העדכון הותקן.")}</b>
-       <button id="ub-x" class="icon-btn">✕</button>`;
+    ? `${icon("circle-check")}<b>העדכון הותקן.</b> <span class="ub-cur">צריך להפעיל מחדש כדי שייכנס לתוקף.</span>
+       <button id="ub-go" class="btn btn-primary btn-sm">הפעל מחדש עכשיו</button>
+       <button id="ub-x" class="icon-btn" aria-label="סגור">${icon("x")}</button>`
+    : `${icon("circle-check")}<b>${escapeHtml(msg || "העדכון הותקן.")}</b>
+       <button id="ub-x" class="icon-btn" aria-label="סגור">${icon("x")}</button>`;
   if ($("#ub-go")) $("#ub-go").onclick = restartApp;
   $("#ub-x").onclick = () => b.remove();
 }
@@ -1082,8 +1126,8 @@ async function quitApp() {
   const inReview = $("#view-review").classList.contains("active");
   if ((BUSY || inReview) && !QUIT_ARMED) {
     QUIT_ARMED = true;
-    toast(BUSY ? "יש עיבוד פעיל — לחץ שוב על ✕ כדי לסגור בכל זאת"
-               : "הסקירה עוד לא נצרבה — לחץ שוב על ✕ כדי לסגור בכל זאת", "err");
+    toast(BUSY ? "יש עיבוד פעיל. לחץ שוב על כפתור הסגירה כדי לסגור בכל זאת."
+               : "הסקירה עוד לא נצרבה. לחץ שוב על כפתור הסגירה כדי לסגור בכל זאת.", "err");
     setTimeout(() => { QUIT_ARMED = false; }, 5000);
     return;
   }
@@ -1124,11 +1168,12 @@ async function onClientChange() {
   CLIENT_ID = $("#client-select").value;
   $("#btn-client-edit").classList.toggle("hidden", !CLIENT_ID);
   const sum = $("#client-summary");
+  renderIntakeStatus();
   if (!CLIENT_ID) { sum.textContent = ""; CDOCS = []; updateDocsButton(); return; }
   loadClientDocs().then(updateDocsButton).catch(() => updateDocsButton());
   const rec = await apiGet(`/api/clients/${CLIENT_ID}`);
   const t = rec.terms || { certain: [], ambiguous: [] };
-  sum.textContent = `${t.certain.length + t.ambiguous.length} פרטים מהכרטיס יושחרו בכל המסמכים של הלקוח.`;
+  sum.textContent = `${t.certain.length + t.ambiguous.length} פרטים מהכרטיס יושחרו בכל המסמכים של הלקוח`;
 }
 function openClientModal(rec) {
   EDITING_CLIENT = rec ? (rec.id || null) : null;
@@ -1256,7 +1301,7 @@ async function loadClientDocs() {
 function updateDocsButton() {
   const b = $("#btn-client-docs");
   b.classList.toggle("hidden", !CLIENT_ID);
-  b.textContent = CDOCS.length ? `📂 מסמכים קיימים (${CDOCS.length})` : "📂 מסמכים קיימים";
+  b.innerHTML = icon("folder-open") + (CDOCS.length ? `מסמכים קיימים (${CDOCS.length})` : "מסמכים קיימים");
 }
 async function openDocsModal() {
   if (!CLIENT_ID) return;
@@ -1284,13 +1329,13 @@ function renderClientDocs() {
     return `<label class="doc-row">
       <input type="checkbox" data-doc="${i}" ${CDOCS_SEL.has(d.id) ? "checked" : ""}>
       <span class="doc-main">
-        <span class="doc-name" dir="auto" title="${escapeHtml(d.source || d.filename)}">📄 ${escapeHtml(d.filename)}</span>
+        <span class="doc-name" title="${escapeHtml(d.source || d.filename)}">${icon("file-type-pdf")}<bdi dir="auto">${escapeHtml(d.filename)}</bdi></span>
         <span class="doc-meta"><span class="doc-st ${d.state}">${DOC_ST_HE[d.state] || d.state}</span>${meta.map((m) => `<span>${escapeHtml(m)}</span>`).join("")}</span>
       </span>
       <span class="doc-act">
-        ${d.redacted ? `<button class="btn btn-sm btn-gold" data-open-red="${i}">פתח מושחר</button>` : ""}
+        ${d.redacted ? `<button class="btn btn-sm btn-primary" data-open-red="${i}">פתח מושחר</button>` : ""}
         ${d.source_exists ? `<button class="btn btn-sm btn-outline" data-open-src="${i}">פתח מקור</button>` : ""}
-        ${d.redacted || d.source_exists ? `<button class="btn btn-sm btn-ghost" data-reveal-doc="${i}" title="הצג בתיקייה">📁</button>` : ""}
+        ${d.redacted || d.source_exists ? `<button class="btn btn-sm btn-ghost" data-reveal-doc="${i}" title="הצג בתיקייה" aria-label="הצג בתיקייה">${icon("folder-search")}</button>` : ""}
       </span>
     </label>`;
   }).join("");
@@ -1338,7 +1383,7 @@ function askDeleteDocs() {
     `<b>למחוק ${sel.length === 1 ? "מסמך אחד" : sel.length + " מסמכים"} (${fmtSize(sel.reduce((s, d) => s + (d.size || 0), 0))})?</b>
      <ul>${sel.slice(0, 20).map((d) => `<li dir="auto">${escapeHtml(d.filename)}</li>`).join("")}${sel.length > 20 ? `<li>…ועוד ${sel.length - 20}</li>` : ""}</ul>
      יימחקו מתיקיית האפליקציה: העותק, ה-OCR השמור${hasRed ? " <b>והקובץ המושחר</b>" : ""}. הפעולה אינה הפיכה.
-     הקובץ המקורי בתיקיית הלקוח לא יימחק.${hasRed ? " אם צריך את הקובץ המושחר, העתק אותו קודם (📁 הצג בתיקייה)." : ""}`;
+     הקובץ המקורי בתיקיית הלקוח לא יימחק.${hasRed ? " אם צריך את הקובץ המושחר, העתק אותו קודם (כפתור 'הצג בתיקייה')." : ""}`;
   $("#docs-confirm").classList.remove("hidden");
   $("#btn-docs-del-yes").focus();
 }
@@ -1430,7 +1475,10 @@ function init() {
   $("#btn-burn-go").onclick = burn;
   $$("[data-close]").forEach((b) => b.onclick = () => $("#" + b.dataset.close).classList.add("hidden"));
 
-  $$("#flow li").forEach((li) => li.onclick = () => goStep(li.dataset.step));
+  $$("#flow li").forEach((li) => {
+    li.onclick = () => goStep(li.dataset.step);
+    li.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goStep(li.dataset.step); } };
+  });
   $("#btn-resume").onclick = () => goStep("review");
   $("#btn-new").onclick = () => {
     PICKED = []; DOCS = []; EXCLUDED = new Set(); REVIEWED = new Set();
@@ -1453,7 +1501,9 @@ function init() {
   $("#btn-upd-apply").onclick = applyUpdate;
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") $$(".modal").forEach((m) => m.classList.add("hidden"));
+    if (e.key !== "Escape") return;
+    const open = $$(".modal").filter((m) => !m.classList.contains("hidden"));
+    if (open.length) open[open.length - 1].classList.add("hidden");
   });
 
   setFlow("intake");
