@@ -1,0 +1,12 @@
+{
+  "name": "marcus-redact",
+  "version": "0.0.13",
+  "description": "MarcusRedact: חיבור לכרטיסי הלקוח המוצפנים שבמחשב (בלי מפתח API) וסקילים שמסבירים בדיוק איך האפליקציה בנויה ואיך עובדים איתה.",
+  "author": {
+    "name": "Marcus Law"
+  },
+  "homepage": "https://github.com/PointStarIL/local_redact",
+  "repository": "https://github.com/PointStarIL/local_redact",
+  "license": "UNLICENSED",
+  "keywords": ["redaction", "privacy", "hebrew", "legal", "clients"]
+}

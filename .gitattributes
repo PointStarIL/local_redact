@@ -2,3 +2,6 @@
 # needs CRLF line endings for goto labels to work reliably, so keep the bytes as-is.
 setup-new-pc.bat -text
 setup-new-pc.ps1 -text
+
+# The plugin MCP launcher runs in cmd.exe: keep CRLF.
+plugins/marcus-redact/mcp/launch.cmd -text
