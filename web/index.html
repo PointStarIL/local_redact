@@ -406,6 +406,7 @@
         <button class="tab active" role="tab" aria-selected="true" data-tab="tab-detect"><svg class="i" aria-hidden="true"><use href="#i-radar"/></svg>זיהוי פרטים</button>
         <button class="tab" role="tab" aria-selected="false" data-tab="tab-ocr"><svg class="i" aria-hidden="true"><use href="#i-text-recognition"/></svg>זיהוי טקסט (OCR)</button>
         <button class="tab" role="tab" aria-selected="false" data-tab="tab-update"><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>עדכונים</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="tab-shared"><svg class="i" aria-hidden="true"><use href="#i-building"/></svg>מסד לקוחות</button>
       </div>
       <div class="modal-body">
         <!-- זיהוי -->
@@ -499,6 +500,58 @@
             <button id="btn-upd-apply" class="btn btn-primary btn-sm" disabled><svg class="i" aria-hidden="true"><use href="#i-download"/></svg>עדכן</button>
           </div>
         </div>
+
+        <!-- מסד לקוחות משותף -->
+        <div id="tab-shared" class="tab-pane" role="tabpanel">
+          <div class="ocr-head">כרטיסי לקוח: במחשב הזה בלבד, או משותפים לכל המשרד</div>
+          <div id="shared-status" class="ocr-status">בודק…</div>
+          <div class="ocr-envpath">
+            במצב משותף כל כרטיס נשמר כקובץ מוצפן בתיקייה ברשת המשרד (NAS או כונן משותף).
+            ההצפנה נעשית במחשב, ובתיקייה יש רק מידע מוצפן. סיסמת המשרד מוזנת פעם אחת בכל מחשב.
+            כשהתיקייה לא זמינה עובדים מהעותק המקומי, והשינויים מסתנכרנים כשהיא חוזרת.
+          </div>
+          <div id="shared-connect">
+            <label class="field"><span>תיקייה משותפת</span>
+              <div class="test-row" style="margin-top:0">
+                <input id="sh-path" type="text" dir="ltr" placeholder="\\NAS\Clients" style="flex:1">
+                <button id="btn-sh-pick" class="btn btn-outline btn-sm">בחר…</button>
+              </div></label>
+            <div id="sh-probe" class="ocr-status"></div>
+            <div class="field-row">
+              <label class="field"><span>סיסמת משרד</span>
+                <input id="sh-pass" type="password" dir="ltr" autocomplete="new-password"></label>
+              <label class="field" id="sh-pass2-wrap"><span>אימות סיסמה (מסד חדש)</span>
+                <input id="sh-pass2" type="password" dir="ltr" autocomplete="new-password"></label>
+            </div>
+            <label class="chk">
+              <input id="sh-migrate" type="checkbox" checked>
+              <span>העבר למסד המשותף את הכרטיסים שכבר שמורים במחשב הזה</span>
+            </label>
+            <div class="test-row">
+              <button id="btn-sh-connect" class="btn btn-gold btn-sm">התחבר למסד המשותף</button>
+              <span id="sh-msg" class="test-status"></span>
+            </div>
+          </div>
+          <div id="shared-connected" class="hidden">
+            <div class="test-row">
+              <button id="btn-sh-sync" class="btn btn-outline btn-sm">סנכרן עכשיו</button>
+              <button id="btn-sh-disconnect" class="btn btn-ghost btn-sm">חזור למסד מקומי</button>
+              <span id="sh-msg2" class="test-status"></span>
+            </div>
+            <hr class="modal-sep">
+            <div class="ocr-head">החלפת סיסמת משרד (למשל כשעובד עוזב)</div>
+            <div class="field-row">
+              <label class="field"><span>סיסמה נוכחית</span>
+                <input id="sh-old" type="password" dir="ltr" autocomplete="off"></label>
+              <label class="field"><span>סיסמה חדשה</span>
+                <input id="sh-new" type="password" dir="ltr" autocomplete="new-password"></label>
+            </div>
+            <div class="test-row">
+              <button id="btn-sh-rekey" class="btn btn-outline btn-sm">החלף והצפן מחדש</button>
+              <span id="sh-msg3" class="test-status"></span>
+            </div>
+          </div>
+        </div>
       </div><!-- /modal-body -->
 
       <div class="modal-actions">
@@ -511,5 +564,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
+  <script src="shared.js"></script>
 </body>
 </html>

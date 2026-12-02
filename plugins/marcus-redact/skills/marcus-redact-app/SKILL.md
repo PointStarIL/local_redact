@@ -32,6 +32,7 @@ MarcusRedact היא אפליקציית Windows מקומית שמשחירה פר�
 | המנוע | OCR מקומי (Tesseract heb+eng) ← זיהוי ישויות ← מיפוי מלבנים ← צריבה ← אימות שאריות | `backend/engine/` |
 | זיהוי מרוחק | RunPod Serverless (DictaLM-3.0-24B-Thinking-FP8, EU). הטקסט עובר **חיטוי מקומי** לפני שליחה (ת"ז, טלפון, דוא"ל, חשבונות ושמות מוחלפים בתגיות). תמונות ו-PDF לא נשלחים. ההשחרה עצמה תמיד במחשב | `backend/engine/redact/scripts/sanitize.py`, `server/README.md` |
 | כרטיסי לקוח | SQLite מוצפן AES-256-GCM, המפתח עטוף ב-Windows DPAPI (נפתח רק אצל אותו משתמש Windows) | `%APPDATA%\MarcusRedact\clients.db` + `clients.key` |
+| מסד לקוחות משותף (אופציונלי) | קובץ AES-256-GCM לכל לקוח בתיקייה ברשת, מפתח מ"סיסמת משרד" (scrypt) עטוף מקומית ב-DPAPI, עותק מקומי לעבודה בלי רשת, מיזוג לפי שדה. `shared.json` קובע איזה מסד פעיל (`backend/shared_store.py`) | `<תיקייה ברשת>\MarcusRedact-clients\`, `%APPDATA%\MarcusRedact\shared.json`, `office.key`, `shared_cache\` |
 | שרת MCP | `app.py --mcp` (`backend/mcp_server.py`): כלי כרטיס הלקוח. בלי רשת, בלי מפתח API | מופעל מהפלאגאין או מתוסף ה-mcpb |
 | מצביע הפעלה | `mcp_launch.json`: איך להפעיל את שרת ה-MCP במחשב הזה. נכתב בכל הפעלה של האפליקציה | `%APPDATA%\MarcusRedact\` |
 | אפליקציית Claude (אב-טיפוס) | Artifact מותקן שמדבר עם `backend/bridge.py` ב-stdio | `desktop-app/` |

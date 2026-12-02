@@ -96,6 +96,14 @@ def _load_or_create_key(path):
 
 
 class ClientStore:
+    shared = False
+
+    def status(self):
+        return {"mode": "local"}
+
+    def sync(self):
+        return self.status()
+
     def __init__(self, base_dir):
         self.db_path = os.path.join(base_dir, "clients.db")
         self.key_path = os.path.join(base_dir, "clients.key")
@@ -217,41 +225,18 @@ class ClientStore:
                              "ORDER BY added DESC LIMIT ?", (client_id, limit)).fetchall()
         return [self._dec(b, client_id) for (b,) in rows]
 
-    def search(self, query):
-        """חיפוש לקוח לפי שם, כינוי, ת"ז, מספר תיק או תיקייה (התאמה חלקית)."""
-        q = (query or "").strip()
-        qd = _digits(q)
+    def _cards(self):
         with self._conn() as c:
             rows = c.execute("SELECT id, blob FROM clients").fetchall()
-        out = []
-        for cid, blob in rows:
-            card = self._dec(blob, cid)
-            hay = [card.get("full_name", ""), card.get("folder", "")] + \
-                  list(card.get("aliases") or []) + list(card.get("case_numbers") or [])
-            hit = any(q and q in h for h in hay)
-            if not hit and len(qd) >= 5:
-                hit = qd in _digits(card.get("id_number", "")) or \
-                    any(qd in _digits(x) for x in card.get("case_numbers") or [])
-            if hit or not q:
-                out.append({"id": cid, "full_name": card["full_name"],
-                            "id_number": card.get("id_number", ""),
-                            "case_numbers": card.get("case_numbers") or [],
-                            "folder": card.get("folder", "")})
-        return out
+        return [(cid, self._dec(blob, cid)) for cid, blob in rows]
+
+    def search(self, query):
+        """חיפוש לקוח לפי שם, כינוי, ת"ז, מספר תיק או תיקייה (התאמה חלקית)."""
+        return search_cards(self._cards(), query)
 
     def find_match(self, card):
         """לקוח קיים שתואם לכרטיס: אותה תיקייה, אותה ת"ז, או אותו שם מלא."""
-        card = normalize_card(card)
-        with self._conn() as c:
-            rows = c.execute("SELECT id, blob FROM clients").fetchall()
-        for key in ("folder", "id_number", "full_name"):
-            want = card.get(key)
-            if not want:
-                continue
-            for cid, blob in rows:
-                if self._dec(blob, cid).get(key) == want:
-                    return cid
-        return None
+        return match_card(self._cards(), card)
 
     def delete(self, client_id):
         with self._lock, self._conn() as c:
@@ -285,6 +270,39 @@ class ClientStore:
         with self._lock, self._conn() as c:
             for r in rowids:
                 c.execute("DELETE FROM documents WHERE client_id=? AND rowid=?", (client_id, r))
+
+
+# ---------- חיפוש (משותף למסד המקומי ולמשותף) ----------
+def search_cards(pairs, query):
+    """pairs = [(client_id, card)]. התאמה חלקית לשם, כינוי, תיקייה, ת"ז או מספר תיק."""
+    q = (query or "").strip()
+    qd = _digits(q)
+    out = []
+    for cid, card in pairs:
+        hay = [card.get("full_name", ""), card.get("folder", "")] + \
+              list(card.get("aliases") or []) + list(card.get("case_numbers") or [])
+        hit = any(q and q in h for h in hay)
+        if not hit and len(qd) >= 5:
+            hit = qd in _digits(card.get("id_number", "")) or \
+                any(qd in _digits(x) for x in card.get("case_numbers") or [])
+        if hit or not q:
+            out.append({"id": cid, "full_name": card["full_name"],
+                        "id_number": card.get("id_number", ""),
+                        "case_numbers": card.get("case_numbers") or [],
+                        "folder": card.get("folder", "")})
+    return out
+
+
+def match_card(pairs, card):
+    card = normalize_card(card)
+    for key in ("folder", "id_number", "full_name"):
+        want = card.get(key)
+        if not want:
+            continue
+        for cid, c in pairs:
+            if c.get(key) == want:
+                return cid
+    return None
 
 
 # ---------- נרמול הכרטיס ----------
