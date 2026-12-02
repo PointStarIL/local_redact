@@ -177,6 +177,11 @@ def _pip_install_requirements(root):
     return p.returncode == 0, (p.stdout or "") + (p.stderr or "")
 
 
+def github_git_url():
+    """כתובת ה-git של הריפו שממנו נבדק הריליס (ברירת מחדל: הריפו הציבורי ב-GitHub)."""
+    return f"https://github.com/{_cfg()['repo']}.git"
+
+
 def update_via_git(log=None):
     """מושך את הגרסה החדשה. מסרב אם יש שינויים מקומיים לא שמורים."""
     def say(m):
@@ -196,19 +201,31 @@ def update_via_git(log=None):
 
     say("מוריד עדכונים מהשרת…")
     rc, out = _run_git(["fetch", "--tags", "--prune"], root)
+    pull = None
     if rc != 0:
-        return False, f"fetch נכשל: {out.strip()[:300]}"
-
-    # ענף בלי upstream (למשל ענף בדיקה שנוצר מ-FETCH_HEAD) — 'git pull' לבד נכשל.
-    # על main מושכים ישירות מ-origin/main; על ענף אחר מסבירים מה לעשות.
-    rc_u, _ = _run_git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], root)
-    pull = ["pull", "--ff-only"]
-    if rc_u != 0:
+        # ה-remote של העותק עלול להצביע למקום שאינו זמין (למשל מראה פרטית ב-Gitea
+        # שדורשת הזדהות). הריליס שנבדק הוא ב-GitHub, ולכן מושכים ישירות משם.
         _, branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"], root)
         if branch.strip() != "main":
-            return False, (f"העדכון האוטומטי עובד מהענף main, וכרגע פעיל הענף '{branch.strip()}'.\n"
-                           "כדי לעבור: git checkout main")
-        pull = ["pull", "--ff-only", "origin", "main"]
+            return False, f"fetch נכשל: {out.strip()[:300]}"
+        say("השרת המוגדר בעותק אינו זמין — מושך ישירות מ-GitHub…")
+        rc2, out2 = _run_git(["fetch", "--tags", github_git_url(), "main"], root)
+        if rc2 != 0:
+            return False, (f"fetch נכשל: {out.strip()[:200]}\n"
+                           f"וגם מ-GitHub: {out2.strip()[:200]}")
+        pull = ["merge", "--ff-only", "FETCH_HEAD"]
+
+    if pull is None:
+        # ענף בלי upstream (למשל ענף בדיקה שנוצר מ-FETCH_HEAD) — 'git pull' לבד נכשל.
+        # על main מושכים ישירות מ-origin/main; על ענף אחר מסבירים מה לעשות.
+        rc_u, _ = _run_git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], root)
+        pull = ["pull", "--ff-only"]
+        if rc_u != 0:
+            _, branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"], root)
+            if branch.strip() != "main":
+                return False, (f"העדכון האוטומטי עובד מהענף main, וכרגע פעיל הענף '{branch.strip()}'.\n"
+                               "כדי לעבור: git checkout main")
+            pull = ["pull", "--ff-only", "origin", "main"]
 
     req_before = _file_digest(os.path.join(root, "requirements.txt"))
     say("מחיל עדכון…")
