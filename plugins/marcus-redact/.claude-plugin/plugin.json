@@ -1,6 +1,6 @@
 {
   "name": "marcus-redact",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "description": "MarcusRedact: חיבור לכרטיסי הלקוח המוצפנים שבמחשב (בלי מפתח API) וסקילים שמסבירים בדיוק איך האפליקציה בנויה ואיך עובדים איתה.",
   "author": {
     "name": "Marcus Law"
