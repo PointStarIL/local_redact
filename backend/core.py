@@ -134,6 +134,34 @@ def ensure_env_file():
     return True
 
 
+def env_status():
+    """מצב קובץ הסודות לתצוגה: נתיב, האם קיים, ומפתחות ממוסכים בלבד."""
+    env = read_env_file()
+    return {
+        "path": ENV_PATH,
+        "exists": os.path.isfile(ENV_PATH),
+        "keys": {k: mask_key(env.get(k, "")) for k, _ in KNOWN_ENV_KEYS},
+    }
+
+
+def open_env_file():
+    """פותח את קובץ הסודות לעריכה ידנית, ויוצר אותו מהתבנית אם חסר.
+
+    ב-Windows נפתח תמיד בפנקס רשימות: לסיומת .env אין בדרך כלל תוכנה משויכת,
+    ו-os.startfile היה מציג את החלון "איך תרצה לפתוח את הקובץ".
+    הקובץ לא נקרא ולא נשלח לשום מקום; רק נפתח בעורך מקומי."""
+    created = ensure_env_file()
+    if os.name == "nt":
+        windir = os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
+        notepad = os.path.join(windir, "System32", "notepad.exe")
+        subprocess.Popen([notepad if os.path.isfile(notepad) else "notepad.exe", ENV_PATH])  # noqa: S603
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-t", ENV_PATH])  # noqa: S603,S607
+    else:
+        subprocess.Popen(["xdg-open", ENV_PATH])  # noqa: S603,S607
+    return {"ok": True, "path": ENV_PATH, "created": created}
+
+
 def remote_status():
     key = read_env_file().get("REMOTE_LLM_API_KEY", "")
     return {"configured": bool(key), "key_masked": mask_key(key)}

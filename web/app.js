@@ -904,6 +904,7 @@ async function loadConfig() {
   $("#cfg-updcheck").checked = c.update_check_on_start !== false;
   loadOcrStatus();
   checkUpdate(false);
+  apiGet("/api/env").then((e) => { if (e && e.path) $("#env-path").textContent = e.path; }).catch(() => {});
 }
 function toggleRemote() {
   const remote = modeVal() === "remote";
@@ -917,7 +918,7 @@ function toggleCloud() {
 async function loadRemoteStatus() {
   try {
     const s = await (await fetch("/api/remote_status")).json();
-    $("#cfg-rkey").value = s.key_masked || "";
+    setKeyField("#cfg-rkey", s.key_masked || "");
     $("#cfg-rkey").placeholder = s.configured ? "מוגדר — הקלד ערך חדש כדי להחליף" : "לא הוגדר";
   } catch (e) { /* ללא מפתח מוצג */ }
 }
@@ -926,6 +927,37 @@ async function saveRemoteKey() {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ remote_api_key: $("#cfg-rkey").value.trim() }),
   });
+  $("#cfg-rkey").dataset.orig = $("#cfg-rkey").value;
+}
+// שדות המפתחות: שומרים בשרת רק שדה שהמשתמש שינה כאן. כך מפתח שנוסף ידנית
+// בקובץ הסודות (בפנקס רשימות) לא יימחק כשלוחצים "שמור" על שדה שנשאר ריק.
+function setKeyField(sel, val) {
+  const el = $(sel);
+  if (!el) return;
+  el.value = val;
+  el.dataset.orig = val;
+}
+const keyChanged = (sel) => { const el = $(sel); return !!el && el.value !== (el.dataset.orig || ""); };
+async function refreshKeyFields() {
+  try {
+    const s = await apiGet("/api/env");
+    if (s.path) $("#env-path").textContent = s.path;
+    const k = s.keys || {};
+    [["#cfg-rkey", "REMOTE_LLM_API_KEY"], ["#cfg-mistral", "MISTRAL_API_KEY"], ["#cfg-github", "GITHUB_TOKEN"]]
+      .forEach(([sel, name]) => {
+        if (keyChanged(sel)) return;          // המשתמש הקליד כאן ערך: לא דורסים
+        setKeyField(sel, k[name] || "");
+        $(sel).placeholder = k[name] ? "מוגדר — הקלד ערך חדש כדי להחליף" : "לא הוגדר";
+      });
+  } catch (e) { /* נשארים עם הערכים שנטענו */ }
+}
+let ENV_OPENED = false;
+async function openEnvFile() {
+  const r = await api("/api/env/open");
+  if (r.error) { toast("לא ניתן לפתוח את קובץ הסודות: " + r.error, "err"); return; }
+  ENV_OPENED = true;
+  toast((r.created ? "נוצר קובץ סודות חדש ונפתח" : "קובץ הסודות נפתח") +
+    " בפנקס רשימות. אחרי השמירה שם, השדות כאן יתעדכנו כשתחזור לחלון.", "ok");
 }
 async function loadOcrStatus() {
   const el = $("#ocr-local-status");
@@ -940,7 +972,7 @@ async function loadOcrStatus() {
         ". התקן Tesseract, או הפעל גיבוי ענן למטה.";
     }
     // המפתח מוצג ממוסך בלבד; שליחה חוזרת של המסכה = ללא שינוי
-    $("#cfg-mistral").value = (s.cloud && s.cloud.key_masked) || "";
+    setKeyField("#cfg-mistral", (s.cloud && s.cloud.key_masked) || "");
     $("#cfg-mistral").placeholder = (s.cloud && s.cloud.configured)
       ? "מוגדר — הקלד ערך חדש כדי להחליף" : "לא הוגדר";
   } catch (e) {
@@ -962,12 +994,12 @@ async function saveConfig() {
       update_check_on_start: $("#cfg-updcheck").checked,
     }),
   });
-  await saveRemoteKey();
-  await fetch("/api/ocr_key", {
+  if (keyChanged("#cfg-rkey")) await saveRemoteKey();
+  if (keyChanged("#cfg-mistral")) await fetch("/api/ocr_key", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mistral_api_key: $("#cfg-mistral").value.trim() }),
   });
-  await fetch("/api/update/token", {
+  if (keyChanged("#cfg-github")) await fetch("/api/update/token", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ github_token: $("#cfg-github").value.trim() }),
   });
@@ -983,8 +1015,8 @@ function setStatus(el, text, kind) {
 async function testOcrCloud() {
   const st = $("#ocr-test-status");
   setStatus(st, "בודק…");
-  // שומרים קודם את המפתח כדי שהבדיקה תרוץ מולו
-  await fetch("/api/ocr_key", {
+  // שומרים קודם את המפתח (אם שונה כאן) כדי שהבדיקה תרוץ מולו
+  if (keyChanged("#cfg-mistral")) await fetch("/api/ocr_key", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mistral_api_key: $("#cfg-mistral").value.trim() }),
   });
@@ -998,7 +1030,7 @@ async function testConn() {
   setStatus(st, modeVal() === "remote"
     ? "בודק… אם השרת המרוחק כבוי, הוא מתעורר עכשיו וזה יכול לקחת 2-3 דקות."
     : "בודק…");
-  await saveRemoteKey();
+  if (keyChanged("#cfg-rkey")) await saveRemoteKey();
   const res = await api("/api/preflight", {
     gemma_base_url: $("#cfg-url").value.trim(),
     gemma_model: $("#cfg-model").value.trim(),
@@ -1044,7 +1076,7 @@ async function checkUpdate(verbose) {
   const btn = $("#btn-upd-apply");
   if (btn) btn.disabled = !u.available;
   if (u.token_masked !== undefined && $("#cfg-github") && !$("#cfg-github").value) {
-    $("#cfg-github").value = u.token_masked || "";
+    setKeyField("#cfg-github", u.token_masked || "");
   }
   if (u.available) showUpdateBanner(u);
   else if (verbose && !u.error) toast("אין עדכון — הגרסה שלך עדכנית", "ok");
@@ -1496,6 +1528,11 @@ function init() {
   $("#btn-save-settings").onclick = saveConfig;
   $("#btn-test").onclick = testConn;
   $("#btn-test-ocr").onclick = testOcrCloud;
+  $("#btn-open-env").onclick = openEnvFile;
+  // חזרה מפנקס הרשימות: מרעננים את שדות המפתחות מהקובץ
+  window.addEventListener("focus", () => {
+    if (ENV_OPENED && !$("#settings-modal").classList.contains("hidden")) refreshKeyFields();
+  });
   $("#btn-quit").onclick = quitApp;
   $("#btn-upd-check").onclick = () => checkUpdate(true);
   $("#btn-upd-apply").onclick = applyUpdate;

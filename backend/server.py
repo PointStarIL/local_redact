@@ -55,6 +55,21 @@ def set_ocr_key():
     return jsonify(core.ocr_status())
 
 
+@app.route("/api/env", methods=["GET"])
+def env_status():
+    """נתיב קובץ הסודות ומפתחות ממוסכים (לרענון מסך ההגדרות אחרי עריכה ידנית)."""
+    return jsonify(core.env_status())
+
+
+@app.route("/api/env/open", methods=["POST"])
+def open_env():
+    """פותח את קובץ הסודות (.env) בפנקס רשימות, ויוצר אותו אם חסר."""
+    try:
+        return jsonify(core.open_env_file())
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e), "path": core.ENV_PATH}), 500
+
+
 @app.route("/api/remote_status", methods=["GET"])
 def remote_status():
     return jsonify(core.remote_status())
