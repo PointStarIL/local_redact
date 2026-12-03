@@ -1,44 +1,149 @@
-# פרסום ריליס אוטומטי: בכל דחיפה ל-main, אם אין עדיין תגית v<VERSION>,
-# נוצרים התגית והריליס, עם תוסף MarcusRedact.mcpb מצורף (לקישור releases/latest/download). העדכון מתוך התוכנה (backend/updater.py) קורא את releases/latest.
+# פרסום ריליס אוטומטי: בכל דחיפה ל-main, אם אין עדיין תגית v<VERSION>, נוצרים התגית והריליס עם:
+#   MarcusRedact.mcpb                    תוסף Claude Desktop (לקישור releases/latest/download)
+#   MarcusRedact-Setup.exe               מתקין Windows לחברים מחוץ למשרד (exe ארוז + Tesseract + עברית)
+#   MarcusRedact-<v>-win64.zip           אותה אפליקציה בלי Tesseract, לעדכון מתוך התוכנה בהתקנת exe
+# העדכון מתוך התוכנה (backend/updater.py) קורא את releases/latest: עותק git מושך ב-git, exe מוריד את ה-zip.
+# ב-PR שנוגע באריזה נבנה רק המתקין (כ-artifact להורדה ובדיקה), בלי ריליס.
+# אין כאן סודות: המתקין לא כולל .env, מפתחות, נתוני לקוחות או הגדרות משרד.
 name: Release
 
 on:
   push:
     branches: [main]
+  pull_request:
+    paths:
+      - MarcusRedact.spec
+      - installer/**
+      - tools/frozen_smoke.py
+      - requirements.txt
+      - app.py
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  version:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      exists: ${{ steps.v.outputs.exists }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Read VERSION
+      - name: Read VERSION and check for an existing release
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           v="$(tr -d '[:space:]' < VERSION)"
           if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "VERSION is not x.y.z: '$v'" >&2; exit 1
           fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  windows-installer:
+    needs: version
+    if: github.event_name == 'pull_request' || needs.version.outputs.exists == 'false'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      APP_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Install Python dependencies + PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build exe (PyInstaller)
+        run: pyinstaller --noconfirm MarcusRedact.spec
+
+      - name: Zip for in-app updates (app only, without Tesseract)
+        run: Compress-Archive -Path dist\MarcusRedact\* -DestinationPath "dist\MarcusRedact-$env:APP_VERSION-win64.zip" -CompressionLevel Optimal
+
+      - name: Add Tesseract OCR + Hebrew
+        run: |
+          choco install tesseract -y --no-progress
+          $src = 'C:\Program Files\Tesseract-OCR'
+          if (-not (Test-Path "$src\tesseract.exe")) { throw "Tesseract was not installed" }
+          Copy-Item $src "dist\MarcusRedact\tesseract" -Recurse
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/tesseract-ocr/tessdata/raw/main/heb.traineddata' -OutFile 'dist\MarcusRedact\tesseract\tessdata\heb.traineddata'
+
+      - name: Smoke test the packaged exe
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'frozen_smoke.txt'
+          $p = Start-Process -FilePath 'dist\MarcusRedact\MarcusRedact.exe' `
+                -ArgumentList @('--engine-exec', "`"$PWD\tools\frozen_smoke.py`"", "`"$report`"") `
+                -Wait -PassThru -NoNewWindow
+          if (Test-Path $report) { Get-Content $report } else { Write-Host 'No report written' }
+          if ($p.ExitCode -ne 0) { throw "Smoke test failed (exit $($p.ExitCode))" }
+
+      - name: Build installer (Inno Setup)
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DAppVersion=$env:APP_VERSION" installer\MarcusRedact.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Get-ChildItem dist\*.exe, dist\*.zip | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            dist/MarcusRedact-Setup.exe
+            dist/MarcusRedact-*-win64.zip
+          retention-days: 14
+
+  release:
+    needs: [version, windows-installer]
+    # הריליס יוצא גם אם בניית המתקין נכשלה, כדי שעדכון עותקי ה-git במשרד לא ייתקע.
+    if: >-
+      always() && github.event_name != 'pull_request' &&
+      needs.version.result == 'success' && needs.version.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Build MarcusRedact.mcpb
         run: python3 mcpb/build.py
 
-      - name: Create release if missing
+      - name: Download the Windows installer
+        if: needs.windows-installer.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: dist
+
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.v.outputs.tag }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists, nothing to do."
             exit 0
           fi
-          gh release create "$TAG" dist/MarcusRedact.mcpb --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest
+          shopt -s nullglob
+          files=(dist/MarcusRedact.mcpb dist/MarcusRedact-Setup.exe dist/MarcusRedact-*-win64.zip)
+          printf 'Attaching: %s\n' "${files[@]}"
+          gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest

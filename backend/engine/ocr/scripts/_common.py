@@ -33,6 +33,14 @@ def find_tesseract_exe():
     if cmd and os.path.isfile(cmd):
         return cmd
 
+    # מתקין ה-exe (MarcusRedact-Setup) מצרף Tesseract + עברית בתיקייה tesseract\ לצד
+    # MarcusRedact.exe. קודם ל-PATH, כדי ש-Tesseract אחר בלי עברית לא יגבר עליו.
+    # בתהליכי המנוע (--engine-exec) sys.executable הוא אותו exe.
+    if getattr(sys, "frozen", False):
+        bundled = os.path.join(os.path.dirname(sys.executable), "tesseract", "tesseract.exe")
+        if os.path.isfile(bundled):
+            return bundled
+
     found = shutil.which("tesseract")
     if found:
         return found
