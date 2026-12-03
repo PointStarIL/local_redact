@@ -144,6 +144,10 @@ jobs:
             $v = (Get-ItemProperty $key).DisplayVersion
           } while ($v -ne '9.9.9' -and (Get-Date) -lt $deadline)
           Write-Host "Version after update: $v"
+          foreach ($f in 'docredact_update.log', 'docredact_setup.log', 'docredact_update.bat') {
+            $p2 = Join-Path $env:TEMP $f
+            if (Test-Path $p2) { Write-Host "----- $f"; Get-Content $p2 -Tail 40 } else { Write-Host "----- $f missing" }
+          }
           Get-Process DocRedact -ErrorAction SilentlyContinue | Stop-Process -Force
           if ($v -ne '9.9.9') { throw "The update did not install the new version" }
           if (-not (Test-Path (Join-Path $app 'tesseract\tessdata\heb.traineddata'))) { throw "OCR missing after update" }

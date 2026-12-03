@@ -124,13 +124,23 @@ def _exit_soon(delay=1.5):
     threading.Timer(delay, lambda: os._exit(0)).start()
 
 
+def _bat_log_path():
+    return os.path.join(os.environ.get("TEMP") or os.path.expanduser("~"), "docredact_update.log")
+
+
 def _wait_bat_lines(exe):
+    """תחילת סקריפט העדכון: ממתין שכל עותקי התוכנה ייסגרו.
+    הסקריפט רץ בלי קונסולה (DETACHED_PROCESS), ושם 'timeout' נכשל מיד; לכן ping להשהיה.
+    כל שלב נרשם ל-%TEMP%\\docredact_update.log לאבחון."""
     name = os.path.basename(exe)
+    log = _bat_log_path()
     return ("@echo off\r\n"
             "chcp 65001 >nul\r\n"     # נתיבים עם עברית (שם משתמש) בקובץ UTF-8
+            f'echo [%date% %time%] update started >"{log}"\r\n'
             ":wait\r\n"
             f'tasklist /fi "imagename eq {name}" | find /i "{name}" >nul '
-            "&& (timeout /t 1 >nul & goto wait)\r\n")
+            "&& (ping -n 2 127.0.0.1 >nul & goto wait)\r\n"
+            f'echo [%date% %time%] app closed >>"{log}"\r\n')
 
 
 # ---------- זיהוי סוג ההתקנה ----------
@@ -302,8 +312,11 @@ def update_via_git(log=None):
 
 def installer_bat(setup_path, exe):
     """סקריפט שממתין לסגירת התוכנה, מריץ את המתקין בשקט (משדרג במקום) ומפעיל מחדש."""
+    log = _bat_log_path()
+    setup_log = os.path.join(os.path.dirname(log), "docredact_setup.log")
     return (_wait_bat_lines(exe)
-            + f'start "" /wait "{setup_path}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART\r\n'
+            + f'start "" /wait "{setup_path}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="{setup_log}"\r\n'
+            + f'echo [%date% %time%] setup exit %errorlevel% >>"{log}"\r\n'
             + f'start "" "{exe}"\r\n'
             + f'del "{setup_path}" 2>nul\r\n')
 
