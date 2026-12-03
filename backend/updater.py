@@ -5,8 +5,9 @@ updater.py — בדיקת ריליס חדש ב-GitHub ועדכון האפליק�
 שני מצבי התקנה נתמכים:
   1. עותק עבודה של git (הרצה מהמקור) — עדכון ב-`git pull --ff-only`.
      זהו המסלול המומלץ, והוא היחיד שמעדכן גם את קוד המנוע.
-  2. exe ארוז — הורדת נכס הריליס (zip) והחלפת התיקייה דרך סקריפט חיצוני,
-     כי חלונות אינו מרשה לדרוס קובץ exe שרץ כרגע.
+  2. exe ארוז (DocRedact-Setup.exe) — הורדת המתקין מהריליס והרצתו בשקט אחרי סגירת
+     התוכנה, דרך סקריפט חיצוני (חלונות אינו מרשה לדרוס exe שרץ). אם אין מתקין בריליס,
+     נופלים ל-zip שמחליף את הקבצים.
 
 הטוקן ל-GitHub (לריפו פרטי; fine-grained עם הרשאת Contents: read) נלקח מ-
 %APPDATA%\\MarcusRedact\\.env תחת GITHUB_TOKEN.
@@ -14,7 +15,6 @@ updater.py — בדיקת ריליס חדש ב-GitHub ועדכון האפליק�
 
 import os
 import re
-import io
 import sys
 import json
 import shutil
@@ -89,6 +89,50 @@ def _api(url, token, binary=False):
     return data if binary else json.loads(data.decode("utf-8"))
 
 
+class _StripAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """נכס ריליס מופנה מ-api.github.com לשרת אחסון חתום. כותרת Authorization שנשלחת
+    הלאה לשם גורמת לשגיאה 400, ולכן מסירים אותה כשמשתנה השרת."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            from urllib.parse import urlparse
+            if urlparse(newurl).netloc != urlparse(req.full_url).netloc:
+                new.headers.pop("Authorization", None)
+                new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
+def _download(url, token, dest):
+    """מוריד קובץ (נכס ריליס) לדיסק בזרימה, בלי להחזיק את כולו בזיכרון."""
+    os.environ.pop("SSLKEYLOGFILE", None)
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/octet-stream",
+        "User-Agent": "MarcusRedact-updater",
+    })
+    if token and url.startswith(DEFAULT_API):
+        req.add_header("Authorization", f"Bearer {token}")
+    opener = urllib.request.build_opener(_StripAuthOnRedirect)
+    with opener.open(req, timeout=TIMEOUT * 6) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f, 1024 * 1024)
+    return dest
+
+
+def _exit_soon(delay=1.5):
+    """סוגר את התוכנה אחרי שהתשובה חזרה לממשק, כדי שהסקריפט החיצוני יוכל להחליף קבצים."""
+    import threading
+    threading.Timer(delay, lambda: os._exit(0)).start()
+
+
+def _wait_bat_lines(exe):
+    name = os.path.basename(exe)
+    return ("@echo off\r\n"
+            "chcp 65001 >nul\r\n"     # נתיבים עם עברית (שם משתמש) בקובץ UTF-8
+            ":wait\r\n"
+            f'tasklist /fi "imagename eq {name}" | find /i "{name}" >nul '
+            "&& (timeout /t 1 >nul & goto wait)\r\n")
+
+
 # ---------- זיהוי סוג ההתקנה ----------
 def is_frozen():
     return bool(getattr(sys, "frozen", False))
@@ -134,13 +178,22 @@ def check_for_update():
     info["url"] = rel.get("html_url")
     info["notes"] = (rel.get("body") or "").strip()[:2000]
     info["available"] = is_newer(tag, CURRENT_VERSION)
-    assets = [a for a in (rel.get("assets") or [])
-              if str(a.get("name", "")).lower().endswith(".zip")]
-    info["asset"] = ({"name": assets[0].get("name"),
-                      # בריפו פרטי רק כתובת ה-API של הנכס עובדת עם טוקן
-                      "url": assets[0].get("url") or assets[0].get("browser_download_url"),
-                      "size": assets[0].get("size")} if assets else None)
+    info["asset"] = pick_asset(rel.get("assets") or [])
     return info
+
+
+def pick_asset(assets):
+    """נכס העדכון להתקנת exe: המתקין (*-Setup.exe) קודם, אחרת zip."""
+    def find(pred):
+        for a in assets:
+            if pred(str(a.get("name", "")).lower()):
+                return {"name": a.get("name"),
+                        # בריפו פרטי רק כתובת ה-API של הנכס עובדת עם טוקן
+                        "url": a.get("url") or a.get("browser_download_url"),
+                        "size": a.get("size")}
+        return None
+    return (find(lambda n: n.endswith("-setup.exe"))
+            or find(lambda n: n.endswith(".zip")))
 
 
 # ---------- ביצוע העדכון ----------
@@ -247,7 +300,42 @@ def update_via_git(log=None):
     return True, f"עודכן בהצלחה לגרסה {CURRENT_VERSION}. הפעל מחדש את התוכנה."
 
 
-def update_via_asset(asset_url, log=None):
+def installer_bat(setup_path, exe):
+    """סקריפט שממתין לסגירת התוכנה, מריץ את המתקין בשקט (משדרג במקום) ומפעיל מחדש."""
+    return (_wait_bat_lines(exe)
+            + f'start "" /wait "{setup_path}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART\r\n'
+            + f'start "" "{exe}"\r\n'
+            + f'del "{setup_path}" 2>nul\r\n')
+
+
+def update_via_installer(asset_url, log=None, exit_app=True):
+    """מוריד את DocRedact-Setup.exe ומריץ אותו בשקט אחרי סגירת התוכנה.
+    ההתקנה היא למשתמש (בלי מנהל), ולכן לא קופץ אישור UAC."""
+    def say(m):
+        if log:
+            log(m)
+
+    if not asset_url:
+        return False, "אין קובץ להורדה בריליס"
+    tmp = os.environ.get("TEMP") or os.path.dirname(sys.executable)
+    setup = os.path.join(tmp, "DocRedact-Setup-update.exe")
+    say("מוריד את הגרסה החדשה…")
+    try:
+        _download(asset_url, _cfg()["token"], setup)
+    except Exception as e:  # noqa: BLE001
+        return False, f"ההורדה נכשלה: {e}"
+
+    bat = os.path.join(tmp, "docredact_update.bat")
+    with open(bat, "w", encoding="utf-8") as f:
+        f.write(installer_bat(setup, sys.executable))
+    say("מפעיל מחדש להשלמת העדכון…")
+    subprocess.Popen(["cmd", "/c", bat], creationflags=0x00000008)  # DETACHED_PROCESS
+    if exit_app:
+        _exit_soon()
+    return True, "העדכון יושלם בהפעלה מחדש: התוכנה תיסגר ותיפתח אוטומטית בעוד כדקה."
+
+
+def update_via_asset(asset_url, log=None, exit_app=True):
     """מוריד zip של ריליס ומחליף את תיקיית ההתקנה דרך סקריפט חיצוני."""
     def say(m):
         if log:
@@ -255,43 +343,47 @@ def update_via_asset(asset_url, log=None):
 
     if not asset_url:
         return False, "אין קובץ להורדה בריליס"
-    cfg = _cfg()
+    install_dir = os.path.dirname(sys.executable)
+    tmp = os.environ.get("TEMP") or install_dir
+    zpath = os.path.join(tmp, "MarcusRedact_update.zip")
     say("מוריד את הגרסה החדשה…")
     try:
-        blob = _api(asset_url, cfg["token"], binary=True)
+        _download(asset_url, _cfg()["token"], zpath)
     except Exception as e:  # noqa: BLE001
         return False, f"ההורדה נכשלה: {e}"
 
-    install_dir = os.path.dirname(sys.executable)
-    staging = os.path.join(os.environ.get("TEMP") or install_dir, "MarcusRedact_update")
+    staging = os.path.join(tmp, "MarcusRedact_update")
     shutil.rmtree(staging, ignore_errors=True)
     os.makedirs(staging, exist_ok=True)
     try:
-        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        with zipfile.ZipFile(zpath) as z:
             z.extractall(staging)
     except zipfile.BadZipFile:
         return False, "הקובץ שהתקבל אינו zip תקין"
+    finally:
+        try:
+            os.remove(zpath)
+        except OSError:
+            pass
 
     # אם ה-zip עוטף תיקייה אחת — משתמשים בתוכן שלה
     entries = os.listdir(staging)
     if len(entries) == 1 and os.path.isdir(os.path.join(staging, entries[0])):
         staging = os.path.join(staging, entries[0])
 
-    bat = os.path.join(os.environ.get("TEMP") or install_dir, "marcusredact_update.bat")
+    bat = os.path.join(tmp, "marcusredact_update.bat")
     exe = sys.executable
     with open(bat, "w", encoding="utf-8") as f:
         f.write(
-            "@echo off\r\n"
-            "rem ממתין לסגירת התוכנה, מחליף קבצים ומפעיל מחדש\r\n"
-            ":wait\r\n"
-            f'tasklist /fi "imagename eq {os.path.basename(exe)}" | find /i '
-            f'"{os.path.basename(exe)}" >nul && (timeout /t 1 >nul & goto wait)\r\n'
-            f'robocopy "{staging}" "{install_dir}" /E /IS /NFL /NDL /NJH /NJS >nul\r\n'
-            f'start "" "{exe}"\r\n'
-            f'rmdir /s /q "{staging}" 2>nul\r\n'
+            _wait_bat_lines(exe)
+            + f'robocopy "{staging}" "{install_dir}" /E /IS /NFL /NDL /NJH /NJS >nul\r\n'
+            + f'start "" "{exe}"\r\n'
+            + f'rmdir /s /q "{staging}" 2>nul\r\n'
         )
     say("מפעיל מחדש להשלמת העדכון…")
     subprocess.Popen(["cmd", "/c", bat], creationflags=0x00000008)  # DETACHED_PROCESS
+    if exit_app:
+        _exit_soon()
     return True, "העדכון יושלם בהפעלה מחדש (התוכנה תיסגר ותיפתח אוטומטית)."
 
 
@@ -302,7 +394,13 @@ def apply_update(info=None, log=None):
         return False, info["error"]
     if not info.get("available"):
         return False, f"אין עדכון — הגרסה {CURRENT_VERSION} היא העדכנית."
-    if install_kind() == "git":
+    kind = install_kind()
+    if kind == "git":
         return update_via_git(log=log)
+    if kind != "exe":
+        return False, ("התוכנה רצה מתיקייה שאינה עותק git ואינה התקנה של DocRedact-Setup. "
+                       "עדכנו ידנית, או התקינו מחדש.")
     asset = info.get("asset") or {}
+    if str(asset.get("name", "")).lower().endswith("-setup.exe"):
+        return update_via_installer(asset.get("url"), log=log)
     return update_via_asset(asset.get("url"), log=log)

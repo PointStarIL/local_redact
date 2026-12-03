@@ -85,3 +85,69 @@ def test_installer_names_and_runpod_guide():
         guide = f.read()
     assert 'dir="rtl"' in guide and "<script" not in guide  # עמוד מקומי, בלי טעינה מהרשת
     assert "api.runpod.ai/v2/" in guide
+
+
+# ---------- עדכון אוטומטי בהתקנת exe ----------
+def test_pick_asset_prefers_setup_exe():
+    from backend import updater
+    assets = [{"name": "MarcusRedact.mcpb", "url": "u0"},
+              {"name": "old-win64.zip", "url": "u1"},
+              {"name": "DocRedact-Setup.exe", "url": "u2", "size": 5}]
+    assert updater.pick_asset(assets)["url"] == "u2"
+    assert updater.pick_asset(assets[:2])["url"] == "u1"
+    assert updater.pick_asset(assets[:1]) is None
+
+
+def test_installer_bat_waits_then_runs_setup_silently():
+    from backend import updater
+    exe = r"C:\Users\חיים\AppData\Local\Programs\DocRedact\DocRedact.exe"
+    bat = updater.installer_bat(r"C:\Temp\DocRedact-Setup-update.exe", exe)
+    lines = bat.split("\r\n")
+    assert lines[1] == "chcp 65001 >nul"          # נתיב עם עברית
+    wait = next(i for i, ln in enumerate(lines) if ln.startswith("tasklist"))
+    setup = next(i for i, ln in enumerate(lines) if "/VERYSILENT" in ln)
+    restart = next(i for i, ln in enumerate(lines) if ln == f'start "" "{exe}"')
+    assert wait < setup < restart
+    assert 'start "" /wait' in lines[setup]
+
+
+def test_redirect_to_other_host_drops_token():
+    import urllib.request
+    from backend import updater
+    req = urllib.request.Request("https://api.github.com/repos/x/y/releases/assets/1",
+                                 headers={"Authorization": "Bearer t", "Accept": "application/octet-stream"})
+    h = updater._StripAuthOnRedirect()
+    new = h.redirect_request(req, None, 302, "Found", {}, "https://objects.githubusercontent.com/abc")
+    assert "Authorization" not in new.headers and new.get_header("Authorization") is None
+    same = h.redirect_request(req, None, 302, "Found", {}, "https://api.github.com/other")
+    assert same.get_header("Authorization") == "Bearer t"
+
+
+def test_download_reads_file_url(tmp_path):
+    from backend import updater
+    src = tmp_path / "s.bin"
+    src.write_bytes(b"x" * 3_000_000)
+    dest = tmp_path / "d.bin"
+    updater._download(src.as_uri(), "", str(dest))
+    assert dest.read_bytes() == src.read_bytes()
+
+
+def test_source_install_does_not_run_setup(monkeypatch):
+    from backend import updater
+    monkeypatch.setattr(updater, "install_kind", lambda: "source")
+    called = []
+    monkeypatch.setattr(updater, "update_via_installer", lambda *a, **k: called.append(1) or (True, ""))
+    ok, _ = updater.apply_update({"available": True, "asset": {"name": "DocRedact-Setup.exe", "url": "u"}})
+    assert not ok and not called
+
+
+# ---------- בלי שרת מקומי כברירת מחדל ----------
+def test_no_office_lan_server_by_default():
+    from backend import core
+    assert core.DEFAULT_CONFIG["gemma_base_url"] == ""
+    assert core.engine_choice(dict(core.DEFAULT_CONFIG)) == "regex"
+    assert core.engine_choice({**core.DEFAULT_CONFIG, "gemma_base_url": "http://10.0.0.5:1234/v1"}) == "both"
+    assert core.engine_choice({**core.DEFAULT_CONFIG, "detect_mode": "remote"}) == "both"
+    for p in ("web/index.html", "backend/core.py", "backend/engine/redact/references/llm_config.py"):
+        with open(os.path.join(ROOT, p), encoding="utf-8") as f:
+            assert "192.168." not in f.read(), p

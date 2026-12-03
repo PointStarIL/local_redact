@@ -13,7 +13,7 @@ import os
 
 
 # --- ברירות מחדל (ניתנות לעקיפה ע"י משתני סביבה) ---
-BASE_URL = os.environ.get("GEMMA_BASE_URL", "http://192.168.10.216:1234/v1")
+BASE_URL = os.environ.get("GEMMA_BASE_URL", "")
 MODEL = os.environ.get("GEMMA_MODEL", "google/gemma-4-e4b")
 
 # timeout לשנייה לכל בקשה (מודל מקומי — לתת מרווח)

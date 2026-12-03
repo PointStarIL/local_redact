@@ -21,7 +21,8 @@ description: התקנה של MarcusRedact במחשב חדש (setup-new-pc.bat), 
 - לחיצה כפולה. "Windows protected your PC" ← More info ← Run anyway (הקובץ לא חתום).
 - מותקן ל-`%LOCALAPPDATA%\Programs\DocRedact` עם Tesseract + עברית בתוך `tesseract\`.
 - לא כולל סודות או הגדרות משרד. המשתמש מזין מפתחות משלו בהגדרות (⚙️); בלי שרת זיהוי הזיהוי בכללים ומהכרטיס.
-- עדכון מתוך האפליקציה: מוריד `DocRedact-<v>-win64.zip` מהריליס ומחליף קבצים אחרי סגירה.
+- OCR (Tesseract + עברית) תמיד מותקן בתוך תיקיית התוכנה; לא צריך הרשאת מנהל.
+- עדכון מתוך האפליקציה: מוריד `DocRedact-Setup.exe` מהריליס, סוגר את התוכנה, מריץ אותו בשקט ופותח מחדש (כדקה).
 - נבנה אוטומטית בריליס (`release.yml`: `MarcusRedact.spec` + `installer/DocRedact.iss` + בדיקת עשן).
   אם בריליס חסר `DocRedact-Setup.exe`, בניית Windows נכשלה: לבדוק בלשונית Actions.
 
@@ -51,7 +52,7 @@ description: התקנה של MarcusRedact במחשב חדש (setup-new-pc.bat), 
 - האפליקציה בודקת `releases/latest` ב-GitHub (ניתן לכיבוי בהגדרות ← עדכונים) ומציגה באנר "עדכן".
 - בעותק git: `git fetch` + `git pull --ff-only`, ואם `requirements.txt` השתנה גם התקנת ספריות.
   **מסרב לעדכן אם יש שינויים מקומיים**; במקרה כזה לא למחוק אותם בלי לשאול את המשתמש.
-- ב-exe ארוז (`DocRedact-Setup.exe`): הורדת `DocRedact-<v>-win64.zip` מהריליס והחלפה אחרי סגירה.
+- ב-exe ארוז (`DocRedact-Setup.exe`): הורדת המתקין מהריליס והרצה שקטה אחרי סגירה (בלי UAC).
 - ידנית: בתיקיית ההתקנה `git pull`, ואז `install.bat --skip-config` אם נוספו ספריות.
 
 ## חיבור Claude לכרטיסי הלקוח

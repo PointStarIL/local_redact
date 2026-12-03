@@ -14,7 +14,7 @@ backend/clients.py        כרטיסי לקוח מוצפנים, card_entries (ג
 backend/documents.py      מסמכים קיימים: list_documents, prepare_rerun (hard links), delete_documents
 backend/mcp_server.py     כלי ה-MCP (TOOLS + HANDLERS). JSON-RPC על stdio בלי תלויות
 backend/bridge.py         גשר stdio לאפליקציית ה-Artifact (desktop-app/), BRIDGE_VERSION
-backend/updater.py        עדכון מ-GitHub Releases (git pull --ff-only או zip)
+backend/updater.py        עדכון מ-GitHub Releases (git pull --ff-only, או DocRedact-Setup.exe שקט בהתקנת exe)
 backend/engine/ocr/       OCR מקומי (Tesseract), Mistral כגיבוי
 backend/engine/redact/    detect_entities, sanitize (חיטוי לפני מרוחק), map_boxes (certain/review/suggested), burn, verify
 web/                      הממשק (index.html, app.js, styles.css)
@@ -39,7 +39,8 @@ tests/                    pytest
 ## ריליס
 `.github/workflows/release.yml` רץ בכל דחיפה ל-main: אם אין תגית `v<VERSION>` הוא יוצר תגית וריליס
 עם הערות אוטומטיות, ומצרף את `MarcusRedact.mcpb` שנבנה מ-`mcpb/build.py`, ואת `DocRedact-Setup.exe`
-ו-`DocRedact-<v>-win64.zip` שנבנים ב-job של Windows (PyInstaller + Tesseract + Inno Setup + בדיקת עשן).
+שנבנה ב-job של Windows (PyInstaller + Tesseract + Inno Setup), עם בדיקת עשן, התקנה שקטה ועדכון מקצה לקצה
+(`tools/frozen_smoke.py`, `tools/update_smoke.py`). אין כתובת שרת LM Studio ברירת מחדל: בלי שרת, `engine_choice` מריץ regex.
 אם בניית Windows נכשלת הריליס יוצא בלי המתקין. ספרייה חדשה שסקריפט מנוע מייבא נאספת אוטומטית
 ב-`MarcusRedact.spec` (`engine_imports`); ספרייה חדשה ב-`backend/` נאספת מהניתוח הרגיל. כלומר: מעלים VERSION ב-PR,
 ממזגים, וזהו. סשן ענן של Claude לא יכול ליצור ריליס ידנית (403).

@@ -1,8 +1,8 @@
 # פרסום ריליס אוטומטי: בכל דחיפה ל-main, אם אין עדיין תגית v<VERSION>, נוצרים התגית והריליס עם:
 #   MarcusRedact.mcpb                    תוסף Claude Desktop (לקישור releases/latest/download)
 #   DocRedact-Setup.exe                  מתקין Windows לחברים מחוץ למשרד (exe ארוז + Tesseract + עברית)
-#   DocRedact-<v>-win64.zip              אותה אפליקציה בלי Tesseract, לעדכון מתוך התוכנה בהתקנת exe
-# העדכון מתוך התוכנה (backend/updater.py) קורא את releases/latest: עותק git מושך ב-git, exe מוריד את ה-zip.
+# העדכון מתוך התוכנה (backend/updater.py) קורא את releases/latest: עותק git מושך ב-git, התקנת exe מורידה
+# את DocRedact-Setup.exe ומריצה אותו בשקט. ה-job של Windows בודק התקנה שקטה ועדכון מקצה לקצה.
 # ב-PR שנוגע באריזה נבנה רק המתקין (כ-artifact להורדה ובדיקה), בלי ריליס.
 # אין כאן סודות: המתקין לא כולל .env, מפתחות, נתוני לקוחות או הגדרות משרד.
 name: Release
@@ -15,6 +15,8 @@ on:
       - MarcusRedact.spec
       - installer/**
       - tools/frozen_smoke.py
+      - tools/update_smoke.py
+      - backend/updater.py
       - requirements.txt
       - app.py
       - .github/workflows/release.yml
@@ -76,9 +78,6 @@ jobs:
       - name: Build exe (PyInstaller)
         run: pyinstaller --noconfirm MarcusRedact.spec
 
-      - name: Zip for in-app updates (app only, without Tesseract)
-        run: Compress-Archive -Path dist\DocRedact\* -DestinationPath "dist\DocRedact-$env:APP_VERSION-win64.zip" -CompressionLevel Optimal
-
       - name: Add Tesseract OCR + Hebrew
         run: |
           choco install tesseract -y --no-progress
@@ -104,14 +103,55 @@ jobs:
           }
           & $iscc "/DAppVersion=$env:APP_VERSION" installer\DocRedact.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
-          Get-ChildItem dist\*.exe, dist\*.zip | Format-Table Name, Length
+          # A second, "newer" setup used only to test the in-app update below
+          & $iscc "/DAppVersion=9.9.9" "/O$env:RUNNER_TEMP\upd" installer\DocRedact.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC (update test) failed" }
+          Get-ChildItem dist\*.exe | Format-Table Name, Length
+
+      - name: Test - install silently, as a regular user would
+        run: |
+          $p = Start-Process -FilePath 'dist\DocRedact-Setup.exe' -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru
+          $p.WaitForExit()
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\DocRedact'
+          foreach ($f in 'DocRedact.exe', 'tesseract\tesseract.exe', 'tesseract\tessdata\heb.traineddata', 'docs\runpod-guide.html') {
+            if (-not (Test-Path (Join-Path $app $f))) { throw "Missing after install: $f" }
+          }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F2B7C1E-4E0A-4C47-9B7D-5A1D2C3E4F70}_is1'
+          $v = (Get-ItemProperty $key).DisplayVersion
+          Write-Host "Installed version: $v"
+          if ($v -ne $env:APP_VERSION) { throw "Unexpected installed version $v" }
+          $report = Join-Path $env:RUNNER_TEMP 'installed_smoke.txt'
+          $p = Start-Process -FilePath (Join-Path $app 'DocRedact.exe') `
+                -ArgumentList @('--engine-exec', "`"$PWD\tools\frozen_smoke.py`"", "`"$report`"") -PassThru
+          $p.WaitForExit()
+          Get-Content $report
+          if ($p.ExitCode -ne 0) { throw "Smoke test of the installed app failed" }
+
+      - name: Test - in-app update of the installed app
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\DocRedact'
+          $url = ([Uri](Join-Path $env:RUNNER_TEMP 'upd\DocRedact-Setup.exe')).AbsoluteUri
+          $report = Join-Path $env:RUNNER_TEMP 'update_smoke.txt'
+          $p = Start-Process -FilePath (Join-Path $app 'DocRedact.exe') `
+                -ArgumentList @('--engine-exec', "`"$PWD\tools\update_smoke.py`"", $url, "`"$report`"") -PassThru
+          $p.WaitForExit()
+          Get-Content $report
+          if ($p.ExitCode -ne 0) { throw "Updater failed" }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F2B7C1E-4E0A-4C47-9B7D-5A1D2C3E4F70}_is1'
+          $deadline = (Get-Date).AddMinutes(8)
+          do {
+            Start-Sleep -Seconds 5
+            $v = (Get-ItemProperty $key).DisplayVersion
+          } while ($v -ne '9.9.9' -and (Get-Date) -lt $deadline)
+          Write-Host "Version after update: $v"
+          Get-Process DocRedact -ErrorAction SilentlyContinue | Stop-Process -Force
+          if ($v -ne '9.9.9') { throw "The update did not install the new version" }
+          if (-not (Test-Path (Join-Path $app 'tesseract\tessdata\heb.traineddata'))) { throw "OCR missing after update" }
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: |
-            dist/DocRedact-Setup.exe
-            dist/DocRedact-*-win64.zip
+          path: dist/DocRedact-Setup.exe
           retention-days: 14
 
   release:
@@ -144,6 +184,6 @@ jobs:
             exit 0
           fi
           shopt -s nullglob
-          files=(dist/MarcusRedact.mcpb dist/DocRedact-Setup.exe dist/DocRedact-*-win64.zip)
+          files=(dist/MarcusRedact.mcpb dist/DocRedact-Setup.exe)
           printf 'Attaching: %s\n' "${files[@]}"
           gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest

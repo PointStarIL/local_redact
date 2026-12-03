@@ -42,7 +42,7 @@ datas = [('web', 'web'), ('backend/engine', 'backend/engine'), ('VERSION', '.'),
          ('icon.ico', '.')]
 binaries = []
 hiddenimports = ['numpy', 'PIL', 'PIL.Image', 'PIL.ImageDraw', 'pytesseract',
-                 'cryptography', 'clr'] + engine_imports()
+                 'cryptography', 'clr', 'backend.updater', 'backend.core'] + engine_imports()
 for pkg in ('cv2', 'fitz', 'pymupdf', 'webview'):
     try:
         tmp_ret = collect_all(pkg)
