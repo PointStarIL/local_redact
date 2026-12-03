@@ -130,17 +130,23 @@ def _bat_log_path():
 
 def _wait_bat_lines(exe):
     """תחילת סקריפט העדכון: ממתין שכל עותקי התוכנה ייסגרו.
-    הסקריפט רץ בלי קונסולה (DETACHED_PROCESS), ושם 'timeout' נכשל מיד; לכן ping להשהיה.
+    הסקריפט רץ עם קונסולה מוסתרת (CREATE_NO_WINDOW): בלי קונסולה בכלל (DETACHED_PROCESS)
+    tasklist|find נתקע ו-timeout נכשל. ping משמש להשהיה.
     כל שלב נרשם ל-%TEMP%\\docredact_update.log לאבחון."""
     name = os.path.basename(exe)
     log = _bat_log_path()
     return ("@echo off\r\n"
             "chcp 65001 >nul\r\n"     # נתיבים עם עברית (שם משתמש) בקובץ UTF-8
             f'echo [%date% %time%] update started >"{log}"\r\n'
+            "set /a n=0\r\n"
             ":wait\r\n"
-            f'tasklist /fi "imagename eq {name}" | find /i "{name}" >nul '
+            # עד 3 דקות; אחר כך ממשיכים בכל מקרה (המתקין סוגר בעצמו מה שנשאר פתוח)
+            "set /a n+=1\r\n"
+            "if %n% gtr 180 goto go\r\n"
+            f'tasklist /nh /fi "imagename eq {name}" 2>nul | find /i "{name}" >nul '
             "&& (ping -n 2 127.0.0.1 >nul & goto wait)\r\n"
-            f'echo [%date% %time%] app closed >>"{log}"\r\n')
+            ":go\r\n"
+            f'echo [%date% %time%] app closed (%n%) >>"{log}"\r\n')
 
 
 # ---------- זיהוי סוג ההתקנה ----------
@@ -310,6 +316,14 @@ def update_via_git(log=None):
     return True, f"עודכן בהצלחה לגרסה {CURRENT_VERSION}. הפעל מחדש את התוכנה."
 
 
+def _spawn_bat(bat):
+    """מריץ את סקריפט העדכון בתהליך נפרד עם קונסולה מוסתרת, שממשיך אחרי שהתוכנה נסגרת."""
+    flags = 0x08000000 | 0x00000200   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+    subprocess.Popen(["cmd", "/c", bat], creationflags=flags, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+
+
 def installer_bat(setup_path, exe):
     """סקריפט שממתין לסגירת התוכנה, מריץ את המתקין בשקט (משדרג במקום) ומפעיל מחדש."""
     log = _bat_log_path()
@@ -342,7 +356,7 @@ def update_via_installer(asset_url, log=None, exit_app=True):
     with open(bat, "w", encoding="utf-8") as f:
         f.write(installer_bat(setup, sys.executable))
     say("מפעיל מחדש להשלמת העדכון…")
-    subprocess.Popen(["cmd", "/c", bat], creationflags=0x00000008)  # DETACHED_PROCESS
+    _spawn_bat(bat)
     if exit_app:
         _exit_soon()
     return True, "העדכון יושלם בהפעלה מחדש: התוכנה תיסגר ותיפתח אוטומטית בעוד כדקה."
@@ -394,7 +408,7 @@ def update_via_asset(asset_url, log=None, exit_app=True):
             + f'rmdir /s /q "{staging}" 2>nul\r\n'
         )
     say("מפעיל מחדש להשלמת העדכון…")
-    subprocess.Popen(["cmd", "/c", bat], creationflags=0x00000008)  # DETACHED_PROCESS
+    _spawn_bat(bat)
     if exit_app:
         _exit_soon()
     return True, "העדכון יושלם בהפעלה מחדש (התוכנה תיסגר ותיפתח אוטומטית)."
