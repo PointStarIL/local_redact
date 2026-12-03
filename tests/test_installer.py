@@ -16,7 +16,7 @@ def _load_ocr_common():
 
 
 def test_bundled_tesseract_wins_when_frozen(tmp_path, monkeypatch):
-    app_dir = tmp_path / "MarcusRedact"
+    app_dir = tmp_path / "DocRedact"
     (app_dir / "tesseract").mkdir(parents=True)
     bundled = app_dir / "tesseract" / "tesseract.exe"
     bundled.write_bytes(b"")
@@ -29,7 +29,7 @@ def test_bundled_tesseract_wins_when_frozen(tmp_path, monkeypatch):
     monkeypatch.delenv("TESSERACT_CMD", raising=False)
     monkeypatch.setenv("PATH", str(other))
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(app_dir / "MarcusRedact.exe"))
+    monkeypatch.setattr(sys, "executable", str(app_dir / "DocRedact.exe"))
     assert mod.find_tesseract_exe() == str(bundled)
 
 
@@ -45,12 +45,12 @@ def test_bundled_tesseract_ignored_when_not_frozen(tmp_path, monkeypatch):
 
 
 def test_installer_ships_no_secrets_or_office_config():
-    with open(os.path.join(ROOT, "installer", "MarcusRedact.iss"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "installer", "DocRedact.iss"), encoding="utf-8-sig") as f:
         iss = f.read()
     sources = [ln for ln in iss.splitlines() if ln.strip().startswith("Source:")]
     assert sources, "no [Files] entries"
     for ln in sources:
-        assert "dist\\MarcusRedact\\" in ln, ln
+        assert "dist\\DocRedact\\" in ln or '"runpod-guide.html"' in ln, ln
         low = ln.lower()
         for bad in (".env", "appdata", "config.json", ".key", "clients", "jobs"):
             assert bad not in low, ln
@@ -72,3 +72,16 @@ def test_spec_collects_engine_imports():
     # סקריפטים אחים (מצורפים כקבצים) לא נכנסים כ-hiddenimports
     for local in ("_common", "sanitize", "map_boxes", "llm_config"):
         assert local not in mods, local
+
+
+def test_installer_names_and_runpod_guide():
+    with open(os.path.join(ROOT, "installer", "DocRedact.iss"), encoding="utf-8-sig") as f:
+        iss = f.read()
+    assert "AppName=DocRedact" in iss and "OutputBaseFilename=DocRedact-Setup" in iss
+    assert "MarcusRedact" not in iss.replace("MarcusRedact.spec", "").replace("%APPDATA%\\MarcusRedact", "")
+    assert '{userdesktop}\\השחרת מסמכים"' in iss
+    assert '{userdesktop}\\איך פותחים חשבון RunPod"; Filename: "{app}\\docs\\runpod-guide.html"' in iss
+    with open(os.path.join(ROOT, "installer", "runpod-guide.html"), encoding="utf-8") as f:
+        guide = f.read()
+    assert 'dir="rtl"' in guide and "<script" not in guide  # עמוד מקומי, בלי טעינה מהרשת
+    assert "api.runpod.ai/v2/" in guide

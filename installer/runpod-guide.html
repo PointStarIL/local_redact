@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>חשבון RunPod להשחרת מסמכים</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --card: #ffffff; --ink: #1b2440; --muted: #5b6480;
+    --accent: #1f3a8a; --line: #dde2ee; --warn-bg: #fff6e0; --warn-ink: #6b4a00;
+    --code-bg: #eef1f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11151f; --card: #1a2030; --ink: #e7ebf5; --muted: #a3acc4;
+      --accent: #8fb0ff; --line: #2c3550; --warn-bg: #3a2f12; --warn-ink: #ffd98a;
+      --code-bg: #232b40;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 1rem/1.7 "Segoe UI", Arial, sans-serif; }
+  main { max-width: 52rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { font-size: 1.7rem; margin: 0 0 .25rem; }
+  .lead { color: var(--muted); margin: 0 0 1.5rem; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: .75rem;
+            padding: 1.25rem 1.5rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.2rem; margin: 0 0 .5rem; color: var(--accent); }
+  ol, ul { margin: .25rem 0; padding-inline-start: 1.4rem; }
+  li { margin: .3rem 0; }
+  b.ui { background: var(--code-bg); padding: 0 .35rem; border-radius: .3rem; font-weight: 600; }
+  code { direction: ltr; unicode-bidi: embed; background: var(--code-bg); padding: .05rem .35rem;
+         border-radius: .3rem; font-family: Consolas, monospace; font-size: .92em; }
+  pre { direction: ltr; text-align: left; background: var(--code-bg); padding: .75rem 1rem;
+        border-radius: .5rem; overflow-x: auto; font-family: Consolas, monospace; font-size: .9rem; }
+  a { color: var(--accent); }
+  .warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: .5rem; padding: .75rem 1rem; margin: .75rem 0 0; }
+  .note { color: var(--muted); font-size: .93rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>פתיחת חשבון RunPod</h1>
+  <p class="lead">RunPod הוא שירות ענן בתשלום שמריץ את מודל השפה שמזהה פרטים מזהים במסמכים.
+    בלי חשבון כזה התוכנה עובדת, אבל מזהה רק לפי כללים קבועים ולפי כרטיס הלקוח, והזיהוי חלש יותר.</p>
+
+  <section>
+    <h2>מה יוצא מהמחשב</h2>
+    <p>רק טקסט. לפני השליחה הוא עובר חיטוי במחשב: מספרי זהות, טלפונים, דוא"ל, חשבונות ושמות שהזנתם
+      מוחלפים בתגיות. תמונות וקובצי PDF לא נשלחים, וההשחרה עצמה נעשית תמיד במחשב שלכם.
+      שמות שלא הזנתם (למשל של בן משפחה) כן יוצאים כטקסט.</p>
+  </section>
+
+  <section>
+    <h2>1. הרשמה וטעינת קרדיט</h2>
+    <ol>
+      <li>נכנסים ל-<a href="https://console.runpod.io/signup">console.runpod.io/signup</a> ונרשמים. מאשרים את המייל שמגיע.
+        מומלץ להפעיל אימות דו-שלבי.</li>
+      <li>בדף החיוב <a href="https://console.runpod.io/user/billing">console.runpod.io/user/billing</a> מוסיפים אמצעי תשלום
+        וטוענים קרדיט. השירות עובד בתשלום מראש, וכשהקרדיט נגמר הוא נעצר.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>2. יצירת מפתח API</h2>
+    <ol>
+      <li>נכנסים ל-<a href="https://console.runpod.io/user/credentials">console.runpod.io/user/credentials</a>, ללשונית
+        <b class="ui">API Keys</b>, ולוחצים <b class="ui">Create API Key</b>.</li>
+      <li>נותנים שם (למשל <code>DocRedact</code>). בהרשאות בוחרים <b class="ui">Restricted</b>, ונותנים הרשאה רק ל-Serverless endpoints.</li>
+      <li>לוחצים <b class="ui">Create</b> ומעתיקים את המפתח מיד. RunPod לא מציג אותו שוב.</li>
+    </ol>
+    <p class="warn">המפתח הוא כמו סיסמה לחשבון בתשלום. לא שולחים אותו במייל או בצ'אט, ושומרים אותו רק בתוכנה.</p>
+  </section>
+
+  <section>
+    <h2>3. יצירת שרת המודל (Endpoint)</h2>
+    <ol>
+      <li>פותחים את <a href="https://console.runpod.io/hub/listing/runpod-workers/worker-vllm">vLLM ב-RunPod Hub</a> ולוחצים
+        <b class="ui">Deploy</b> (בגרסה האחרונה).</li>
+      <li>בשדה <b class="ui">Model</b> כותבים:
+        <pre>dicta-il/DictaLM-3.0-24B-Thinking-FP8</pre>
+        זה מודל של דיקטה שאומן על עברית.</li>
+      <li>לוחצים <b class="ui">Advanced</b> ומגדירים <b class="ui">Max Model Length</b> ל-<code>32768</code>.</li>
+      <li>כרטיס מסך: בוחרים כרטיס עם 48GB זיכרון, למשל A40. אם אפשר לבחור אזור, עדיף מרכז נתונים באירופה.</li>
+      <li>עובדים: <b class="ui">Active Workers</b> = <code>0</code> (כך אין חיוב כשלא משחירים), ו-<b class="ui">Max Workers</b> = <code>1</code>.</li>
+      <li>לוחצים <b class="ui">Next</b> ואז <b class="ui">Create Endpoint</b>. ההקמה לוקחת כמה דקות.</li>
+      <li>אחרי שנוצר, מוסיפים משתני סביבה: בדף ה-Endpoint ‏<b class="ui">Manage</b> ← <b class="ui">Edit Endpoint</b> ←
+        <b class="ui">Public Environment Variables</b>, ושומרים ב-<b class="ui">Save Endpoint</b>:
+        <pre>REASONING_PARSER=deepseek_r1
+GPU_MEMORY_UTILIZATION=0.90
+MAX_NUM_SEQS=8</pre></li>
+      <li>בדף ה-Endpoint מעתיקים את ה-<b class="ui">Endpoint ID</b> (מחרוזת קצרה של אותיות ומספרים).</li>
+    </ol>
+    <p class="note">חיוב: רק בזמן שהשרת עובד, לפי שנייה. ההפעלה הראשונה אחרי הפסקה לוקחת כמה דקות, וכל עמוד לוקח בערך חצי דקה עד שתי דקות.
+      המחירים משתנים, ורואים אותם במסך בחירת הכרטיס.</p>
+  </section>
+
+  <section>
+    <h2>4. חיבור לתוכנה</h2>
+    <ol>
+      <li>פותחים את <b>השחרת מסמכים</b>, לוחצים על <b class="ui">הגדרות</b> (גלגל השיניים), לשונית <b class="ui">זיהוי פרטים</b>.</li>
+      <li>בוחרים <b class="ui">שרת מרוחק</b> וממלאים:
+        <ul>
+          <li><b class="ui">כתובת השרת</b>: <code>https://api.runpod.ai/v2/&lt;ENDPOINT_ID&gt;/openai/v1</code>, כשבמקום
+            <code>&lt;ENDPOINT_ID&gt;</code> מדביקים את ה-Endpoint ID.</li>
+          <li><b class="ui">מודל</b>: <code>dicta-il/DictaLM-3.0-24B-Thinking-FP8</code></li>
+          <li><b class="ui">מפתח API</b>: המפתח משלב 2.</li>
+        </ul></li>
+      <li>לוחצים <b class="ui">בדוק חיבור</b>. בפעם הראשונה זה יכול לקחת כמה דקות, עד שהשרת עולה.</li>
+    </ol>
+  </section>
+
+  <p class="note">ההוראות לפי התיעוד של RunPod (<a href="https://docs.runpod.io/serverless/vllm/get-started">docs.runpod.io</a>).
+    אם שם של כפתור השתנה אצלם, השלבים נשארים אותו דבר.</p>
+</main>
+</body>
+</html>

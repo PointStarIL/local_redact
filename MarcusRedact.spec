@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PyInstaller: pyinstaller --noconfirm MarcusRedact.spec  ->  dist/MarcusRedact/
-# Built automatically on Windows by .github/workflows/release.yml (installer for friends).
+# PyInstaller: pyinstaller --noconfirm MarcusRedact.spec  ->  dist/DocRedact/
+# Built automatically on Windows by .github/workflows/release.yml (DocRedact installer for friends).
 import ast
 import os
 import sys
@@ -71,7 +71,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='MarcusRedact',
+    name='DocRedact',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -91,5 +91,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name='MarcusRedact',
+    name='DocRedact',
 )

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Smoke test for the packaged exe (CI only, see .github/workflows/release.yml).
 
-    MarcusRedact.exe --engine-exec tools/frozen_smoke.py <report.txt>
+    DocRedact.exe --engine-exec tools/frozen_smoke.py <report.txt>
 
 Runs inside the frozen interpreter, exactly like the engine scripts do: checks that
 every library the engine needs is bundled and that Tesseract (with Hebrew) works.

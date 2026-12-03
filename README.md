@@ -164,31 +164,33 @@ MISTRAL_API_KEY=sk-...
   .venv\Scripts\python.exe app.py
   ```
 
-## קובץ התקנה אחד (למשתמשים מחוץ למשרד)
-בכל ריליס מצורף `MarcusRedact-Setup.exe`: מתקין Windows רגיל (x64), שלא דורש Python, Git או הרשאת מנהל.
+## קובץ התקנה אחד (למשתמשים מחוץ למשרד): DocRedact
+בגרסה לחברים השם הוא **DocRedact** ולא MarcusRedact. בכל ריליס מצורף `DocRedact-Setup.exe`: מתקין Windows רגיל (x64), שלא דורש Python, Git או הרשאת מנהל.
 הקישור הקבוע לגרסה האחרונה:
-`https://github.com/PointStarIL/local_redact/releases/latest/download/MarcusRedact-Setup.exe`
+`https://github.com/PointStarIL/local_redact/releases/latest/download/DocRedact-Setup.exe`
 
-- **מה נכנס:** האפליקציה ארוזה (PyInstaller), Tesseract OCR עם עברית, קיצור דרך בשולחן העבודה ובתפריט התחל.
-  ההתקנה ל-`%LOCALAPPDATA%\Programs\MarcusRedact`, למשתמש הנוכחי בלבד.
+- **מה נכנס:** האפליקציה ארוזה (PyInstaller, `DocRedact.exe`), Tesseract OCR עם עברית, ושני קיצורי דרך בשולחן
+  העבודה ובתפריט התחל: **"השחרת מסמכים"** (התוכנה) ו**"איך פותחים חשבון RunPod"** (מדריך מקומי בעברית,
+  `installer/runpod-guide.html`: הרשמה, מפתח API, הקמת Endpoint עם DictaLM וחיבור בהגדרות).
+  ההתקנה ל-`%LOCALAPPDATA%\Programs\DocRedact`, למשתמש הנוכחי בלבד.
 - **מה לא נכנס:** שום סוד או הגדרה: אין `.env`, אין מפתחות API (RunPod, Mistral), אין כרטיסי לקוח, אין
   מסד משרדי ואין תיקייה משותפת. כל משתמש מזין את המפתחות שלו בהגדרות (⚙️), והם נשמרים אצלו ב-
   `%APPDATA%\MarcusRedact\.env`. בלי שרת זיהוי, הזיהוי נעשה בכללים (regex) ומכרטיס הלקוח.
 - **אזהרת Windows:** הקובץ לא חתום דיגיטלית, ולכן בפעם הראשונה מופיע "Windows protected your PC":
   More info ← Run anyway.
 - **עדכונים:** האפליקציה בודקת את `releases/latest` (הריפו ציבורי, בלי טוקן) ומציעה "עדכן". העדכון מוריד את
-  `MarcusRedact-<גרסה>-win64.zip` מהריליס ומחליף את הקבצים אחרי סגירת התוכנה. Tesseract לא מוחלף.
+  `DocRedact-<גרסה>-win64.zip` מהריליס ומחליף את הקבצים אחרי סגירת התוכנה. Tesseract לא מוחלף.
 - **הסרה:** הגדרות Windows ← אפליקציות. נתוני המשתמש ב-`%APPDATA%\MarcusRedact` נשארים בכוונה.
 
 הבנייה אוטומטית: `.github/workflows/release.yml` בונה על Windows את ה-exe (`MarcusRedact.spec`), מוסיף את
 Tesseract ו-`heb.traineddata`, מריץ בדיקת עשן (`tools/frozen_smoke.py`: ספריות, קבצי מנוע ו-OCR בעברית על
-תמונה מחוללת) ובונה את המתקין ב-Inno Setup (`installer/MarcusRedact.iss`). PR שנוגע באריזה בונה את המתקין
+תמונה מחוללת) ובונה את המתקין ב-Inno Setup (`installer/DocRedact.iss`). PR שנוגע באריזה בונה את המתקין
 כ-artifact לבדיקה. בנייה ידנית במחשב Windows:
 ```
 pip install -r requirements.txt pyinstaller
 pyinstaller --noconfirm MarcusRedact.spec
-rem להעתיק את C:\Program Files\Tesseract-OCR ל-dist\MarcusRedact\tesseract, ואז:
-"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.0.19 installer\MarcusRedact.iss
+rem להעתיק את C:\Program Files\Tesseract-OCR ל-dist\DocRedact\tesseract, ואז:
+"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.0.19 installer\DocRedact.iss
 ```
 > ה-exe מריץ סקריפטי מנוע דרך `--engine-exec` (ראה `app.py`), כך שאין צורך ב-Python חיצוני. ה-spec אוסף
 > את הייבואים של סקריפטי המנוע, כי PyInstaller לא רואה אותם (הם קבצי נתונים).
@@ -219,7 +221,7 @@ rem להעתיק את C:\Program Files\Tesseract-OCR ל-dist\MarcusRedact\tesser
 ואם עדיין אין תגית `v<VERSION>` הוא יוצר אותה ואת הריליס (עם הערות שנוצרות מה-PRs).
 כלומר מספיק להעלות את VERSION ב-PR ולמזג. אפשר גם להריץ אותו ידנית מלשונית Actions.
 
-המתקין (`MarcusRedact-Setup.exe`) וה-zip לעדכון גרסת ה-exe נבנים ומצורפים לריליס אוטומטית (ראו "קובץ התקנה אחד").
+המתקין (`DocRedact-Setup.exe`) וה-zip לעדכון גרסת ה-exe נבנים ומצורפים לריליס אוטומטית (ראו "קובץ התקנה אחד").
 מספר הגרסה מושווה מספרית (`1.10.0 > 1.9.0`), ותחיליות `v` נסבלות.
 
 ## מבנה

@@ -22,7 +22,7 @@ mcpb/                     תוסף Claude Desktop: manifest.json, server/index.j
 plugins/marcus-redact/    הפלאגאין: plugin.json, .mcp.json, mcp/launch.cmd, skills/
 .claude-plugin/marketplace.json   המרקטפלייס (מצביע ל-./plugins/marcus-redact)
 install.py, install.bat, setup-new-pc.*, set_secrets.bat   התקנה (עותק git, במשרד)
-MarcusRedact.spec, installer/MarcusRedact.iss, tools/frozen_smoke.py   מתקין exe לחברים (נבנה ב-CI)
+MarcusRedact.spec, installer/DocRedact.iss, tools/frozen_smoke.py   מתקין exe לחברים (נבנה ב-CI)
 tests/                    pytest
 ```
 
@@ -38,8 +38,8 @@ tests/                    pytest
 
 ## ריליס
 `.github/workflows/release.yml` רץ בכל דחיפה ל-main: אם אין תגית `v<VERSION>` הוא יוצר תגית וריליס
-עם הערות אוטומטיות, ומצרף את `MarcusRedact.mcpb` שנבנה מ-`mcpb/build.py`, ואת `MarcusRedact-Setup.exe`
-ו-`MarcusRedact-<v>-win64.zip` שנבנים ב-job של Windows (PyInstaller + Tesseract + Inno Setup + בדיקת עשן).
+עם הערות אוטומטיות, ומצרף את `MarcusRedact.mcpb` שנבנה מ-`mcpb/build.py`, ואת `DocRedact-Setup.exe`
+ו-`DocRedact-<v>-win64.zip` שנבנים ב-job של Windows (PyInstaller + Tesseract + Inno Setup + בדיקת עשן).
 אם בניית Windows נכשלת הריליס יוצא בלי המתקין. ספרייה חדשה שסקריפט מנוע מייבא נאספת אוטומטית
 ב-`MarcusRedact.spec` (`engine_imports`); ספרייה חדשה ב-`backend/` נאספת מהניתוח הרגיל. כלומר: מעלים VERSION ב-PR,
 ממזגים, וזהו. סשן ענן של Claude לא יכול ליצור ריליס ידנית (403).

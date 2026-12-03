@@ -13,15 +13,17 @@ description: התקנה של MarcusRedact במחשב חדש (setup-new-pc.bat), 
    ומריץ את `install.py`.
 3. אפשרויות: `-InstallDir D:\MarcusRedact`, `-SkipPrereqs`. בטוח להריץ שוב.
 
-## חברים / משתמשים מחוץ למשרד: `MarcusRedact-Setup.exe`
+## חברים / משתמשים מחוץ למשרד: `DocRedact-Setup.exe`
+בגרסה לחברים השם הוא DocRedact (לא MarcusRedact). קיצורי הדרך: "השחרת מסמכים" ו"איך פותחים חשבון RunPod"
+(מדריך מקומי, `{app}\docs\runpod-guide.html`, מקור ב-`installer/runpod-guide.html`).
 מתקין אחד, בלי Python, Git או הרשאת מנהל. קישור קבוע לגרסה האחרונה:
-`https://github.com/PointStarIL/local_redact/releases/latest/download/MarcusRedact-Setup.exe`
+`https://github.com/PointStarIL/local_redact/releases/latest/download/DocRedact-Setup.exe`
 - לחיצה כפולה. "Windows protected your PC" ← More info ← Run anyway (הקובץ לא חתום).
-- מותקן ל-`%LOCALAPPDATA%\Programs\MarcusRedact` עם Tesseract + עברית בתוך `tesseract\`.
+- מותקן ל-`%LOCALAPPDATA%\Programs\DocRedact` עם Tesseract + עברית בתוך `tesseract\`.
 - לא כולל סודות או הגדרות משרד. המשתמש מזין מפתחות משלו בהגדרות (⚙️); בלי שרת זיהוי הזיהוי בכללים ומהכרטיס.
-- עדכון מתוך האפליקציה: מוריד `MarcusRedact-<v>-win64.zip` מהריליס ומחליף קבצים אחרי סגירה.
-- נבנה אוטומטית בריליס (`release.yml`: `MarcusRedact.spec` + `installer/MarcusRedact.iss` + בדיקת עשן).
-  אם בריליס חסר `MarcusRedact-Setup.exe`, בניית Windows נכשלה: לבדוק בלשונית Actions.
+- עדכון מתוך האפליקציה: מוריד `DocRedact-<v>-win64.zip` מהריליס ומחליף קבצים אחרי סגירה.
+- נבנה אוטומטית בריליס (`release.yml`: `MarcusRedact.spec` + `installer/DocRedact.iss` + בדיקת עשן).
+  אם בריליס חסר `DocRedact-Setup.exe`, בניית Windows נכשלה: לבדוק בלשונית Actions.
 
 ## מחשב שכבר יש בו את התיקייה: `install.bat`
 מאתר Python 3.10 עד 3.13, יוצר `.venv`, מתקין `requirements.txt`, בודק Tesseract ו-`heb.traineddata`,
@@ -49,7 +51,7 @@ description: התקנה של MarcusRedact במחשב חדש (setup-new-pc.bat), 
 - האפליקציה בודקת `releases/latest` ב-GitHub (ניתן לכיבוי בהגדרות ← עדכונים) ומציגה באנר "עדכן".
 - בעותק git: `git fetch` + `git pull --ff-only`, ואם `requirements.txt` השתנה גם התקנת ספריות.
   **מסרב לעדכן אם יש שינויים מקומיים**; במקרה כזה לא למחוק אותם בלי לשאול את המשתמש.
-- ב-exe ארוז (`MarcusRedact-Setup.exe`): הורדת `MarcusRedact-<v>-win64.zip` מהריליס והחלפה אחרי סגירה.
+- ב-exe ארוז (`DocRedact-Setup.exe`): הורדת `DocRedact-<v>-win64.zip` מהריליס והחלפה אחרי סגירה.
 - ידנית: בתיקיית ההתקנה `git pull`, ואז `install.bat --skip-config` אם נוספו ספריות.
 
 ## חיבור Claude לכרטיסי הלקוח

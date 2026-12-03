@@ -1,7 +1,7 @@
 # פרסום ריליס אוטומטי: בכל דחיפה ל-main, אם אין עדיין תגית v<VERSION>, נוצרים התגית והריליס עם:
 #   MarcusRedact.mcpb                    תוסף Claude Desktop (לקישור releases/latest/download)
-#   MarcusRedact-Setup.exe               מתקין Windows לחברים מחוץ למשרד (exe ארוז + Tesseract + עברית)
-#   MarcusRedact-<v>-win64.zip           אותה אפליקציה בלי Tesseract, לעדכון מתוך התוכנה בהתקנת exe
+#   DocRedact-Setup.exe                  מתקין Windows לחברים מחוץ למשרד (exe ארוז + Tesseract + עברית)
+#   DocRedact-<v>-win64.zip              אותה אפליקציה בלי Tesseract, לעדכון מתוך התוכנה בהתקנת exe
 # העדכון מתוך התוכנה (backend/updater.py) קורא את releases/latest: עותק git מושך ב-git, exe מוריד את ה-zip.
 # ב-PR שנוגע באריזה נבנה רק המתקין (כ-artifact להורדה ובדיקה), בלי ריליס.
 # אין כאן סודות: המתקין לא כולל .env, מפתחות, נתוני לקוחות או הגדרות משרד.
@@ -77,20 +77,20 @@ jobs:
         run: pyinstaller --noconfirm MarcusRedact.spec
 
       - name: Zip for in-app updates (app only, without Tesseract)
-        run: Compress-Archive -Path dist\MarcusRedact\* -DestinationPath "dist\MarcusRedact-$env:APP_VERSION-win64.zip" -CompressionLevel Optimal
+        run: Compress-Archive -Path dist\DocRedact\* -DestinationPath "dist\DocRedact-$env:APP_VERSION-win64.zip" -CompressionLevel Optimal
 
       - name: Add Tesseract OCR + Hebrew
         run: |
           choco install tesseract -y --no-progress
           $src = 'C:\Program Files\Tesseract-OCR'
           if (-not (Test-Path "$src\tesseract.exe")) { throw "Tesseract was not installed" }
-          Copy-Item $src "dist\MarcusRedact\tesseract" -Recurse
-          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/tesseract-ocr/tessdata/raw/main/heb.traineddata' -OutFile 'dist\MarcusRedact\tesseract\tessdata\heb.traineddata'
+          Copy-Item $src "dist\DocRedact\tesseract" -Recurse
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/tesseract-ocr/tessdata/raw/main/heb.traineddata' -OutFile 'dist\DocRedact\tesseract\tessdata\heb.traineddata'
 
       - name: Smoke test the packaged exe
         run: |
           $report = Join-Path $env:RUNNER_TEMP 'frozen_smoke.txt'
-          $p = Start-Process -FilePath 'dist\MarcusRedact\MarcusRedact.exe' `
+          $p = Start-Process -FilePath 'dist\DocRedact\DocRedact.exe' `
                 -ArgumentList @('--engine-exec', "`"$PWD\tools\frozen_smoke.py`"", "`"$report`"") `
                 -Wait -PassThru -NoNewWindow
           if (Test-Path $report) { Get-Content $report } else { Write-Host 'No report written' }
@@ -102,7 +102,7 @@ jobs:
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
           }
-          & $iscc "/DAppVersion=$env:APP_VERSION" installer\MarcusRedact.iss
+          & $iscc "/DAppVersion=$env:APP_VERSION" installer\DocRedact.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
           Get-ChildItem dist\*.exe, dist\*.zip | Format-Table Name, Length
 
@@ -110,8 +110,8 @@ jobs:
         with:
           name: windows-installer
           path: |
-            dist/MarcusRedact-Setup.exe
-            dist/MarcusRedact-*-win64.zip
+            dist/DocRedact-Setup.exe
+            dist/DocRedact-*-win64.zip
           retention-days: 14
 
   release:
@@ -144,6 +144,6 @@ jobs:
             exit 0
           fi
           shopt -s nullglob
-          files=(dist/MarcusRedact.mcpb dist/MarcusRedact-Setup.exe dist/MarcusRedact-*-win64.zip)
+          files=(dist/MarcusRedact.mcpb dist/DocRedact-Setup.exe dist/DocRedact-*-win64.zip)
           printf 'Attaching: %s\n' "${files[@]}"
           gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest
