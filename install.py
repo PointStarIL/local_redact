@@ -360,7 +360,7 @@ HOSTNAME_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$")
 
 
 def normalize_base_url(raw, default_port=1234):
-    """הופך '192.168.10.216' / 'host:1234' / URL מלא לכתובת בסיס תקנית שמסתיימת ב-/v1.
+    """הופך '10.0.0.5' / 'host:1234' / URL מלא לכתובת בסיס תקנית שמסתיימת ב-/v1.
 
     פורט 1234 (ברירת המחדל של LM Studio) מתווסף רק כשהמשתמש לא ציין סכימה —
     כלומר כשהקליד IP בלבד. 'https://host/v1' נשאר על הפורט התקני של https.
@@ -423,7 +423,7 @@ def configure_gemma(cfg):
                   default=current_url)
         candidate = normalize_base_url(raw)
         if not candidate:
-            fail("Invalid address. Example: 192.168.10.216")
+            fail("Invalid address. Example: 10.0.0.5")
             continue
         base_url = candidate
         print(f"  Checking connection to {base_url}/models ...")

@@ -1360,7 +1360,7 @@ function renderSettings(w) {
       card.append(h("div", { class: "banner warn" }, h("div", { class: "body", style: "font-size:13.5px" }, h("b", null, "במצב זה הטקסט יוצא מהמחשב. "), "לפני השליחה הוא עובר חיטוי מקומי: מספרי זהות, טלפונים, דוא״ל, חשבונות ושמות מהכרטיס מוחלפים בתגיות. לא נשלחות תמונות או PDF. ההשחרה עצמה נעשית תמיד במחשב.")),
         h("div", { class: "form" }, inp("כתובת השרת (https בלבד)", "remote_base_url", { wide: true, ph: "https://api.runpod.ai/v2/<ENDPOINT_ID>/openai/v1" }), inp("מודל", "remote_model"), inp("מפתח API", "REMOTE_LLM_API_KEY", { secret: true, type: "password", ph: "לא הוגדר" })));
     } else {
-      card.append(h("div", { class: "form" }, inp("כתובת שרת Gemma ברשת", "gemma_base_url", { wide: true, ph: "http://192.168.10.216:1234/v1" }), inp("מודל", "gemma_model"), inp("טוקן (LMSTUDIO_API_KEY)", "token", { type: "password", ph: "ריק = מהסביבה" })));
+      card.append(h("div", { class: "form" }, inp("כתובת שרת Gemma ברשת", "gemma_base_url", { wide: true }), inp("מודל", "gemma_model"), inp("טוקן (LMSTUDIO_API_KEY)", "token", { type: "password", ph: "ריק = מהסביבה" })));
     }
     card.append(h("div", { class: "settings-actions" }, h("button", { class: "btn outline sm", onclick: async () => {
       setMsg("test", "בודק…");

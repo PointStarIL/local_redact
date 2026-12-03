@@ -38,7 +38,7 @@ JOBS_DIR = os.path.join(APPDATA, "jobs")
 DOC_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 
 DEFAULT_CONFIG = {
-    "gemma_base_url": "http://192.168.10.216:1234/v1",
+    "gemma_base_url": "",   # שרת LM Studio ברשת (אופציונלי). ריק = זיהוי בכללים ומכרטיס הלקוח בלבד
     "gemma_model": "google/gemma-4-e4b",
     "lang": "heb+eng",
     "token": "",  # ריק => המנוע נופל למשתנה סביבה / ~/.lmstudio.env
@@ -253,6 +253,14 @@ def _python_prefix():
     return [sys.executable]
 
 
+def engine_choice(cfg):
+    """מנוע הזיהוי: 'both' (מודל + כללים) כשיש שרת מוגדר, אחרת 'regex' בלבד,
+    כדי לא לחכות לשרת מקומי שלא קיים."""
+    if is_remote(cfg) or (cfg.get("gemma_base_url") or "").strip():
+        return "both"
+    return "regex"
+
+
 def is_remote(cfg):
     return (cfg.get("detect_mode") or "local") == "remote"
 
@@ -280,7 +288,7 @@ def _engine_env(cfg):
         env["LMSTUDIO_API_KEY"] = read_env_file().get("REMOTE_LLM_API_KEY", "")
     else:
         env["REDACT_REMOTE"] = "0"
-        env["GEMMA_BASE_URL"] = cfg.get("gemma_base_url") or DEFAULT_CONFIG["gemma_base_url"]
+        env["GEMMA_BASE_URL"] = (cfg.get("gemma_base_url") or "").strip()
         env["GEMMA_MODEL"] = cfg.get("gemma_model") or DEFAULT_CONFIG["gemma_model"]
         if cfg.get("token"):
             env["LMSTUDIO_API_KEY"] = cfg["token"]
@@ -472,8 +480,9 @@ def run_pipeline(job, paths, cfg, names_text="", allowlist_text="", client_paylo
             allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
             client_file = _write_client(job, client_payload)
 
-            job.set_stage("detect", "זיהוי ישויות בשרת מרוחק" if is_remote(cfg) else "זיהוי ישויות מול Gemma")
-            cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
+            job.set_stage("detect", "זיהוי ישויות בשרת מרוחק" if is_remote(cfg) else
+                          ("זיהוי ישויות מול Gemma" if engine_choice(cfg) == "both" else "זיהוי ישויות"))
+            cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", engine_choice(cfg)]
             if names_file:
                 cmd += ["--names", names_file]
             if allow_file:
@@ -513,8 +522,8 @@ def refine(job, cfg, names_text="", allowlist_text="", client_payload=None, labe
             allow_file = _write_terms(job, "allowlist.txt", allowlist_text)
             client_file = _write_client(job, client_payload)
             job.set_stage("detect", label or ("עדכון זיהוי בשרת מרוחק" if is_remote(cfg)
-                                              else "עדכון זיהוי מול Gemma"))
-            cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", "both"]
+                                              else "עדכון זיהוי"))
+            cmd = _python_prefix() + [REDACT_MAIN, job.out, "--engine", engine_choice(cfg)]
             if names_file:
                 cmd += ["--names", names_file]
             if allow_file:
