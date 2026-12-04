@@ -198,7 +198,8 @@ def test_server_routes(env, monkeypatch):
     local.save(CARD)
     c = server.app.test_client()
     assert c.get("/api/shared").get_json()["mode"] == "local"
-    assert c.post("/api/shared/probe", json={"path": share}).get_json() == {"ok": True, "exists": False}
+    assert c.post("/api/shared/probe", json={"path": share}).get_json() == {
+        "ok": True, "exists": False, "path": share}
     r = c.post("/api/shared/connect", json={"path": share, "passphrase": "x"})
     assert r.status_code == 400 and "8" in r.get_json()["error"]
     r = c.post("/api/shared/connect", json={"path": share, "passphrase": PASS}).get_json()
@@ -222,3 +223,28 @@ def test_unpushed_cache_is_recovered_after_restart(env):
     a2 = sh.get_store(pc1)                                 # הפעלה מחדש
     assert a2.status()["pending"] == 0
     assert _open(pc2, share).get(cid) is not None
+
+
+def test_join_by_picking_the_db_folder_itself(env):
+    """מי שמצטרף בוחר לרוב את MarcusRedact-clients עצמה. זה מסד קיים, לא מסד חדש בתוכו."""
+    share, (pc1, pc2) = env
+    _open(pc1, share).save(CARD)
+    inner = os.path.join(share, sh.SUBDIR)
+    assert sh.resolve_root(inner) == share
+    assert sh.resolve_root(inner + os.sep) == share
+    assert sh.resolve_root(share) == share
+    res = sh.connect(pc2, inner, PASS)
+    assert res["created"] is False
+    assert not os.path.exists(os.path.join(inner, sh.SUBDIR))
+    assert sh.load_config(pc2)["path"] == share
+    assert sh.open_store(pc2).list()[0]["full_name"] == "אלון שקד"
+
+
+def test_probe_resolves_db_folder(env, monkeypatch):
+    share, (pc1, _pc2) = env
+    from backend import core, server
+    monkeypatch.setattr(core, "APPDATA", pc1)
+    sh.connect(pc1, share, PASS)
+    c = server.app.test_client()
+    r = c.post("/api/shared/probe", json={"path": os.path.join(share, sh.SUBDIR)}).get_json()
+    assert r == {"ok": True, "exists": True, "path": share}

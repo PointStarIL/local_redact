@@ -303,12 +303,52 @@ def _engine_env(cfg):
     return env
 
 
+# --- בדיקת מצב RunPod בלי להעיר את השרת ---
+_RUNPOD_ID_RE = re.compile(r"^https://api\.runpod\.ai/v2/([A-Za-z0-9]+)(/|$)", re.I)
+
+
+def runpod_endpoint_id(url):
+    m = _RUNPOD_ID_RE.match((url or "").strip())
+    return m.group(1) if m else None
+
+
+def remote_health(cfg, timeout=10):
+    """GET https://api.runpod.ai/v2/<id>/health: מונה workers ועבודות בתור.
+
+    בניגוד ל-/openai/v1/models (שעובר דרך התור ומעיר worker בתשלום), /health נענה
+    משכבת הניהול של RunPod ולא מפעיל שום worker. מחזיר None אם הכתובת אינה של RunPod
+    (אז אין מה לחסוך ועושים את הבדיקה המלאה)."""
+    eid = runpod_endpoint_id(cfg.get("remote_base_url"))
+    if not eid:
+        return None
+    import urllib.request
+    url = f"https://api.runpod.ai/v2/{eid}/health"
+    req = urllib.request.Request(url, headers={
+        "Authorization": "Bearer " + read_env_file().get("REMOTE_LLM_API_KEY", "")})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception as e:  # noqa: BLE001
+        return False, {"url": url, "light": True, "error": str(e)}
+    w = data.get("workers") or {}
+    awake = sum(int(w.get(k) or 0) for k in ("idle", "ready", "running")) > 0
+    return True, {"url": url, "light": True, "awake": awake, "workers": w,
+                  "jobs": data.get("jobs") or {}}
+
+
 # --- preflight ל-Gemma ---
-def preflight(cfg):
-    """מריץ preflight_gemma.py ומחזיר (ok, info)."""
+def preflight(cfg, light=False):
+    """מריץ preflight_gemma.py ומחזיר (ok, info).
+
+    light=True (פתיחת האפליקציה, שמירת הגדרות): בשרת RunPod בודקים רק /health, כדי
+    שפתיחת האפליקציה לא תעיר שרת בתשלום. הבדיקה המלאה נשארת ל"בדוק חיבור" ולתג החיבור."""
     prob = remote_problem(cfg)
     if prob:
         return False, {"error": prob}
+    if light and is_remote(cfg):
+        res = remote_health(cfg)
+        if res is not None:
+            return res
     env = _engine_env(cfg)
     try:
         p = subprocess.run(_python_prefix() + [PREFLIGHT_MAIN], env=env, cwd=REDACT_DIR,
