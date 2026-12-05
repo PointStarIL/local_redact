@@ -13,6 +13,7 @@ updater.py — בדיקת ריליס חדש ב-GitHub ועדכון האפליק�
 %APPDATA%\\MarcusRedact\\.env תחת GITHUB_TOKEN.
 """
 
+import ntpath
 import os
 import re
 import sys
@@ -133,18 +134,24 @@ def _wait_bat_lines(exe):
     הסקריפט רץ עם קונסולה מוסתרת (CREATE_NO_WINDOW): בלי קונסולה בכלל (DETACHED_PROCESS)
     tasklist|find נתקע ו-timeout נכשל. ping משמש להשהיה.
     כל שלב נרשם ל-%TEMP%\\docredact_update.log לאבחון."""
-    name = os.path.basename(exe)
+    name = ntpath.basename(exe)   # נתיב Windows גם כשהבדיקות רצות בלינוקס
     log = _bat_log_path()
     return ("@echo off\r\n"
             "chcp 65001 >nul\r\n"     # נתיבים עם עברית (שם משתמש) בקובץ UTF-8
             f'echo [%date% %time%] update started >"{log}"\r\n'
             "set /a n=0\r\n"
             ":wait\r\n"
-            # עד 3 דקות; אחר כך ממשיכים בכל מקרה (המתקין סוגר בעצמו מה שנשאר פתוח)
+            # עד כ-15 שניות לסגירה רגילה. עותק שנשאר פתוח (התוסף ב-Claude Desktop מריץ
+            # "--mcp" ברקע, או שהמשתמש פתח שוב) נסגר בכוח, אחרת המתקין לא מחליף קבצים.
             "set /a n+=1\r\n"
-            "if %n% gtr 180 goto go\r\n"
+            "if %n% gtr 15 goto kill\r\n"
             f'tasklist /nh /fi "imagename eq {name}" 2>nul | find /i "{name}" >nul '
             "&& (ping -n 2 127.0.0.1 >nul & goto wait)\r\n"
+            "goto go\r\n"
+            ":kill\r\n"
+            f'echo [%date% %time%] force closing {name} >>"{log}"\r\n'
+            f'taskkill /f /t /im "{name}" >nul 2>&1\r\n'
+            "ping -n 3 127.0.0.1 >nul\r\n"
             ":go\r\n"
             f'echo [%date% %time%] app closed (%n%) >>"{log}"\r\n')
 

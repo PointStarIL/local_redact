@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "המרקטפלייס של MarcusRedact: פלאגאין שמחבר את Claude לאפליקציית ההשחרה המקומית ומלמד אותו איך להשתמש בה.",
-    "version": "0.0.21"
+    "version": "0.0.22"
   },
   "plugins": [
     {
       "name": "marcus-redact",
       "source": "./plugins/marcus-redact",
       "description": "חיבור לכרטיסי הלקוח המוצפנים של MarcusRedact (בלי מפתח API) וסקילים שמסבירים בדיוק איך האפליקציה בנויה ואיך עובדים איתה: כרטיס לקוח, סקירה וצריבה, השחרה בכל מסמכי התיק, מסמכים קיימים, התקנה, עדכונים וגרסאות.",
-      "version": "0.0.21",
+      "version": "0.0.22",
       "author": {
         "name": "Marcus Law"
       },
