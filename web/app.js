@@ -160,22 +160,22 @@ async function loadCfgQuiet() {
   try { CONFIG = await (await fetch("/api/config")).json(); } catch (e) { CONFIG = {}; }
   renderModeCard();
 }
-// full=false (פתיחה, שמירת הגדרות): בשרת RunPod רק /health, שלא מעיר את השרת ולא עולה כסף.
-// full=true (לחיצה על התג): הבדיקה המלאה, שמעירה שרת כבוי (2-3 דקות).
-async function checkGemma(full) {
-  full = full === true;
+// בשרת RunPod כל בדיקה (פתיחה, שמירת הגדרות, לחיצה על התג) היא /health בלבד:
+// היא לא מדליקה את המכונה ולא עולה כסף. אם אין worker ער, מציגים "מכונה כבויה".
+// המכונה נדלקת רק כשמתחילים עיבוד. בשרת LM Studio הבדיקה המלאה כרגיל.
+async function checkGemma() {
   const b = $("#gemma-badge"), t = $("#gemma-text");
   const where = isRemote() ? "שרת מרוחק" : "מקומי";
   b.className = "badge badge-unknown";
-  t.textContent = where + (full && isRemote() ? " · מעיר ובודק…" : " · בודק…");
-  const res = await api("/api/preflight", full ? {} : { light: true });
+  t.textContent = where + " · בודק…";
+  const res = await api("/api/preflight", { light: true });
   MODEL_DOWN = !res.ok;
   renderIntakeStatus();
   const info = res.info || {};
   if (res.ok && info.light && !info.awake) {
     b.className = "badge badge-ok";
-    t.textContent = "זיהוי: " + where + " · במצב שינה";
-    b.title = "השרת יתעורר כשתתחיל עיבוד (2-3 דקות בפעם הראשונה). לחץ לבדיקה מלאה, שמעירה אותו עכשיו.";
+    t.textContent = "זיהוי: " + where + " · מכונה כבויה";
+    b.title = "המכונה תידלק כשתתחיל עיבוד (2-3 דקות בפעם הראשונה). הבדיקה לא מדליקה אותה ולא עולה כסף.";
   } else if (res.ok) {
     b.className = "badge badge-ok";
     t.textContent = "זיהוי: " + where + " · מחובר";
@@ -1037,11 +1037,11 @@ async function testOcrCloud() {
 }
 async function testConn() {
   const st = $("#test-status");
-  setStatus(st, modeVal() === "remote"
-    ? "בודק… אם השרת המרוחק כבוי, הוא מתעורר עכשיו וזה יכול לקחת 2-3 דקות."
-    : "בודק…");
+  setStatus(st, "בודק…");
   if (keyChanged("#cfg-rkey")) await saveRemoteKey();
+  // light: בשרת RunPod בודקים רק /health (מאמת כתובת ומפתח בלי להדליק את המכונה).
   const res = await api("/api/preflight", {
+    light: true,
     gemma_base_url: $("#cfg-url").value.trim(),
     gemma_model: $("#cfg-model").value.trim(),
     token: $("#cfg-token").value,
@@ -1049,11 +1049,17 @@ async function testConn() {
     remote_base_url: $("#cfg-rurl").value.trim(),
     remote_model: $("#cfg-rmodel").value.trim(),
   });
-  if (res.ok) {
-    const models = (res.info && res.info.models || []).join(", ");
+  const info = res.info || {};
+  if (res.ok && info.light) {
+    setStatus(st, info.awake
+      ? "✓ מחובר · המכונה פועלת"
+      : "✓ מחובר · מכונה כבויה (תידלק כשתתחיל עיבוד)", "ok");
+  } else if (res.ok) {
+    const models = (info.models || []).join(", ");
     setStatus(st, "✓ מחובר" + (models ? ". מודלים: " + models : ""), "ok");
   } else {
-    setStatus(st, "✗ " + ((res.info && res.info.error) || "לא זמין"), "bad");
+    const err = info.error || "לא זמין";
+    setStatus(st, "✗ " + (err.includes("401") ? "טוקן שגוי" : err), "bad");
   }
 }
 
@@ -1528,7 +1534,7 @@ function init() {
     renderPicked(); show("view-intake");
   };
 
-  $("#gemma-badge").onclick = () => checkGemma(true);
+  $("#gemma-badge").onclick = () => checkGemma();
   $("#btn-settings").onclick = () => openSettings();
   $$(".tab").forEach((t) => t.onclick = () => selectTab(t.dataset.tab));
   $$("input[name=cfg-mode]").forEach((r) => r.onchange = toggleRemote);

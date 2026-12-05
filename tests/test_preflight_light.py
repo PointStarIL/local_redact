@@ -62,3 +62,13 @@ def test_server_route_passes_light(monkeypatch):
     from backend import server
     r = server.app.test_client().post("/api/preflight", json={"light": True}).get_json()
     assert r["ok"] and r["info"]["light"] and calls[0].endswith("/health")
+
+
+def test_ui_never_wakes_remote():
+    """כל קריאה ל-/api/preflight מהממשק שולחת light: הכפתורים לא מדליקים את מכונת RunPod."""
+    import re
+    src = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+    calls = re.findall(r'api\("/api/preflight",\s*(\{[^}]*)', src)
+    assert calls, "no preflight calls found"
+    for c in calls:
+        assert "light: true" in c, c

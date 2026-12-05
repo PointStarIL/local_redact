@@ -315,7 +315,7 @@ def runpod_endpoint_id(url):
 def remote_health(cfg, timeout=10):
     """GET https://api.runpod.ai/v2/<id>/health: מונה workers ועבודות בתור.
 
-    בניגוד ל-/openai/v1/models (שעובר דרך התור ומעיר worker בתשלום), /health נענה
+    בניגוד ל-/openai/v1/models (שלא מדליק worker כשהמכונה כבויה ורק ממתין עד שנגמר הזמן), /health נענה
     משכבת הניהול של RunPod ולא מפעיל שום worker. מחזיר None אם הכתובת אינה של RunPod
     (אז אין מה לחסוך ועושים את הבדיקה המלאה)."""
     eid = runpod_endpoint_id(cfg.get("remote_base_url"))
@@ -340,8 +340,8 @@ def remote_health(cfg, timeout=10):
 def preflight(cfg, light=False):
     """מריץ preflight_gemma.py ומחזיר (ok, info).
 
-    light=True (פתיחת האפליקציה, שמירת הגדרות): בשרת RunPod בודקים רק /health, כדי
-    שפתיחת האפליקציה לא תעיר שרת בתשלום. הבדיקה המלאה נשארת ל"בדוק חיבור" ולתג החיבור."""
+    light=True (כל בדיקה מהממשק: פתיחה, תג החיבור, "בדוק חיבור"): בשרת RunPod בודקים רק
+    /health, שלא מדליק את המכונה ולא עולה כסף. הבדיקה המלאה נשארת למנוע לפני עיבוד."""
     prob = remote_problem(cfg)
     if prob:
         return False, {"error": prob}
