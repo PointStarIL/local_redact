@@ -164,9 +164,23 @@ def _load_local_key(appdata):
     raise SharedError("קובץ מפתח המשרד לא מזוהה")
 
 
+def resolve_root(path):
+    """התיקייה המשותפת שמכילה את MarcusRedact-clients.
+
+    משתמש שמצטרף למסד קיים בוחר לרוב את תיקיית המסד עצמה (MarcusRedact-clients, שבה
+    office.json). בלי התיקון הזה read_office לא מוצא אותה, האפליקציה חושבת שזה מסד חדש,
+    מבקשת סיסמה פעמיים, ויוצרת מסד ריק בתוך המסד הקיים."""
+    root = (path or "").strip().strip('"').rstrip("\\/")
+    if (root and os.path.basename(root).lower() == SUBDIR.lower()
+            and os.path.isfile(os.path.join(root, "office.json"))
+            and not os.path.isfile(os.path.join(data_dir(root), "office.json"))):
+        return os.path.dirname(root)
+    return (path or "").strip().strip('"')
+
+
 def connect(appdata, root, passphrase):
     """מחבר את המחשב למסד משותף (או יוצר אותו). שומר מפתח מקומי ו-shared.json."""
-    root = (root or "").strip().strip('"')
+    root = resolve_root(root)
     if not root:
         raise SharedError("לא נבחרה תיקייה משותפת")
     if not os.path.isdir(root):

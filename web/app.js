@@ -160,19 +160,29 @@ async function loadCfgQuiet() {
   try { CONFIG = await (await fetch("/api/config")).json(); } catch (e) { CONFIG = {}; }
   renderModeCard();
 }
-async function checkGemma() {
+// full=false (פתיחה, שמירת הגדרות): בשרת RunPod רק /health, שלא מעיר את השרת ולא עולה כסף.
+// full=true (לחיצה על התג): הבדיקה המלאה, שמעירה שרת כבוי (2-3 דקות).
+async function checkGemma(full) {
+  full = full === true;
   const b = $("#gemma-badge"), t = $("#gemma-text");
   const where = isRemote() ? "שרת מרוחק" : "מקומי";
-  b.className = "badge badge-unknown"; t.textContent = where + " · בודק…";
-  const res = await api("/api/preflight", {});
+  b.className = "badge badge-unknown";
+  t.textContent = where + (full && isRemote() ? " · מעיר ובודק…" : " · בודק…");
+  const res = await api("/api/preflight", full ? {} : { light: true });
   MODEL_DOWN = !res.ok;
   renderIntakeStatus();
-  if (res.ok) {
+  const info = res.info || {};
+  if (res.ok && info.light && !info.awake) {
+    b.className = "badge badge-ok";
+    t.textContent = "זיהוי: " + where + " · במצב שינה";
+    b.title = "השרת יתעורר כשתתחיל עיבוד (2-3 דקות בפעם הראשונה). לחץ לבדיקה מלאה, שמעירה אותו עכשיו.";
+  } else if (res.ok) {
     b.className = "badge badge-ok";
     t.textContent = "זיהוי: " + where + " · מחובר";
+    b.title = "לחץ לבדיקה חוזרת";
   } else {
     b.className = "badge badge-bad";
-    const err = (res.info && res.info.error) || "";
+    const err = info.error || "";
     t.textContent = "זיהוי: " + where + " · " + (err.includes("401") ? "טוקן שגוי" : "לא זמין");
     b.title = err || "לחץ לבדיקה חוזרת";
   }
@@ -1518,7 +1528,7 @@ function init() {
     renderPicked(); show("view-intake");
   };
 
-  $("#gemma-badge").onclick = checkGemma;
+  $("#gemma-badge").onclick = () => checkGemma(true);
   $("#btn-settings").onclick = () => openSettings();
   $$(".tab").forEach((t) => t.onclick = () => selectTab(t.dataset.tab));
   $$("input[name=cfg-mode]").forEach((r) => r.onchange = toggleRemote);

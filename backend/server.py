@@ -151,9 +151,11 @@ def update_apply():
 
 @app.route("/api/preflight", methods=["POST"])
 def preflight():
+    data = request.get_json(silent=True) or {}
+    light = bool(data.pop("light", False))
     cfg = core.load_config()
-    cfg.update(request.get_json(silent=True) or {})
-    ok, info = core.preflight(cfg)
+    cfg.update(data)
+    ok, info = core.preflight(cfg, light=light)
     return jsonify({"ok": ok, "info": info})
 
 
@@ -214,11 +216,12 @@ def shared_status():
 @app.route("/api/shared/probe", methods=["POST"])
 def shared_probe():
     """האם בתיקייה כבר יש מסד משרדי (הצטרפות) או שייווצר חדש."""
-    path = ((request.get_json(force=True) or {}).get("path") or "").strip().strip('"')
+    path = shared_mod.resolve_root((request.get_json(force=True) or {}).get("path"))
     if not path or not os.path.isdir(path):
         return jsonify({"ok": False, "error": "התיקייה לא נמצאה או שאין אליה גישה"})
     try:
-        return jsonify({"ok": True, "exists": shared_mod.read_office(path) is not None})
+        return jsonify({"ok": True, "exists": shared_mod.read_office(path) is not None,
+                        "path": path})
     except shared_mod.SharedError as e:
         return jsonify({"ok": False, "error": str(e)})
 

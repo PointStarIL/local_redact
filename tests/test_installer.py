@@ -84,6 +84,7 @@ def test_installer_names_and_runpod_guide():
     with open(os.path.join(ROOT, "installer", "runpod-guide.html"), encoding="utf-8") as f:
         guide = f.read()
     assert 'dir="rtl"' in guide and "<script" not in guide  # עמוד מקומי, בלי טעינה מהרשת
+    assert "https://runpod.io?ref=vkktvriv" in guide   # קישור הפניה של המשרד להרשמה
     assert "api.runpod.ai/v2/" in guide
 
 

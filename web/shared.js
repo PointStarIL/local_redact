@@ -45,12 +45,19 @@
     catch (e) { q("#shared-status").textContent = "לא ניתן לבדוק"; }
   }
 
+  // אימות סיסמה מוצג רק כשנוצר מסד חדש. במסד קיים מזינים סיסמה פעם אחת.
+  let probed = null;   // הנתיב שנבדק אחרון: {path, exists}
   async function probe() {
     const path = q("#sh-path").value.trim();
     const el = q("#sh-probe");
-    if (!path) { el.textContent = ""; q("#sh-pass2-wrap").classList.remove("hidden"); return; }
+    q("#sh-pass2-wrap").classList.add("hidden");
+    probed = null;
+    if (!path) { el.textContent = ""; return; }
     const r = await post("/api/shared/probe", { path });
     if (!r.ok) { el.className = "ocr-status bad"; el.textContent = "" + r.error; return; }
+    // נבחרה תיקיית המסד עצמה (MarcusRedact-clients): השרת מחזיר את התיקייה שמעליה
+    if (r.path && r.path !== path) q("#sh-path").value = r.path;
+    probed = { path: q("#sh-path").value.trim(), exists: r.exists };
     el.className = "ocr-status";
     el.textContent = r.exists
       ? "בתיקייה כבר יש מסד משרדי. הזן את סיסמת המשרד כדי להצטרף."
@@ -60,8 +67,13 @@
 
   async function connect() {
     const pass = q("#sh-pass").value;
-    const p2wrap = q("#sh-pass2-wrap");
-    if (!p2wrap.classList.contains("hidden") && pass !== q("#sh-pass2").value) {
+    if (!probed || probed.path !== q("#sh-path").value.trim()) {
+      clearTimeout(probeT);
+      await probe();
+      if (!probed) return;
+      if (!probed.exists) { msg("#sh-msg", "זה מסד חדש. הזן את הסיסמה שוב באימות סיסמה.", "bad"); return; }
+    }
+    if (!probed.exists && pass !== q("#sh-pass2").value) {
       msg("#sh-msg", "הסיסמאות לא תואמות", "bad"); return;
     }
     msg("#sh-msg", "מתחבר…");
