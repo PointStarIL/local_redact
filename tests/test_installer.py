@@ -108,8 +108,10 @@ def test_installer_bat_waits_then_runs_setup_silently():
     wait = next(i for i, ln in enumerate(lines) if ln.startswith("tasklist"))
     setup = next(i for i, ln in enumerate(lines) if "/VERYSILENT" in ln)
     restart = next(i for i, ln in enumerate(lines) if ln == f'start "" "{exe}"')
-    assert wait < setup < restart
+    kill = next(i for i, ln in enumerate(lines) if ln.startswith("taskkill"))
+    assert wait < kill < setup < restart
     assert 'start "" /wait' in lines[setup]
+    assert '/im "DocRedact.exe"' in lines[kill]     # עותק --mcp של Claude Desktop נסגר בכוח
 
 
 def test_redirect_to_other_host_drops_token():
