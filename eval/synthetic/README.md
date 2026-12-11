@@ -65,7 +65,7 @@
 
 ```
 :: Gemma מקומי ב-LM Studio
-set GEMMA_BASE_URL=http://192.168.10.216:1234/v1
+set GEMMA_BASE_URL=http://<LM_STUDIO_HOST>:1234/v1
 .venv\Scripts\python.exe eval\eval_quality.py --engines llm llm+names
 
 :: שרת מרוחק (RunPod) — הטקסט עובר חיטוי מקומי לפני היציאה, כמו באפליקציה

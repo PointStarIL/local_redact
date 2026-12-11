@@ -151,6 +151,7 @@ def test_no_office_lan_server_by_default():
     assert core.engine_choice(dict(core.DEFAULT_CONFIG)) == "regex"
     assert core.engine_choice({**core.DEFAULT_CONFIG, "gemma_base_url": "http://10.0.0.5:1234/v1"}) == "both"
     assert core.engine_choice({**core.DEFAULT_CONFIG, "detect_mode": "remote"}) == "both"
-    for p in ("web/index.html", "backend/core.py", "backend/engine/redact/references/llm_config.py"):
+    for p in ("web/index.html", "backend/core.py", "backend/engine/redact/references/llm_config.py",
+              "eval/synthetic/README.md"):
         with open(os.path.join(ROOT, p), encoding="utf-8") as f:
             assert "192.168." not in f.read(), p
