@@ -143,6 +143,7 @@ def list_documents(store, client_id):
                 "ocr_method": (d.get("ocr") or {}).get("method", ""),
                 "has_ocr": has_ocr, "redacted": red if os.path.isfile(red) else "",
                 "size": size, "busy": busy, "rerun": bool(d.get("rerun_of")),
+                "can_review": bool(key) and has_ocr and core.can_reopen(out, key),
                 "state": "redacted" if os.path.isfile(red) else ("ocr" if has_ocr else "failed"),
             })
     items.sort(key=lambda x: (-x["added"], x["filename"]))

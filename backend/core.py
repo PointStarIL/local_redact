@@ -825,14 +825,18 @@ def _collect_preview(job):
 
 
 def _finalize_plan(job, excluded_ids):
-    """בונה לכל מסמך redaction_plan.json סופי: מזוהים (פחות שבוטלו) + ידניים (פחות שבוטלו)."""
+    """בונה לכל מסמך redaction_plan.json סופי: מזוהים (פחות שבוטלו) + ידניים (פחות שבוטלו).
+    לפני הדריסה שומר את תוכנית הסקירה (review_plan.json) ואת הבחירות (review_state.json),
+    כדי שאפשר יהיה לחזור לסקירה אחרי הצריבה בלי OCR ובלי זיהוי חוזרים (reopen_review)."""
     excluded = set(excluded_ids or [])
     manual = _load_manual(job).get("docs", {})
+    _save_review_state(job, excluded)
     for d in _load_manifest(job)["documents"]:
         key = d["key"]
         plan_path = os.path.join(job.out, key, "redaction_plan.json")
         pages = {}
         if os.path.isfile(plan_path):
+            shutil.copy2(plan_path, _review_plan_path(job, key))
             with open(plan_path, encoding="utf-8") as f:
                 pages = json.load(f).get("pages", {})
         new_pages = {}
@@ -852,3 +856,94 @@ def _finalize_plan(job, excluded_ids):
             })
         with open(plan_path, "w", encoding="utf-8") as f:
             json.dump({"key": key, "pages": new_pages}, f, ensure_ascii=False, indent=2)
+
+
+# --- חזרה לסקירה אחרי צריבה (בלי OCR ובלי זיהוי חוזרים) ---
+def _review_plan_path(job, key):
+    return os.path.join(job.out, key, "review_plan.json")
+
+
+def _review_state_path(job):
+    return os.path.join(job.dir, "review_state.json")
+
+
+def _save_review_state(job, excluded):
+    state = {"excluded": sorted(excluded), "saved": int(time.time())}
+    cid = getattr(job, "client_id", None)
+    if cid:
+        state["client_id"] = cid
+    with open(_review_state_path(job), "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+
+
+def load_review_state(job):
+    try:
+        with open(_review_state_path(job), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def load_job(job_id):
+    """משימה מהזיכרון, ואם האפליקציה הופעלה מחדש מאז, משחזרת אותה מהדיסק. None אם אין."""
+    job = get_job(job_id)
+    if job:
+        return job
+    if not re.match(r"^\d{6,20}$", str(job_id or "")):
+        return None
+    job = Job(str(job_id))
+    if not os.path.isfile(os.path.join(job.out, "manifest.json")):
+        return None
+    job.status = "done" if glob.glob(os.path.join(job.input, "*.redacted.pdf")) else "preview_ready"
+    cid = load_review_state(job).get("client_id")
+    if cid:
+        job.client_id = cid
+    JOBS[job.id] = job
+    return job
+
+
+def can_reopen(out, key):
+    """יש למסמך תוכנית השחרה (מזיהוי שהסתיים), ולכן אפשר לפתוח אותו לסקירה בלי זיהוי חוזר."""
+    kd = os.path.join(out, key)
+    return os.path.isfile(os.path.join(kd, "review_plan.json")) or \
+        os.path.isfile(os.path.join(kd, "redaction_plan.json"))
+
+
+def reopen_review(job):
+    """מחזיר את המשימה למצב סקירה: משחזר את תוכנית הסקירה מלפני הצריבה ואת הבחירות.
+    לא מריץ OCR ולא זיהוי. מחזיר {docs, excluded, names}."""
+    if job.status in ("running", "burning"):
+        raise RuntimeError("המסמך נמצא כרגע בעיבוד. המתן לסיום ונסה שוב.")
+    manual = _load_manual(job).get("docs", {})
+    for d in _load_manifest(job)["documents"]:
+        key = d["key"]
+        plan_path = os.path.join(job.out, key, "redaction_plan.json")
+        rp = _review_plan_path(job, key)
+        if os.path.isfile(rp):
+            shutil.copy2(rp, plan_path)
+        elif os.path.isfile(plan_path):
+            # צריבה מגרסה קודמת (לפני 0.0.25): התוכנית כבר סופית. הסימונים הידניים שמורים
+            # גם ב-manual.json, אז מסירים אותם מהתוכנית כדי שלא יופיעו פעמיים. כל השאר אושר.
+            with open(plan_path, encoding="utf-8") as f:
+                plan = json.load(f)
+            if plan.get("pages") and "unmapped" not in plan and manual.get(key) is not None:
+                plan["pages"] = {p: [b for b in bl if b.get("category") != "MANUAL"]
+                                 for p, bl in plan["pages"].items()}
+            for bl in plan.get("pages", {}).values():
+                for b in bl:
+                    b.setdefault("status", "certain")
+            with open(plan_path, "w", encoding="utf-8") as f:
+                json.dump(plan, f, ensure_ascii=False, indent=2)
+            shutil.copy2(plan_path, rp)
+    job.docs = _collect_preview(job)
+    ids = {b["id"] for d in job.docs for b in d["boxes"]}
+    excluded = [i for i in load_review_state(job).get("excluded", []) if i in ids]
+    names = ""
+    try:
+        with open(os.path.join(job.dir, "names.txt"), encoding="utf-8") as f:
+            names = f.read().strip()
+    except OSError:
+        pass
+    job.status = "preview_ready"
+    job.error = None
+    return {"docs": job.docs, "excluded": excluded, "names": names}
