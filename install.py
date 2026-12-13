@@ -712,6 +712,9 @@ def final_check(vpy):
         return False
 
     info = res.get("info") or {}
+    if res.get("ok") and info.get("none"):
+        ok("No model server configured: detection will use rules and the client card.")
+        return True
     if res.get("ok"):
         ok("Preflight passed: the engine talks to the detection server.")
         if info.get("target_present") is False:
