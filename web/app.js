@@ -169,10 +169,14 @@ async function checkGemma() {
   b.className = "badge badge-unknown";
   t.textContent = where + " · בודק…";
   const res = await api("/api/preflight", { light: true });
-  MODEL_DOWN = !res.ok;
-  renderIntakeStatus();
   const info = res.info || {};
-  if (res.ok && info.light && !info.awake) {
+  MODEL_DOWN = !res.ok || !!info.none;
+  renderIntakeStatus();
+  if (res.ok && info.none) {
+    b.className = "badge badge-ok";
+    t.textContent = "זיהוי: בסיסי · בלי שרת מודל";
+    b.title = info.message || "לא הוגדר שרת מודל. הזיהוי ירוץ בכללים ומכרטיס הלקוח.";
+  } else if (res.ok && info.light && !info.awake) {
     b.className = "badge badge-ok";
     t.textContent = "זיהוי: " + where + " · מכונה כבויה";
     b.title = "המכונה תידלק כשתתחיל עיבוד (2-3 דקות בפעם הראשונה). הבדיקה לא מדליקה אותה ולא עולה כסף.";
@@ -194,6 +198,11 @@ function renderModeCard() {
     el.className = "mode-card remote";
     el.innerHTML = `<div class="mc-h">${icon("cloud-lock")}הזיהוי ירוץ בשרת מרוחק</div>
       <div class="side-sub">הטקסט עובר חיטוי מקומי לפני השליחה. ההשחרה עצמה נעשית במחשב.</div>
+      <button class="link-btn" id="mc-change">שנה מצב זיהוי</button>`;
+  } else if (!((CONFIG && CONFIG.gemma_base_url) || "").trim()) {
+    el.className = "mode-card local";
+    el.innerHTML = `<div class="mc-h">${icon("building")}הזיהוי ירוץ במחשב הזה</div>
+      <div class="side-sub">בכללים ומכרטיס הלקוח, בלי שרת מודל. שום תוכן לא יוצא מהמחשב.</div>
       <button class="link-btn" id="mc-change">שנה מצב זיהוי</button>`;
   } else {
     el.className = "mode-card local";
@@ -1050,7 +1059,9 @@ async function testConn() {
     remote_model: $("#cfg-rmodel").value.trim(),
   });
   const info = res.info || {};
-  if (res.ok && info.light) {
+  if (res.ok && info.none) {
+    setStatus(st, "לא הוגדרה כתובת שרת. הזיהוי ירוץ בכללים ומכרטיס הלקוח.");
+  } else if (res.ok && info.light) {
     setStatus(st, info.awake
       ? "✓ מחובר · המכונה פועלת"
       : "✓ מחובר · מכונה כבויה (תידלק כשתתחיל עיבוד)", "ok");

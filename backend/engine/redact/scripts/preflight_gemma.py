@@ -26,6 +26,11 @@ def main():
         print("\n--- JSON ---")
         print(json.dumps(info, ensure_ascii=False, indent=2))
         sys.exit(0)
+    elif info.get("none"):
+        print("[דילוג] " + info["error"])
+        print("\n--- JSON ---")
+        print(json.dumps(info, ensure_ascii=False, indent=2))
+        sys.exit(1)
     else:
         print(f"[חסר] Gemma לא זמין בכתובת {info['url']}")
         print(f"       שגיאה: {info['error']}")

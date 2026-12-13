@@ -38,7 +38,14 @@ if len(sys.argv) >= 3 and sys.argv[1] == "--engine-exec":
             pass
     # כמו 'python script.py' — הוסף את תיקיית הסקריפט ל-sys.path כדי שיִמצא את siblings (_common וכו')
     sys.path.insert(0, os.path.dirname(os.path.abspath(_script)))
-    runpy.run_path(_script, run_name="__main__")
+    # ב-exe חלוני (console=False) חריגה שלא נתפסה קופצת כחלון "Unhandled exception" אצל
+    # המשתמש. סקריפט מנוע שנכשל מדפיס את השגיאה לפלט (שהאפליקציה קוראת) ויוצא בקוד 1.
+    try:
+        runpy.run_path(_script, run_name="__main__")
+    except Exception:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        raise SystemExit(1)
     raise SystemExit(0)
 
 # --- מצב שרת MCP (Claude Desktop מפעיל דרך התוסף) — בלי חלון ובלי webview ---

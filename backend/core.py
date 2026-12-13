@@ -345,6 +345,11 @@ def preflight(cfg, light=False):
     prob = remote_problem(cfg)
     if prob:
         return False, {"error": prob}
+    if not is_remote(cfg) and not (cfg.get("gemma_base_url") or "").strip():
+        # אין שרת מודל (התקנה אצל חבר / משרד בלי LM Studio): אין מה לבדוק. זה מצב תקין,
+        # הזיהוי ירוץ בכללים ומכרטיס הלקוח. לא מריצים את המנוע כדי לא ליצור כתובת '/models'.
+        return True, {"none": True, "url": "",
+                      "message": "לא הוגדר שרת מודל. הזיהוי ירוץ בכללים ומכרטיס הלקוח."}
     if light and is_remote(cfg):
         res = remote_health(cfg)
         if res is not None:

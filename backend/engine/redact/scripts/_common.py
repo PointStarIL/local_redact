@@ -295,7 +295,15 @@ def list_models():
     """GET /v1/models. מחזיר (ok, info). לשימוש ב-preflight."""
     import urllib.request
     cfg = _import_llm_config()
-    url = cfg.BASE_URL.rstrip("/") + "/models"
+    base = (cfg.BASE_URL or "").strip()
+    if not base:
+        # מחשב בלי שרת מודל (למשל התקנת DocRedact אצל חבר): לא קורסים, מחזירים הודעה ברורה.
+        return False, {"url": "", "none": True,
+                       "error": "לא הוגדרה כתובת לשרת מודל. הזיהוי ירוץ בכללים ומכרטיס הלקוח."}
+    if not base.lower().startswith(("http://", "https://")):
+        return False, {"url": base,
+                       "error": "כתובת שרת המודל חייבת להתחיל ב-http:// או ב-https://."}
+    url = base.rstrip("/") + "/models"
     req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {cfg.get_api_key()}",
     })
@@ -336,6 +344,8 @@ def chat_completion(system_prompt, user_content, json_mode=True, schema=None):
     """
     import urllib.request
     cfg = _import_llm_config()
+    if not (cfg.BASE_URL or "").strip():
+        raise RuntimeError("לא הוגדרה כתובת לשרת מודל.")
     url = cfg.BASE_URL.rstrip("/") + "/chat/completions"
     body = {
         "model": cfg.MODEL,
