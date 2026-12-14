@@ -407,6 +407,27 @@ def burn_job():
     return jsonify({"ok": True, "learned": learned})
 
 
+@app.route("/api/job/reopen", methods=["POST"])
+def reopen_job():
+    """חזרה למסך הסקירה של עיבוד קיים (גם אחרי צריבה): בלי OCR ובלי זיהוי חוזרים.
+    משחזר את הסימונים והביטולים מהצריבה הקודמת; צריבה חוזרת מחליפה את הקובץ המושחר."""
+    data = request.get_json(force=True) or {}
+    client_id = data.get("client_id") or ""
+    if client_id and not _store().get(client_id):
+        return jsonify({"error": "הלקוח לא נמצא"}), 404
+    job = core.load_job(str(data.get("job_id") or ""))
+    if not job:
+        return jsonify({"error": "העיבוד לא נמצא. ייתכן שנמחק מ'מסמכים קיימים'."}), 404
+    if client_id and not getattr(job, "client_id", None):
+        job.client_id = client_id
+    try:
+        res = core.reopen_review(job)
+    except (RuntimeError, OSError, ValueError) as e:
+        return jsonify({"error": str(e)}), 400
+    res["job_id"] = job.id
+    return jsonify(res)
+
+
 @app.route("/api/add_box", methods=["POST"])
 def add_box():
     data = request.get_json(force=True) or {}

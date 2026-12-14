@@ -73,7 +73,8 @@ function show(view) {
 const FLOW = ["intake", "process", "review", "burn", "done"];
 let FLOW_MAX = 0;          // השלב הרחוק ביותר שהגענו אליו בעבודה הנוכחית
 let FLOW_CUR = "intake";
-let BURNED = false;        // אחרי צריבה אין חזרה לסקירה (התוכנית כבר נצרבה)
+let BURNED = false;        // אחרי צריבה, חזרה לסקירה משחזרת את הסימונים מהשרת (reopenReview)
+let REBURN = false;        // הסקירה נפתחה מחדש אחרי צריבה: צריבה חוזרת תחליף את הקובץ המושחר
 let PROCESS_LOG = "";      // יומן שלב העיבוד, נשמר כשהצריבה מתחילה
 let BURN_LOG = "";         // יומן הצריבה, נשמר בסיום
 function setFlow(step) {
@@ -99,13 +100,13 @@ function canGo(step) {
   if (j > FLOW_MAX) return false;
   if (step === "intake") return true;
   if (step === "process") return FLOW_MAX >= 2;   // העיבוד הסתיים (הגענו לסקירה)
-  if (step === "review") return DOCS.length > 0 && !BURNED;
+  if (step === "review") return DOCS.length > 0;
   return BURNED;   // burn / done
 }
 function goStep(step) {
   if (!canGo(step) || step === FLOW_CUR) return;
   if (step === "intake") show("view-intake");
-  else if (step === "review") enterReview();
+  else if (step === "review") (BURNED ? reopenReview(JOB) : enterReview());
   else if (step === "done") show("view-done");
   else showProgressReadonly(step);
 }
@@ -359,7 +360,7 @@ async function runJob() {
     return;
   }
   RUN_ARMED = false;
-  FLOW_MAX = 0; BURNED = false; PROCESS_LOG = ""; DOCS = [];
+  FLOW_MAX = 0; BURNED = false; REBURN = false; PROCESS_LOG = ""; DOCS = [];
   NAMES_ACCUM = $("#names").value.trim();
   RETURN_VIEW = "view-intake";
   resetProgress();
@@ -801,6 +802,39 @@ function caseWideNotice(term, res) {
 const CARD_FIELD_HE = { aliases: "כינויים", addresses: "כתובות", phones: "טלפונים", emails: 'דוא"ל',
   accounts: "חשבונות", other_ids: "מזהים נוספים", employers: "מעסיקים", places: "מקומות" };
 
+// ---------- חזרה לסקירה אחרי צריבה ----------
+// בלי OCR ובלי זיהוי חוזרים: השרת משחזר את תוכנית הסקירה ואת הביטולים מהצריבה הקודמת.
+// שער האישור נשאר: כל מסמך מסומן שוב כ"נבדק" לפני צריבה חוזרת.
+async function reopenReview(jobId, focusKey, clientId) {
+  if (!jobId || BUSY) return;
+  if (DOCS.length && !BURNED && jobId !== JOB && !RUN_ARMED) {
+    RUN_ARMED = true;
+    toast("יש סקירה פתוחה שעוד לא נצרבה. לחץ שוב כדי לפתוח את המסמך הזה במקומה.", "err");
+    setTimeout(() => { RUN_ARMED = false; }, 5000);
+    return;
+  }
+  RUN_ARMED = false;
+  const res = await api("/api/job/reopen", { job_id: jobId, client_id: clientId || CLIENT_ID || undefined });
+  if (res.error) { toast(res.error, "err"); return; }
+  $("#docs-modal").classList.add("hidden");
+  const sameJob = res.job_id === JOB && DOCS.length;
+  JOB = res.job_id;
+  DOCS = res.docs || [];
+  EXCLUDED = new Set(res.excluded || []);
+  REVIEWED = new Set();
+  BURNED = false; REBURN = true;
+  if (!sameJob) {
+    NAMES_ACCUM = res.names || $("#names").value.trim();
+    ENGINE_INFO = { used: "", requested: "", errors: [] };
+    PROCESS_LOG = ""; BURN_LOG = "";
+  }
+  FLOW_MAX = Math.max(FLOW_MAX, FLOW.indexOf("review"));
+  const i = focusKey ? DOCS.findIndex((d) => d.key === focusKey) : -1;
+  CUR = i >= 0 ? i : 0;
+  enterReview();
+  toast("הסימונים מהצריבה הקודמת נפתחו, בלי עיבוד חוזר. סמן את מה שחסר, סמן כל מסמך כנבדק וצרוב שוב.", "ok");
+}
+
 let CANCEL_ARMED = false;
 function cancelReview() {
   if (!CANCEL_ARMED) {
@@ -827,6 +861,7 @@ function openConfirm() {
     if (um.found.length) warns.push(`<b><bdi>${escapeHtml(d.filename)}</bdi></b>: ${um.found.length} פרטים זוהו אך לא אותרו על העמוד. ודא שסימנת אותם ידנית.`);
     if (docStats(d).on === 0) warns.push(`<b><bdi>${escapeHtml(d.filename)}</bdi></b>: אין במסמך אף סימון. הוא ייצא ללא השחרה.`);
   });
+  if (REBURN) warns.unshift("הקבצים המושחרים מהצריבה הקודמת יוחלפו בקבצים החדשים.");
   $("#confirm-warns").innerHTML = warns.length ? `<div class="unmapped-warn">${warns.join("<br>")}</div>` : "";
   $("#confirm-check").checked = false;
   $("#btn-burn-go").disabled = true;
@@ -1393,6 +1428,7 @@ function renderClientDocs() {
       </span>
       <span class="doc-act">
         ${d.redacted ? `<button class="btn btn-sm btn-primary" data-open-red="${i}">פתח מושחר</button>` : ""}
+        ${d.can_review && !d.busy ? `<button class="btn btn-sm btn-outline" data-review-doc="${i}" title="פותח את מסך הסקירה עם הסימונים השמורים, בלי OCR ובלי זיהוי חוזרים">חזרה לסקירה</button>` : ""}
         ${d.source_exists ? `<button class="btn btn-sm btn-outline" data-open-src="${i}">פתח מקור</button>` : ""}
         ${d.redacted || d.source_exists ? `<button class="btn btn-sm btn-ghost" data-reveal-doc="${i}" title="הצג בתיקייה" aria-label="הצג בתיקייה">${icon("folder-search")}</button>` : ""}
       </span>
@@ -1407,6 +1443,10 @@ function renderClientDocs() {
   const stop = (fn) => (e) => { e.preventDefault(); e.stopPropagation(); fn(); };
   $$("#docs-list [data-open-red]").forEach((b) => b.onclick = stop(() =>
     api("/api/open", { path: CDOCS[+b.dataset.openRed].redacted })));
+  $$("#docs-list [data-review-doc]").forEach((b) => b.onclick = stop(() => {
+    const d = CDOCS[+b.dataset.reviewDoc];
+    reopenReview(d.job_id, d.key, CLIENT_ID);
+  }));
   $$("#docs-list [data-open-src]").forEach((b) => b.onclick = stop(() =>
     api("/api/open", { path: CDOCS[+b.dataset.openSrc].source })));
   $$("#docs-list [data-reveal-doc]").forEach((b) => b.onclick = stop(() => {
@@ -1474,7 +1514,7 @@ async function rerunDocs() {
   }
   RUN_ARMED = false;
   $("#docs-modal").classList.add("hidden");
-  FLOW_MAX = 0; BURNED = false; PROCESS_LOG = ""; DOCS = [];
+  FLOW_MAX = 0; BURNED = false; REBURN = false; PROCESS_LOG = ""; DOCS = [];
   NAMES_ACCUM = $("#names").value.trim();
   RETURN_VIEW = "view-intake";
   resetProgress("משתמש ב-OCR השמור…");
@@ -1539,9 +1579,10 @@ function init() {
     li.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goStep(li.dataset.step); } };
   });
   $("#btn-resume").onclick = () => goStep("review");
+  $("#btn-back-review").onclick = () => reopenReview(JOB);
   $("#btn-new").onclick = () => {
     PICKED = []; DOCS = []; EXCLUDED = new Set(); REVIEWED = new Set();
-    FLOW_MAX = 0; BURNED = false; PROCESS_LOG = "";
+    FLOW_MAX = 0; BURNED = false; REBURN = false; PROCESS_LOG = "";
     renderPicked(); show("view-intake");
   };
 

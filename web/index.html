@@ -283,8 +283,9 @@
         </div>
       </div>
       <footer class="actionbar">
-        <div class="ab-start"><div class="ab-hint">אפשר לפתוח כל קובץ ולבדוק אותו לפני שליחה.</div></div>
+        <div class="ab-start"><div class="ab-hint">משהו לא הושחר? "חזרה לסקירה" פותחת את הסימונים בלי OCR ובלי זיהוי חוזרים.</div></div>
         <div class="ab-end done-actions">
+          <button id="btn-back-review" class="btn btn-outline btn-lg"><svg class="i" aria-hidden="true"><use href="#i-arrow-right"/></svg>חזרה לסקירה</button>
           <button id="btn-new" class="btn btn-primary btn-lg"><svg class="i" aria-hidden="true"><use href="#i-file-plus"/></svg>השחרת מסמכים נוספים</button>
         </div>
       </footer>
@@ -328,7 +329,7 @@
     <div class="modal-box modal-docs">
       <div class="modal-head"><h3 id="docs-title">מסמכי הלקוח</h3><button class="icon-btn" data-close="docs-modal" aria-label="סגור"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
       <div class="modal-body">
-        <p class="muted docs-intro"><b>השחר מחדש:</b> משתמש ב-OCR השמור ובכרטיס המעודכן, בלי לבחור את הקבצים שוב.<br><b>מחיקה:</b> מפנה מקום בתיקיית האפליקציה. הקובץ המקורי בתיקיית הלקוח לא נמחק לעולם.</p>
+        <p class="muted docs-intro"><b>חזרה לסקירה:</b> פותחת את הסימונים השמורים כדי להוסיף מה שהתפספס, בלי OCR ובלי זיהוי חוזרים.<br><b>השחר מחדש:</b> משתמש ב-OCR השמור ובכרטיס המעודכן, בלי לבחור את הקבצים שוב.<br><b>מחיקה:</b> מפנה מקום בתיקיית האפליקציה. הקובץ המקורי בתיקיית הלקוח לא נמחק לעולם.</p>
         <div class="docs-head">
           <label class="chk docs-all"><input id="docs-all" type="checkbox"><span>בחר הכל</span></label>
           <span id="docs-total" class="muted"></span>

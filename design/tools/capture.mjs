@@ -106,6 +106,24 @@ for (const [label, vp] of Object.entries(SIZES)) {
   await page.evaluate(() => onDone({ results: ["02_labor_claim__digital.redacted.pdf", "03_affidavit__scan_good.redacted.pdf"], result_paths: ["C:/x/a.pdf", "C:/x/b.pdf"], verify: { total_residuals: 0 } }));
   report.done = await shot("09-done");
 
+  // חזרה לסקירה מהסיום: הסימונים השמורים נטענים מהשרת, בלי OCR ובלי זיהוי
+  await page.evaluate(async () => { await reopenReview(JOB); });
+  await page.waitForTimeout(1000);
+  report.reopened = await shot("10-reopened-review");
+
+  // "מסמכים קיימים" עם הכפתור "חזרה לסקירה" (רשימה מדומה, בלי מסמכי לקוח)
+  await page.evaluate(() => {
+    BURNED = true; show("view-intake");
+    document.querySelector("#docs-modal").classList.remove("hidden");
+    CDOCS = DOCS.map((d, i) => ({ id: `${JOB}:${d.key}`, job_id: JOB, key: d.key, filename: d.filename,
+      source: "C:/x/" + d.filename, source_exists: true, added: Date.now() / 1000 - i * 3600, pages: d.pages.length,
+      has_ocr: true, can_review: true, redacted: i === 0 ? "C:/x/a.redacted.pdf" : "", size: 240000,
+      busy: false, state: i === 0 ? "redacted" : "ocr" }));
+    renderClientDocs();
+  });
+  report.docsReview = await shot("11-client-docs-review");
+  await page.evaluate(() => document.querySelectorAll(".modal").forEach((m) => m.classList.add("hidden")));
+
   fs.writeFileSync(path.join(outDir, `${label}-page-scrollbar.json`), JSON.stringify(report, null, 2));
   console.log(label, JSON.stringify(report));
   await page.close();
