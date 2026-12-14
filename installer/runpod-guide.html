@@ -81,14 +81,29 @@
         <pre>dicta-il/DictaLM-3.0-24B-Thinking-FP8</pre>
         זה מודל של דיקטה שאומן על עברית.</li>
       <li>לוחצים <b class="ui">Advanced</b> ומגדירים <b class="ui">Max Model Length</b> ל-<code>32768</code>.</li>
-      <li>כרטיס מסך: בוחרים כרטיס עם 48GB זיכרון, למשל A40. אם אפשר לבחור אזור, עדיף מרכז נתונים באירופה.</li>
+      <li>כרטיס מסך: בוחרים <b class="ui">48 GB</b> (A40 או דומה), כרטיס אחד.</li>
       <li>עובדים: <b class="ui">Active Workers</b> = <code>0</code> (כך אין חיוב כשלא משחירים), ו-<b class="ui">Max Workers</b> = <code>1</code>.</li>
       <li>לוחצים <b class="ui">Next</b> ואז <b class="ui">Create Endpoint</b>. ההקמה לוקחת כמה דקות.</li>
-      <li>אחרי שנוצר, מוסיפים משתני סביבה: בדף ה-Endpoint ‏<b class="ui">Manage</b> ← <b class="ui">Edit Endpoint</b> ←
-        <b class="ui">Public Environment Variables</b>, ושומרים ב-<b class="ui">Save Endpoint</b>:
-        <pre>REASONING_PARSER=deepseek_r1
+      <li>אחרי שנוצר: בדף ה-Endpoint ‏<b class="ui">Manage</b> ← <b class="ui">Edit Endpoint</b>, ומגדירים כך
+        (אלה ההגדרות של השרת שעובד במשרד):
+        <ul>
+          <li><b class="ui">Data Centers</b>: רק <code>EU-SE-1</code> (שוודיה). מסירים את כל השאר, כדי שהטקסט יעובד באירופה בלבד.</li>
+          <li><b class="ui">Idle Timeout</b>: <code>15</code> שניות. המכונה נכבית 15 שניות אחרי העמוד האחרון, ואין חיוב על המתנה ארוכה.</li>
+          <li><b class="ui">Execution Timeout</b>: כבוי (או מספר גדול, למשל <code>1800</code>). עמוד ארוך יכול לקחת כמה דקות.</li>
+          <li><b class="ui">FlashBoot</b>: מופעל.</li>
+          <li><b class="ui">Container Disk</b>: <code>60</code> GB.</li>
+          <li><b class="ui">Model</b> (מודל שמור, Cached model): מדביקים
+            <code>https://huggingface.co/dicta-il/DictaLM-3.0-24B-Thinking-FP8</code>.
+            כך RunPod שומר את המודל אצלו וההפעלה אחרי הפסקה לוקחת כשתי דקות במקום כעשר.</li>
+          <li><b class="ui">Environment Variables</b>: מוודאים שקיימים (ומוסיפים מה שחסר):
+            <pre>MODEL_NAME=dicta-il/DictaLM-3.0-24B-Thinking-FP8
+MAX_MODEL_LEN=32768
+REASONING_PARSER=deepseek_r1
 GPU_MEMORY_UTILIZATION=0.90
-MAX_NUM_SEQS=8</pre></li>
+MAX_NUM_SEQS=8
+VLLM_STARTUP_TIMEOUT=1800</pre></li>
+        </ul>
+        ושומרים ב-<b class="ui">Save Endpoint</b>.</li>
       <li>בדף ה-Endpoint מעתיקים את ה-<b class="ui">Endpoint ID</b> (מחרוזת קצרה של אותיות ומספרים).</li>
     </ol>
     <p class="note">חיוב: רק בזמן שהשרת עובד, לפי שנייה. ההפעלה הראשונה אחרי הפסקה לוקחת כמה דקות, וכל עמוד לוקח בערך חצי דקה עד שתי דקות.
